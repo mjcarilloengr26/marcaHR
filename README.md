@@ -115,11 +115,11 @@ logged to the backend console — nothing breaks. To send real emails:
 2. In `backend/.env`, set:
    ```
    RESEND_API_KEY=re_your_api_key
-   RESEND_FROM=notifications@marca-group.online
+   RESEND_FROM=notifications@marca-group.com
    ```
 3. Restart the backend (`npm run dev`).
 
-`marca-group.online` is already verified as a sending domain in Resend (DKIM/SPF/MX/DMARC
+`marca-group.com` is verified as a sending domain in Resend (DKIM/SPF/MX/DMARC
 records live in Vercel DNS, since the domain's nameservers point there), so `RESEND_FROM` can
 use any address on that domain — no need to fall back to the sandbox `onboarding@resend.dev`
 address, which can only send to the account's own signup email. Deliverability uses Resend's
