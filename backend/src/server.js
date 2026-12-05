@@ -54,8 +54,11 @@ const corsOrigins = (process.env.CORS_ORIGIN || "")
 // marca-group.online on serverHold and the portal vanished while the API was
 // fine. Kept in code rather than only in Render's settings so the fallback
 // works without anyone having to edit the environment first, mid-outage.
-// Only added when CORS_ORIGIN is set: with none, every origin is allowed anyway.
-const FALLBACK_ORIGINS = ["https://marca-hr.vercel.app"];
+// marca-group.com is the portal's home after the move off .online; it is
+// listed here too so the switch does not wait on Render's CORS_ORIGIN being
+// edited. Only added when CORS_ORIGIN is set: with none, every origin is
+// allowed anyway.
+const FALLBACK_ORIGINS = ["https://marca-hr.vercel.app", "https://marca-group.com", "https://www.marca-group.com"];
 if (corsOrigins.length > 0) {
   for (const o of FALLBACK_ORIGINS) if (!corsOrigins.includes(o)) corsOrigins.push(o);
 }

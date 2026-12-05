@@ -142,7 +142,7 @@ if (doFrontend) {
     JSON.stringify({ version: 3, routes: [{ handle: "filesystem" }, { src: "/(.*)", dest: "/index.html" }] }, null, 2)
   );
   run("npx", ["vercel", "deploy", "--prebuilt", "--prod", "--yes"], { cwd: frontend });
-  say(`✓ frontend deployed — https://marca-group.online`);
+  say(`✓ frontend deployed — https://marca-group.com`);
 }
 
 say(`\nShipped ${commit}.`);
