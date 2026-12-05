@@ -48,6 +48,18 @@ const corsOrigins = (process.env.CORS_ORIGIN || "")
   .map((o) => o.trim())
   .filter(Boolean);
 
+// The app's own Vercel address, accepted alongside CORS_ORIGIN. It serves the
+// same build as the custom domain, so it is the way in whenever that domain is
+// unreachable — as on 3 December 2026, when the .online registry put
+// marca-group.online on serverHold and the portal vanished while the API was
+// fine. Kept in code rather than only in Render's settings so the fallback
+// works without anyone having to edit the environment first, mid-outage.
+// Only added when CORS_ORIGIN is set: with none, every origin is allowed anyway.
+const FALLBACK_ORIGINS = ["https://marca-hr.vercel.app"];
+if (corsOrigins.length > 0) {
+  for (const o of FALLBACK_ORIGINS) if (!corsOrigins.includes(o)) corsOrigins.push(o);
+}
+
 if (corsOrigins.length === 0) {
   console.warn(
     "WARNING: CORS_ORIGIN is not set — this API will accept browser requests from any site. " +
