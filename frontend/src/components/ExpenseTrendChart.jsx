@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useAppSettings } from "../context/AppSettingsContext";
 import useContainerWidth from "../hooks/useContainerWidth";
+import CardHead from "./CardHead";
 
 // Expense spend by category, month by month (or by quarter, or by year), so a
 // category that is creeping up shows as a band getting thicker.
@@ -72,13 +73,12 @@ export default function ExpenseTrendChart() {
   }, [data, focus]);
 
   const header = (
-    <div className="page-header" style={{ marginBottom: 4, flexWrap: "wrap", gap: 8 }}>
-      <div>
-        <h2>Expense trend by category</h2>
-        <p className="subtitle" style={{ margin: 0 }}>
-          Claimed expense items (submitted, approved and reimbursed) by expense date
-        </p>
-      </div>
+    <CardHead
+      icon="trend"
+      tone="violet"
+      title="Expense trend by category"
+      subtitle="Claimed expense items (submitted, approved and reimbursed) by expense date"
+    >
       <div className="trend-periods" role="group" aria-label="Period">
         {PERIODS.map((p) => (
           <button key={p.key} type="button" aria-pressed={period === p.key} onClick={() => setPeriod(p.key)}>
@@ -86,7 +86,7 @@ export default function ExpenseTrendChart() {
           </button>
         ))}
       </div>
-    </div>
+    </CardHead>
   );
 
   // The measured box is rendered in every state, loading included: the width

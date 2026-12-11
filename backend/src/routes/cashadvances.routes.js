@@ -412,6 +412,56 @@ router.put(
   })
 );
 
+// Take back a cash return that should not have been recorded — typically the
+// full advance entered as "handed back" when the employee was in fact going to
+// liquidate it with receipts. Reopening alone does not help there: the return
+// still squares the balance, so the advance reads "fully accounted" and any
+// report filed against it counts as overspend owed to the employee.
+//
+// Its own action rather than an edit of returned_amount, so the audit trail
+// says plainly that a return was undone and what it was. Administrators only,
+// like delete and relinking a report: it rewrites a money record.
+router.post(
+  "/:id/undo-return",
+  requireAuth,
+  requireRole("admin"),
+  asyncHandler(async (req, res) => {
+    const existing = await db.prepare(`${SELECT} WHERE a.id = ?`).get(req.params.id);
+    if (!existing) return res.status(404).json({ error: "Cash advance not found" });
+    if (!["open", "settled"].includes(existing.status)) {
+      return res.status(400).json({ error: `${existing.reference} is ${existing.status}, so it has no cash return to undo` });
+    }
+    const previous = money(existing.returned_amount);
+    if (previous <= 0) {
+      return res.status(400).json({ error: `Nothing has been recorded as handed back on ${existing.reference}` });
+    }
+
+    // With the return gone the balance is no longer square, so a settled
+    // advance goes back to open. The "settled by" stamp named whoever recorded
+    // the return; it is cleared unless a reimbursement is also on record, in
+    // which case it may still be the person who paid that out.
+    const keepStamp = money(existing.reimbursed_amount || 0) > 0;
+    await db
+      .prepare(
+        `UPDATE cash_advances SET returned_amount = 0, status = 'open', settled_by = ?, settled_at = ? WHERE id = ?`
+      )
+      .run(keepStamp ? existing.settled_by : null, keepStamp ? existing.settled_at : null, existing.id);
+
+    await logRequestEvent(req, "undo_cash_return", {
+      entityType: "cash_advance",
+      entityId: existing.id,
+      details: {
+        reference: existing.reference,
+        previous_returned: previous,
+        returned_amount: 0,
+        previous_status: existing.status,
+        status: "open",
+      },
+    });
+    res.json(withBalance(await db.prepare(`${SELECT} WHERE a.id = ?`).get(existing.id)));
+  })
+);
+
 // Deleting destroys the trail. Restricted to administrators so a removal is
 // always attributable to the one role accountable for it — everyone else
 // cancels, which leaves the record and its history intact.

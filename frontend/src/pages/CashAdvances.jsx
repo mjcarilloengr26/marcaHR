@@ -211,6 +211,45 @@ ${a.employee_name} will see this.`)
     }
   };
 
+  // For a return recorded by mistake. The confirmation spells out where the
+  // balance will land, since that is the whole effect of the click.
+  const undoReturn = async (a) => {
+    const after = Math.round((Number(a.outstanding) + Number(a.returned_amount)) * 100) / 100;
+    const landing =
+      after > 0
+        ? `${money(after)} will be due to company again`
+        : after < 0
+          ? `${money(Math.abs(after))} will be owed to ${a.employee_name}`
+          : "the balance stays at zero";
+    const reopening = a.status === "settled" ? " It goes back to open." : "";
+    if (
+      !confirm(
+        `Undo the ${money(a.returned_amount)} recorded as handed back on ${a.reference}?\n\n` +
+          `Only do this if the cash was not actually returned.${reopening} ${landing[0].toUpperCase()}${landing.slice(1)}, ` +
+          `until ${a.employee_name}'s expense report is linked.`
+      )
+    )
+      return;
+    setBusyId(a.id);
+    setError("");
+    try {
+      const updated = await api.post(`/cash-advances/${a.id}/undo-return`);
+      setNotice(
+        `Return undone on ${updated.reference} — it is open, ` +
+          (updated.dueToCompany > 0
+            ? `${money(updated.dueToCompany)} due to company.`
+            : updated.reimbursementDue > 0
+              ? `${money(updated.reimbursementDue)} owed to ${updated.employee_name}.`
+              : "fully accounted.")
+      );
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const remove = async (a) => {
     if (!confirm(`Delete ${a.reference}? This removes the record of ${money(a.amount)} released to ${a.employee_name}.`)) return;
     setBusyId(a.id);
@@ -376,6 +415,16 @@ ${a.employee_name} will see this.`)
                         {a.status === "settled" && (
                           <button className="btn btn-sm btn-secondary" disabled={busyId === a.id} onClick={() => setStatus(a, "open")}>
                             Reopen
+                          </button>
+                        )}
+                        {isAdmin && a.returned_amount > 0 && ["open", "settled"].includes(a.status) && (
+                          <button
+                            className="btn btn-sm btn-secondary"
+                            disabled={busyId === a.id}
+                            title={`Take back the ${money(a.returned_amount)} recorded as handed back`}
+                            onClick={() => undoReturn(a)}
+                          >
+                            Undo return
                           </button>
                         )}
                         <button className="btn btn-sm btn-secondary" onClick={() => openEdit(a)}>Edit</button>

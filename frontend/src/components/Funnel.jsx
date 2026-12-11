@@ -1,3 +1,5 @@
+import CardHead from "./CardHead";
+
 // Ordinal sequential ramps (blue, light→dark) — validated via the dataviz skill's
 // validate_palette.js for 4 and 5 stage funnels respectively.
 const RAMPS = {
@@ -5,19 +7,24 @@ const RAMPS = {
   5: ["#86b6ef", "#5598e7", "#2a78d6", "#1c5cab", "#104281"],
 };
 
-export default function Funnel({ title, subtitle, stages, branchLabel, branchCount, branchUnit = "item", branchUnitPlural }) {
+export default function Funnel({
+  title,
+  subtitle,
+  stages,
+  branchLabel,
+  branchCount,
+  branchUnit = "item",
+  branchUnitPlural,
+  icon = "funnel",
+  tone = "blue",
+}) {
   if (!stages) return null;
   const colors = RAMPS[stages.length] || RAMPS[4];
   const maxCount = stages[0]?.count || 0;
 
   return (
     <div className="card">
-      <h2>{title}</h2>
-      {subtitle && (
-        <p className="subtitle" style={{ marginTop: -8 }}>
-          {subtitle}
-        </p>
-      )}
+      <CardHead icon={icon} tone={tone} title={title} subtitle={subtitle} />
       <div className="funnel">
         {stages.map((stage, i) => {
           const widthPct = maxCount > 0 ? Math.max((stage.count / maxCount) * 100, stage.count > 0 ? 6 : 0) : 0;

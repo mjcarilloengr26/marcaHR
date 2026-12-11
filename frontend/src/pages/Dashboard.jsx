@@ -4,7 +4,8 @@ import { useAppSettings } from "../context/AppSettingsContext";
 import { useAuth } from "../context/AuthContext";
 import Funnel from "../components/Funnel";
 import ExpenseTrendChart from "../components/ExpenseTrendChart";
-
+import StatTile from "../components/StatTile";
+import CardHead from "../components/CardHead";
 
 export default function Dashboard() {
   const { money } = useAppSettings();
@@ -32,43 +33,32 @@ export default function Dashboard() {
       </div>
 
       {user.role === "employee" ? (
-        <div className="grid grid-4">
-          <div className="stat-card">
-            <div className="stat-value">{stats.pendingLeave}</div>
-            <div className="stat-label">Pending leave requests</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-value">{stats.todayAttendance ? stats.todayAttendance.status : "—"}</div>
-            <div className="stat-label">Today's attendance</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-value">{stats.latestReview ? `${stats.latestReview.rating}/5` : "—"}</div>
-            <div className="stat-label">Latest performance rating</div>
-          </div>
+        <div className="grid grid-3 tiles">
+          <StatTile icon="calendar" tone="amber" value={stats.pendingLeave} label="Pending leave requests" />
+          <StatTile
+            icon="clock"
+            tone="teal"
+            value={stats.todayAttendance ? stats.todayAttendance.status : "—"}
+            label="Today's attendance"
+          />
+          <StatTile
+            icon="star"
+            tone="violet"
+            value={stats.latestReview ? `${stats.latestReview.rating}/5` : "—"}
+            label="Latest performance rating"
+          />
         </div>
       ) : (
-        <>
-          <div className="grid grid-4">
-            <div className="stat-card">
-              <div className="stat-value">{stats.totalEmployees}</div>
-              <div className="stat-label">Active employees</div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-value">{stats.totalDepartments}</div>
-              <div className="stat-label">Departments</div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-value">{stats.pendingLeaveRequests}</div>
-              <div className="stat-label">Pending leave requests</div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-value">{stats.presentToday}</div>
-              <div className="stat-label">Present today</div>
-            </div>
+        <div className="stack">
+          <div className="grid grid-4 tiles">
+            <StatTile icon="users" tone="blue" value={stats.totalEmployees} label="Active employees" />
+            <StatTile icon="building" tone="violet" value={stats.totalDepartments} label="Departments" />
+            <StatTile icon="calendar" tone="amber" value={stats.pendingLeaveRequests} label="Pending leave requests" />
+            <StatTile icon="userCheck" tone="green" value={stats.presentToday} label="Present today" />
           </div>
 
           <div className="card">
-            <h2>Employees by department</h2>
+            <CardHead icon="users" tone="blue" title="Employees by department" />
             <table className="sticky-head">
               <thead>
                 <tr>
@@ -94,15 +84,19 @@ export default function Dashboard() {
             branchLabel="Rejected"
             branchCount={stats.expenseFunnel?.rejected}
             branchUnit="report"
+            icon="funnel"
+            tone="teal"
           />
 
           <ExpenseTrendChart />
 
-          <div className="card" style={{ marginTop: 16 }}>
-            <h2>Expense Summary</h2>
-            <p className="subtitle" style={{ margin: "0 0 12px" }}>
-              Every expense item claimed by each employee, live from Liquidation &amp; Expense Reports
-            </p>
+          <div className="card">
+            <CardHead
+              icon="receipt"
+              tone="amber"
+              title="Expense Summary"
+              subtitle="Every expense item claimed by each employee, live from Liquidation & Expense Reports"
+            />
             {(!stats.expenseSummary || stats.expenseSummary.length === 0) && (
               <div className="empty-state">No expense items recorded yet.</div>
             )}
@@ -131,7 +125,7 @@ export default function Dashboard() {
               </table>
             )}
           </div>
-        </>
+        </div>
       )}
     </div>
   );
