@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { useAppSettings } from "../context/AppSettingsContext";
 import { useAuth } from "../context/AuthContext";
+import SelfieCleanupSettings from "../components/SelfieCleanupSettings";
+import PhotoBackupCard from "../components/PhotoBackupCard";
 import { compressImageFile } from "../utils/image";
 import { compareFaces } from "../faceRecognition";
 import { useSort } from "../hooks/useSort";
@@ -110,6 +112,8 @@ export default function Attendance() {
   const [pendingPhotoName, setPendingPhotoName] = useState("");
   const [lightbox, setLightbox] = useState(null);
   const [faceRecognitionEnabled, setFaceRecognitionEnabled] = useState(false);
+  // Bumped after a selfie backup so the clean-up card recounts what is waiting.
+  const [backupCount, setBackupCount] = useState(0);
   const [savingFaceSetting, setSavingFaceSetting] = useState(false);
   const fileInputRef = useRef(null);
 
@@ -263,13 +267,13 @@ export default function Attendance() {
 
       {error && <div className="error-banner">{error}</div>}
       {!isHr && faceRecognitionEnabled && (
-        <div className="card" style={{ marginBottom: 16, borderColor: "var(--warning)", color: "var(--warning)" }}>
+        <div className="card" style={{ borderColor: "var(--warning)", color: "var(--warning)" }}>
           🔒 Facial verification is on — your attached photo must match your profile photo to clock in/out.
         </div>
       )}
 
       {isHr && (
-        <div className="card form-inline" style={{ marginBottom: 16 }}>
+        <div className="card form-inline">
           <div className="form-row">
             <label>Filter by employee</label>
             <input
@@ -316,6 +320,9 @@ export default function Attendance() {
         {records.length === 0 && <div className="empty-state">No attendance records yet.</div>}
         {records.length > 0 && displayed.length === 0 && <div className="empty-state">No employees match your search.</div>}
       </div>
+
+      {user.role === "admin" && <PhotoBackupCard kind="selfies" onBackedUp={() => setBackupCount((n) => n + 1)} />}
+      {isHr && <SelfieCleanupSettings isAdmin={user.role === "admin"} refreshKey={backupCount} />}
 
       {lightbox && (
         <div className="modal-backdrop" onClick={() => setLightbox(null)}>

@@ -86,7 +86,7 @@ export default function Users() {
 
       {error && <div className="error-banner">{error}</div>}
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card">
         <input
           type="text"
           placeholder="Search by email, role, linked employee…"

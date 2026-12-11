@@ -141,7 +141,11 @@ if (doFrontend) {
     join(output, "config.json"),
     JSON.stringify({ version: 3, routes: [{ handle: "filesystem" }, { src: "/(.*)", dest: "/index.html" }] }, null, 2)
   );
-  run("npx", ["vercel", "deploy", "--prebuilt", "--prod", "--yes"], { cwd: frontend });
+  // npx's own --yes, before the package name: without it npx stops to ask
+  // "Need to install vercel… Ok to proceed? (y)" whenever its cache has no
+  // copy, and a deploy that waits on a question nobody is watching never
+  // finishes. The --yes after "deploy" is Vercel's, and answers Vercel's.
+  run("npx", ["--yes", "vercel", "deploy", "--prebuilt", "--prod", "--yes"], { cwd: frontend });
   say(`✓ frontend deployed — https://marca-group.com`);
 }
 

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { useAppSettings } from "../context/AppSettingsContext";
+import StatTile from "../components/StatTile";
+import CardHead from "../components/CardHead";
 
 const MONTHS = ["", "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December"];
@@ -66,7 +68,7 @@ function Narrative({ text }) {
 
 // A figure with its previous-period counterpart, so movement is visible without
 // the reader doing arithmetic.
-function Figure({ label, value, previous, money, suffix = "" }) {
+function Figure({ icon, tone, label, value, previous, money, suffix = "" }) {
   const fmt = (v) =>
     v === null || v === undefined ? "—" : money ? money(v) : `${Number(v).toLocaleString()}${suffix}`;
   const delta =
@@ -76,20 +78,16 @@ function Figure({ label, value, previous, money, suffix = "" }) {
   const up = delta !== null && delta >= 0;
 
   return (
-    <div className="stat-card">
-      <div className="stat-value" style={{ fontSize: 20 }}>{fmt(value)}</div>
-      <div className="stat-label">
-        {label}
-        <div className="subtitle" style={{ fontSize: 11, margin: "2px 0 0" }}>
-          was {fmt(previous)}
-          {delta !== null && (
-            <span style={{ color: up ? "var(--success)" : "var(--danger)", marginLeft: 6 }}>
-              {up ? "▲" : "▼"} {Math.abs(delta).toFixed(0)}%
-            </span>
-          )}
-        </div>
+    <StatTile icon={icon} tone={tone} value={fmt(value)} label={label}>
+      <div className="subtitle" style={{ fontSize: 11, margin: "2px 0 0" }}>
+        was {fmt(previous)}
+        {delta !== null && (
+          <span style={{ color: up ? "var(--success)" : "var(--danger)", marginLeft: 6 }}>
+            {up ? "▲" : "▼"} {Math.abs(delta).toFixed(0)}%
+          </span>
+        )}
       </div>
-    </div>
+    </StatTile>
   );
 }
 
@@ -261,7 +259,7 @@ export default function BusinessReview() {
       {error && <div className="error-banner">{error}</div>}
       {notice && <div className="success-banner">{notice}</div>}
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card">
         <div className="form-inline">
           <div className="form-row">
             <label>Period</label>
@@ -302,16 +300,18 @@ export default function BusinessReview() {
 
       {!loading && f && (
         <>
-          <div className="card" style={{ marginBottom: 16 }}>
-            <div className="page-header" style={{ marginBottom: 4 }}>
-              <div>
-                <h2>{f.period.label}</h2>
-                <p className="subtitle" style={{ margin: 0 }}>
+          <div className="card">
+            <CardHead
+              icon="chart"
+              tone="blue"
+              title={f.period.label}
+              subtitle={
+                <>
                   {f.period.start} to {f.period.end} · compared with {f.comparedWith.label} ·{" "}
                   {f.dataVolume.eventsThisPeriod} events recorded
-                </p>
-              </div>
-            </div>
+                </>
+              }
+            />
 
             {thin && (
               <div
@@ -330,23 +330,23 @@ export default function BusinessReview() {
               </div>
             )}
 
-            <div className="grid grid-4" style={{ marginTop: 14 }}>
-              <Figure label="Revenue" value={cur.profitAndLoss.totals.totalRevenue}
+            <div className="grid grid-4 tiles" style={{ marginTop: 14 }}>
+              <Figure icon="banknote" tone="green" label="Revenue" value={cur.profitAndLoss.totals.totalRevenue}
                 previous={prev.profitAndLoss.totals.totalRevenue} money={money} />
-              <Figure label="Costs" value={cur.profitAndLoss.totals.totalCosts}
+              <Figure icon="receipt" tone="rose" label="Costs" value={cur.profitAndLoss.totals.totalCosts}
                 previous={prev.profitAndLoss.totals.totalCosts} money={money} />
-              <Figure label="Net profit" value={cur.profitAndLoss.totals.netProfit}
+              <Figure icon="trend" tone="violet" label="Net profit" value={cur.profitAndLoss.totals.netProfit}
                 previous={prev.profitAndLoss.totals.netProfit} money={money} />
-              <Figure label="Collected" value={cur.revenue.collectedValue}
+              <Figure icon="coins" tone="green" label="Collected" value={cur.revenue.collectedValue}
                 previous={prev.revenue.collectedValue} money={money} />
             </div>
 
-            <div className="grid grid-4" style={{ marginTop: 12 }}>
-              <Figure label="Opportunities won" value={cur.sales.won} previous={prev.sales.won} />
-              <Figure label="Won value" value={cur.sales.wonValue} previous={prev.sales.wonValue} money={money} />
-              <Figure label="Invoiced" value={cur.revenue.invoicedValue}
+            <div className="grid grid-4 tiles" style={{ marginTop: 12 }}>
+              <Figure icon="handshake" tone="green" label="Opportunities won" value={cur.sales.won} previous={prev.sales.won} />
+              <Figure icon="target" tone="green" label="Won value" value={cur.sales.wonValue} previous={prev.sales.wonValue} money={money} />
+              <Figure icon="file" tone="teal" label="Invoiced" value={cur.revenue.invoicedValue}
                 previous={prev.revenue.invoicedValue} money={money} />
-              <Figure label="Purchase orders" value={cur.procurement.purchaseValue}
+              <Figure icon="cart" tone="teal" label="Purchase orders" value={cur.procurement.purchaseValue}
                 previous={prev.procurement.purchaseValue} money={money} />
             </div>
 
@@ -366,8 +366,8 @@ export default function BusinessReview() {
             </div>
           </div>
 
-          <div className="card" style={{ marginBottom: 16 }}>
-            <h2>The review</h2>
+          <div className="card">
+            <CardHead icon="file" tone="violet" title="The review" />
             {review.narrative ? (
               <>
                 <Narrative text={review.narrative} />
@@ -394,7 +394,7 @@ export default function BusinessReview() {
 
       {history.length > 0 && (
         <div className="card">
-          <h2>Previously written</h2>
+          <CardHead icon="history" tone="violet" title="Previously written" />
           <div className="table-scroll">
             <table className="sticky-head" className="sticky-head">
               <thead>

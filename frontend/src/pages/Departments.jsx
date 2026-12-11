@@ -51,7 +51,7 @@ export default function Departments() {
 
       {error && <div className="error-banner">{error}</div>}
 
-      <form className="card form-inline" onSubmit={handleAdd} style={{ marginBottom: 16 }}>
+      <form className="card form-inline" onSubmit={handleAdd}>
         <div className="form-row">
           <label>Name</label>
           <input value={name} onChange={(e) => setName(e.target.value)} required />

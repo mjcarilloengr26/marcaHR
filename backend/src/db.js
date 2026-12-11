@@ -1867,6 +1867,22 @@ async function ensureEmployeeStandingDeductions() {
   // competitor on one deal is usually a name someone heard in a meeting,
   // not an entity worth maintaining a record for.
   await pool.query("ALTER TABLE deals ADD COLUMN IF NOT EXISTS competitor TEXT");
+
+  // Automatic clean-up of clock-in/out selfies. A selfie is proof that the
+  // right person clocked in, which is settled within weeks; kept forever they
+  // were 86% of the database. Off until an admin turns it on, because turning
+  // it on deletes photos for good. The attendance record itself — times,
+  // place, status — is never touched.
+  await pool.query("ALTER TABLE attendance_settings ADD COLUMN IF NOT EXISTS selfie_cleanup_enabled INTEGER NOT NULL DEFAULT 0");
+  await pool.query("ALTER TABLE attendance_settings ADD COLUMN IF NOT EXISTS selfie_keep_months INTEGER NOT NULL DEFAULT 3");
+
+  // Backups to the admin's own computer (GET /api/backups/...). The stamp
+  // says a photo has been downloaded in a backup, so "only what is new" can
+  // pick up where the last one stopped, and the clean-up can be told to
+  // delete nothing that was never backed up — on by default.
+  await pool.query("ALTER TABLE attendance ADD COLUMN IF NOT EXISTS selfie_backed_up_at TEXT");
+  await pool.query("ALTER TABLE expense_items ADD COLUMN IF NOT EXISTS receipt_backed_up_at TEXT");
+  await pool.query("ALTER TABLE attendance_settings ADD COLUMN IF NOT EXISTS selfie_require_backup INTEGER NOT NULL DEFAULT 1");
 }
 
 // Seeded once on first boot only (ON CONFLICT DO NOTHING) — after that this

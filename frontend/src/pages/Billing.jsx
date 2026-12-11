@@ -8,6 +8,7 @@ import { useAuth } from "../context/AuthContext";
 import { useSort } from "../hooks/useSort";
 import SortTh from "../components/SortTh";
 import DecimalInput from "../components/DecimalInput";
+import CardHead from "../components/CardHead";
 
 const emptyForm = { invoice_number: "", order_id: "", customer_name: "", customer_id: "", amount: "", status: "draft", issue_date: "", due_date: "", notes: "", project_id: "" };
 // What can be picked by hand. "paid" is not here on purpose: a statement is
@@ -340,15 +341,15 @@ export default function Billing() {
 
       {error && <div className="error-banner">{error}</div>}
       {notice && (
-        <div className="card" style={{ marginBottom: 16 }}>
+        <div className="card">
           {notice}{" "}
           <button className="btn btn-sm btn-secondary" onClick={() => setNotice("")}>Dismiss</button>
         </div>
       )}
 
       {unbilledOrders.length > 0 && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <h2>Orders not yet fully billed</h2>
+        <div className="card">
+          <CardHead icon="receipt" tone="amber" title="Orders not yet fully billed" />
           <table className="sticky-head">
             <thead>
               <tr>
@@ -406,15 +407,13 @@ export default function Billing() {
 
 
       {autoDrafts.length > 0 && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <h2>
-            Raised automatically — {autoDrafts.length} awaiting review
-          </h2>
-          <p className="subtitle">
-            The app created these from something that happened: an order delivered, a job completed, a milestone
-            reached, or a recurring schedule falling due. Nothing has been sent. Check the amount and the lines, then
-            approve.
-          </p>
+        <div className="card">
+          <CardHead
+            icon="inbox"
+            tone="amber"
+            title={<>Raised automatically — {autoDrafts.length} awaiting review</>}
+            subtitle="The app created these from something that happened: an order delivered, a job completed, a milestone reached, or a recurring schedule falling due. Nothing has been sent. Check the amount and the lines, then approve."
+          />
           <table className="sticky-head">
             <thead>
               <tr>
@@ -458,7 +457,7 @@ export default function Billing() {
           </table>
         </div>
       )}
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card">
         <input
           type="text"
           placeholder="Search by statement #, order #, customer, status…"

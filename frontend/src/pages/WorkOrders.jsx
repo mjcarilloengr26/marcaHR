@@ -138,7 +138,7 @@ export default function WorkOrders() {
 
       {error && <div className="error-banner">{error}</div>}
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card">
         <input
           type="text"
           placeholder="Search by WO #, title, customer, assignee, status…"

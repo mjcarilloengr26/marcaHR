@@ -259,7 +259,7 @@ export default function DuplicateExpenses({ onChanged }) {
   };
 
   return (
-    <div className="card" style={{ marginTop: 16 }}>
+    <div className="card">
       <button
         type="button"
         className="link-btn"

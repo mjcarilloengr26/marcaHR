@@ -9,6 +9,7 @@ import { useSort } from "../hooks/useSort";
 import SortTh from "../components/SortTh";
 import ResizableTh, { useColumnWidth } from "../components/ResizableTh";
 import DuplicateExpenses from "../components/DuplicateExpenses";
+import PhotoBackupCard from "../components/PhotoBackupCard";
 import PastRecords from "../components/PastRecords";
 import { useClaimedLines } from "../hooks/useClaimedLines";
 import DecimalInput from "../components/DecimalInput";
@@ -682,7 +683,7 @@ export default function Expenses() {
       {error && <div className="error-banner">{error}</div>}
       {notice && <div className="success-banner">{notice}</div>}
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card">
         <input
           type="text"
           placeholder="Search by employee, title, cost center, status…"
@@ -697,7 +698,7 @@ export default function Expenses() {
       {isAdmin && selected.size > 0 && (
         <div
           className="card"
-          style={{ marginBottom: 16, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}
+          style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}
         >
           <strong>{selected.size} selected</strong>
           <button type="button" className="link-btn" disabled={bulkDeleting} onClick={() => setSelected(new Set())}>
@@ -730,6 +731,8 @@ export default function Expenses() {
           not history. HR and admin only — it shows other people's claims side
           by side, which is not something an employee should be able to browse. */}
       {isHr && <DuplicateExpenses onChanged={load} />}
+
+      {isAdmin && <PhotoBackupCard kind="receipts" />}
 
       <PastRecords
         title="Closed reports"

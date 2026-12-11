@@ -5,6 +5,7 @@ import { compressImageFile, readFileAsDataUrl } from "../utils/image";
 import { useSort } from "../hooks/useSort";
 import SortTh from "../components/SortTh";
 import DecimalInput from "../components/DecimalInput";
+import CardHead from "../components/CardHead";
 
 const emptyForm = { employee_id: "", leave_type_id: "", start_date: "", end_date: "", reason: "" };
 
@@ -334,14 +335,13 @@ export default function Leave() {
 
       {error && <div className="error-banner">{error}</div>}
 
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div className="page-header" style={{ marginBottom: 4 }}>
-          <div>
-            <h2>Leave Balances</h2>
-            <p className="subtitle" style={{ margin: 0 }}>
-              Allowed days per year per leave type, {currentYear} — used days are deducted automatically as requests are approved
-            </p>
-          </div>
+      <div className="card">
+        <CardHead
+          icon="calendarCheck"
+          tone="blue"
+          title="Leave Balances"
+          subtitle={<>Allowed days per year per leave type, {currentYear} — used days are deducted automatically as requests are approved</>}
+        >
           {isHr && (
             <div className="form-row">
               <label>Employee</label>
@@ -359,7 +359,7 @@ export default function Leave() {
               </select>
             </div>
           )}
-        </div>
+        </CardHead>
         {!balanceEmployeeId && <div className="empty-state">Select an employee to view their leave balances.</div>}
         {balanceEmployeeId && balances.length === 0 && <div className="empty-state">No leave balances found.</div>}
         {balanceEmployeeId && balances.length > 0 && (
@@ -394,7 +394,7 @@ export default function Leave() {
         )}
       </div>
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card">
         <input
           type="text"
           placeholder="Search by employee, type, reason, status…"
@@ -408,7 +408,7 @@ export default function Leave() {
       {selected.size > 0 && (
         <div
           className="card"
-          style={{ marginBottom: 16, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}
+          style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}
         >
           <strong>{selected.size} selected</strong>
           <button type="button" className="link-btn" disabled={bulkDeleting} onClick={() => setSelected(new Set())}>

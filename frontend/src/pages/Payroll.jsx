@@ -372,7 +372,7 @@ export default function Payroll() {
       )}
 
       {isHr && (
-        <div className="card form-inline" style={{ marginBottom: 16 }}>
+        <div className="card form-inline">
           <div className="form-row">
             <label>Month</label>
             <input type="number" min="1" max="12" value={month} onChange={(e) => setMonth(e.target.value)} />
@@ -402,7 +402,7 @@ export default function Payroll() {
         </div>
       )}
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card">
         <input
           type="text"
           placeholder="Search by employee, period, status…"
@@ -412,7 +412,7 @@ export default function Payroll() {
       </div>
 
       {isHr && selectedIds.length > 0 && (
-        <div className="card" style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
+        <div className="card" style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <strong>{selectedIds.length} selected</strong>
           <button type="button" className="btn btn-sm btn-secondary" onClick={() => setSelectedIds([])}>
             Clear selection

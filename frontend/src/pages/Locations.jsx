@@ -101,7 +101,7 @@ export default function Locations() {
 
       {error && <div className="error-banner">{error}</div>}
 
-      <form className="card" onSubmit={handleSubmit} style={{ marginBottom: 16 }}>
+      <form className="card" onSubmit={handleSubmit}>
         {editingId && (
           <div className="form-row" style={{ marginBottom: 4 }}>
             <strong>Editing: {form.name}</strong>

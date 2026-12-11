@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useAppSettings } from "../context/AppSettingsContext";
+import CardHead from "../components/CardHead";
 
 // The vocabulary every expense is filed under, and every spend chart is
 // grouped by.
@@ -178,7 +179,7 @@ export default function ExpenseCategories() {
       {error && <div className="error-banner">{error}</div>}
       {notice && <div className="success-banner">{notice}</div>}
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card">
         <form className="form-inline" onSubmit={add}>
           <div className="form-row" style={{ flex: 1 }}>
             <label>New category</label>
@@ -204,18 +205,23 @@ export default function ExpenseCategories() {
       {rows && (
         <>
           <div className="card">
-            <h2 style={{ marginTop: 0 }}>In use — {active.length}</h2>
-            <p className="subtitle" style={{ marginTop: -6 }}>Offered when somebody files an expense.</p>
+            <CardHead
+              icon="tag"
+              tone="violet"
+              title={`In use — ${active.length}`}
+              subtitle="Offered when somebody files an expense."
+            />
             {table(active)}
           </div>
 
           {retired.length > 0 && (
-            <div className="card" style={{ marginTop: 16 }}>
-              <h2 style={{ marginTop: 0 }}>Retired — {retired.length}</h2>
-              <p className="subtitle" style={{ marginTop: -6 }}>
-                No longer offered on new lines. Everything already filed under these keeps its category, and the charts
-                still report them by name rather than folding them into Others.
-              </p>
+            <div className="card">
+              <CardHead
+                icon="history"
+                tone="violet"
+                title={`Retired — ${retired.length}`}
+                subtitle="No longer offered on new lines. Everything already filed under these keeps its category, and the charts still report them by name rather than folding them into Others."
+              />
               {table(retired)}
             </div>
           )}

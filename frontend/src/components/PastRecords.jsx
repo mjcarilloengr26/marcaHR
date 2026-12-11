@@ -21,7 +21,7 @@ export default function PastRecords({ title, count, hint, children }) {
   if (!count) return null;
 
   return (
-    <div className="card" style={{ marginTop: 16 }}>
+    <div className="card">
       <button
         type="button"
         className="link-btn"

@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useAppSettings } from "../context/AppSettingsContext";
 import DecimalInput from "../components/DecimalInput";
+import CardHead from "../components/CardHead";
+import { yearOptions } from "../utils/years";
 
 const EMPTY = { name: "", code: "", notes: "" };
 
 export default function CostCenters() {
-  const { moneyPrecise: money, moneyWhole } = useAppSettings();
+  const { moneyPrecise: money, moneyShort } = useAppSettings();
   const [year, setYear] = useState(new Date().getFullYear());
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -111,8 +113,7 @@ export default function CostCenters() {
     }
   };
 
-  const years = [];
-  for (let y = new Date().getFullYear() + 1; y >= new Date().getFullYear() - 3; y -= 1) years.push(y);
+  const years = yearOptions({ ahead: 1 });
 
   return (
     <div>
@@ -130,7 +131,7 @@ export default function CostCenters() {
       {error && <div className="error-banner">{error}</div>}
       {notice && <div className="success-banner">{notice}</div>}
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card">
         <div className="form-inline">
           <div className="form-row">
             <label>Allocation year</label>
@@ -144,8 +145,8 @@ export default function CostCenters() {
             <div className="form-row" style={{ flex: 1 }}>
               <label>&nbsp;</label>
               <div className="subtitle" style={{ margin: 0 }}>
-                {moneyWhole(data.totals.budget)} allocated across {data.centers.length} cost center
-                {data.centers.length === 1 ? "" : "s"} · {moneyWhole(data.totals.spent)} spent so far in {year}
+                {moneyShort(data.totals.budget)} allocated across {data.centers.length} cost center
+                {data.centers.length === 1 ? "" : "s"} · {moneyShort(data.totals.spent)} spent so far in {year}
               </div>
             </div>
           )}
@@ -248,12 +249,18 @@ export default function CostCenters() {
               one filed before a rename. Real money that no budget is watching, so
               it is shown rather than quietly dropped from the totals. */}
           {data.unassigned.length > 0 && (
-            <div className="card" style={{ marginTop: 16 }}>
-              <h2>Spend not matched to a cost center</h2>
-              <p className="subtitle" style={{ marginTop: 0 }}>
-                These names appear on {year} reports but are not on the list above, so no allocation is
-                watching them. Adding a cost center with the same name adopts the spend.
-              </p>
+            <div className="card">
+              <CardHead
+                icon="alert"
+                tone="amber"
+                title="Spend not matched to a cost center"
+                subtitle={
+                  <>
+                    These names appear on {year} reports but are not on the list above, so no allocation is
+                    watching them. Adding a cost center with the same name adopts the spend.
+                  </>
+                }
+              />
               <div className="table-scroll">
                 <table className="sticky-head" className="sticky-head">
                   <thead>

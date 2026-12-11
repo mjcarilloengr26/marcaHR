@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, downloadFile } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import GanttChart, { ZOOM } from "../components/GanttChart";
+import CardHead from "../components/CardHead";
 
 // The schedule side of a project: what is planned, when, and how much of it is
 // actually done.
@@ -366,7 +367,7 @@ export default function Gantt() {
       {error && <div className="error-banner">{error}</div>}
       {notice && <div className="success-banner">{notice}</div>}
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card">
         <div className="form-inline">
           <div className="form-row">
             <label>Project</label>
@@ -413,7 +414,7 @@ export default function Gantt() {
       </div>
 
       {isHr && (
-        <div className="card" style={{ marginBottom: 16 }}>
+        <div className="card">
           {!assignMode ? (
             <button className="btn btn-secondary btn-sm" onClick={() => setAssignMode(true)}>
               Assign tasks to someone
@@ -482,12 +483,13 @@ export default function Gantt() {
       {/* The plan as a list, for the projects that have none yet — an empty
           chart row says nothing about what to do next, and this does. */}
       {isHr && visible.projects.some((p) => p.tasks.total === 0) && (
-        <div className="card" style={{ marginTop: 16 }}>
-          <h2>Projects with nothing scheduled</h2>
-          <p className="subtitle" style={{ marginTop: 0 }}>
-            These have no tasks, so the chart can only draw their overall span and their progress reads
-            as unknown rather than zero.
-          </p>
+        <div className="card">
+          <CardHead
+            icon="gantt"
+            tone="amber"
+            title="Projects with nothing scheduled"
+            subtitle="These have no tasks, so the chart can only draw their overall span and their progress reads as unknown rather than zero."
+          />
           <div className="col-actions" style={{ flexWrap: "wrap" }}>
             {visible.projects
               .filter((p) => p.tasks.total === 0)

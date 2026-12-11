@@ -125,6 +125,22 @@ function parseReceipt(body) {
 //
 // Same reasoning, and the same shape, as the attendance list's
 // has_clock_in_photo.
+// A date has to be a real calendar day in a year an expense could be from.
+// The format check alone let "0006-09-01" through — a slip for 2026 — and an
+// item dated two thousand years ago drops out of every yearly total and trend
+// without anyone noticing. Twenty years back covers any late claim; one year
+// ahead covers a booking made in advance.
+function expenseDateProblem(value) {
+  const v = String(value || "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return "give the date as YYYY-MM-DD";
+  const d = new Date(`${v}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) return `${v} is not a real date`;
+  const year = Number(v.slice(0, 4));
+  const now = new Date().getUTCFullYear();
+  if (year < now - 20 || year > now + 1) return `the year ${year} looks mistyped — check the date`;
+  return null;
+}
+
 const ITEM_COLUMNS = `id, report_id, expense_date, category, description, amount, receipt_ref,
   receipt_name, receipt_type, supplier_name, supplier_address, supplier_tin,
   (receipt_data IS NOT NULL) AS has_receipt`;
@@ -718,9 +734,8 @@ router.post(
       if (categoryChoice.error) return res.status(400).json({ error: categoryChoice.error });
 
       const expense_date = String(raw?.expense_date || "").trim();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(expense_date)) {
-        return res.status(400).json({ error: `${where}: give the date as YYYY-MM-DD` });
-      }
+      const dateProblem = expenseDateProblem(expense_date);
+      if (dateProblem) return res.status(400).json({ error: `${where}: ${dateProblem}` });
       const amount = Number(raw?.amount);
       if (!Number.isFinite(amount) || amount <= 0) {
         return res.status(400).json({ error: `${where}: amount must be more than zero` });
@@ -1003,6 +1018,8 @@ router.post(
     if (!expense_date || amount === undefined) {
       return res.status(400).json({ error: "expense_date and amount are required" });
     }
+    const dateProblem = expenseDateProblem(expense_date);
+    if (dateProblem) return res.status(400).json({ error: `Date: ${dateProblem}` });
     // What the report would come to with this line on it.
     const current = await db
       .prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM expense_items WHERE report_id = ?")
@@ -1090,9 +1107,8 @@ router.put(
     if (categoryChoice.error) return res.status(400).json({ error: categoryChoice.error });
 
     const expense_date = String(body.expense_date || "").trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(expense_date)) {
-      return res.status(400).json({ error: "expense_date must be YYYY-MM-DD" });
-    }
+    const dateProblem = expenseDateProblem(expense_date);
+    if (dateProblem) return res.status(400).json({ error: `Date: ${dateProblem}` });
     const amount = Number(body.amount);
     if (!Number.isFinite(amount) || amount <= 0) {
       return res.status(400).json({ error: "Amount must be more than zero" });
@@ -1124,7 +1140,9 @@ router.put(
                 receipt_name = CASE WHEN ?::boolean THEN receipt_name ELSE ? END,
                 receipt_type = CASE WHEN ?::boolean THEN receipt_type ELSE ? END,
                 receipt_data = CASE WHEN ?::boolean THEN receipt_data ELSE ? END,
-                receipt_hash = CASE WHEN ?::boolean THEN receipt_hash ELSE ? END
+                receipt_hash = CASE WHEN ?::boolean THEN receipt_hash ELSE ? END,
+                -- A replaced receipt has not been backed up yet.
+                receipt_backed_up_at = CASE WHEN ?::boolean THEN receipt_backed_up_at ELSE NULL END
          WHERE id = ?`
       )
       .run(
@@ -1140,6 +1158,7 @@ router.put(
         keepReceipt, photo.type,
         keepReceipt, photo.data,
         keepReceipt, photo.hash,
+        keepReceipt,
         req.params.itemId
       );
 

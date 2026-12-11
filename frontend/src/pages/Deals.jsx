@@ -160,12 +160,12 @@ export default function Deals() {
 
       {error && <div className="error-banner">{error}</div>}
       {notice && (
-        <div className="card" style={{ marginBottom: 16, borderColor: "var(--success)", color: "var(--success)" }}>
+        <div className="card" style={{ borderColor: "var(--success)", color: "var(--success)" }}>
           ✓ {notice}
         </div>
       )}
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card">
         <input
           type="text"
           placeholder="Search by title, customer, owner, stage…"

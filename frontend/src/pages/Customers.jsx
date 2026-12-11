@@ -126,13 +126,13 @@ export default function Customers() {
       {error && <div className="error-banner">{error}</div>}
 
       {missingEmail > 0 && (
-        <div className="card" style={{ marginBottom: 16 }}>
+        <div className="card">
           <strong>{missingEmail}</strong> active {missingEmail === 1 ? "customer has" : "customers have"} no email
           address yet. Invoices cannot be sent to them until one is added.
         </div>
       )}
 
-      <div className="card" style={{ marginBottom: 16, display: "flex", gap: 12, alignItems: "center" }}>
+      <div className="card" style={{ display: "flex", gap: 12, alignItems: "center" }}>
         <input
           type="text"
           placeholder="Search by name, email, contact, TIN…"

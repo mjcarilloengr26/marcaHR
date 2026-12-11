@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import LogoEditor from "../components/LogoEditor";
+import CardHead from "../components/CardHead";
 
 export default function BrandingSettings() {
   const [logoData, setLogoData] = useState(null);
@@ -134,12 +135,13 @@ export default function BrandingSettings() {
       {error && <div className="error-banner">{error}</div>}
       {saved && <div className="success-banner">Saved.</div>}
 
-      <div className="card" style={{ marginBottom: 16 }}>
-        <h2 style={{ marginTop: 0 }}>Company name</h2>
-        <p className="subtitle" style={{ margin: "0 0 12px" }}>
-          Used wherever the application names the company — the sign-in screen, the sidebar, notification emails and
-          the author field of every exported spreadsheet.
-        </p>
+      <div className="card">
+        <CardHead
+          icon="building"
+          tone="violet"
+          title="Company name"
+          subtitle="Used wherever the application names the company — the sign-in screen, the sidebar, notification emails and the author field of every exported spreadsheet."
+        />
         <div style={{ display: "flex", gap: 8, alignItems: "flex-start", flexWrap: "wrap" }}>
           <input
             value={companyName}
@@ -245,13 +247,19 @@ export default function BrandingSettings() {
       </div>
 
       <div className="card">
-        <h2>Company details for invoices</h2>
-        <p className="subtitle">
-          Customers are sent a <strong>Statement of Account</strong>, not a Sales Invoice — a system that is not
-          BIR-accredited may not issue one. The identity your customers see. Nothing here is shown on the sign-in screen, which is reachable by anyone
-          with the address — so the company that issues your invoices need not be the name on that page. Leave a field
-          blank to keep it off the document.
-        </p>
+        <CardHead
+          icon="receipt"
+          tone="violet"
+          title="Company details for invoices"
+          subtitle={
+            <>
+              Customers are sent a <strong>Statement of Account</strong>, not a Sales Invoice — a system that is not
+              BIR-accredited may not issue one. The identity your customers see. Nothing here is shown on the sign-in screen, which is reachable by anyone
+              with the address — so the company that issues your invoices need not be the name on that page. Leave a field
+              blank to keep it off the document.
+            </>
+          }
+        />
 
         <div className="form-row">
           <label>Invoicing company name</label>

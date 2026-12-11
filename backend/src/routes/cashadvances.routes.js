@@ -89,10 +89,12 @@ function withBalance(row) {
 
 // CA-2026-0001. The year is the release year, so a reference says when the
 // money went out without anyone opening the record.
+// Longest first, then highest: as text "CA-2026-9999" sorts after
+// "CA-2026-10000", so a plain DESC would hand out 10000 twice in a busy year.
 async function nextReference(dateReleased) {
   const year = String(dateReleased).slice(0, 4);
   const row = await db
-    .prepare("SELECT reference FROM cash_advances WHERE reference LIKE ? ORDER BY reference DESC LIMIT 1")
+    .prepare("SELECT reference FROM cash_advances WHERE reference LIKE ? ORDER BY length(reference) DESC, reference DESC LIMIT 1")
     .get(`CA-${year}-%`);
   const last = row ? Number(String(row.reference).split("-")[2]) : 0;
   return `CA-${year}-${String(last + 1).padStart(4, "0")}`;

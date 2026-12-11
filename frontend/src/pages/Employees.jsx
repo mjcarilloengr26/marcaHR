@@ -86,7 +86,7 @@ export default function Employees() {
 
       {error && <div className="error-banner">{error}</div>}
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card">
         <input placeholder="Search by name or email…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 

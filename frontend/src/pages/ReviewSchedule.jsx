@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
 import { useAppSettings } from "../context/AppSettingsContext";
+import CardHead from "../components/CardHead";
 
 const HOURS = Array.from({ length: 24 }, (_, h) => ({
   value: h,
@@ -129,7 +130,7 @@ export default function ReviewSchedule() {
         <div className="page-loading">Loading…</div>
       ) : (
         <>
-          <div className="card" style={{ marginBottom: 16 }}>
+          <div className="card">
             <form onSubmit={save}>
               <div className="form-row" style={{ marginBottom: 18 }}>
                 <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
@@ -230,12 +231,16 @@ export default function ReviewSchedule() {
           </div>
 
           <div className="card">
-            <h2>Recipients</h2>
-            <p className="subtitle" style={{ marginTop: 0 }}>
-              Every admin user with an email address. To add someone, give them an admin
-              account under Users — a review reads across payroll and margin together, so
-              it follows that role rather than a separate mailing list.
-            </p>
+            <CardHead
+              icon="users"
+              tone="blue"
+              title="Recipients"
+              subtitle={
+                "Every admin user with an email address. To add someone, give them an admin " +
+                "account under Users — a review reads across payroll and margin together, so " +
+                "it follows that role rather than a separate mailing list."
+              }
+            />
             {recipients.length === 0 ? (
               <div className="error-banner" style={{ marginBottom: 0 }}>
                 No admin user has an email address on record, so nothing can be delivered.

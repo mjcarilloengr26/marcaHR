@@ -122,7 +122,7 @@ export default function Orders() {
 
       {error && <div className="error-banner">{error}</div>}
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card">
         <input
           type="text"
           placeholder="Search by order #, customer, owner, status…"

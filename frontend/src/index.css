@@ -588,6 +588,23 @@ h2 { font-size: 17px; margin: 0 0 12px; }
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+/* A shortened figure is a button (tap for the exact amount) that must still
+   look like the number it is: no button chrome, same type. */
+.stat-tile-toggle {
+  display: block;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline dotted transparent;
+  text-underline-offset: 4px;
+}
+.stat-tile-toggle:hover { text-decoration-color: var(--text-muted); }
+.stat-tile-toggle:focus-visible { outline: 2px solid var(--primary, currentColor); outline-offset: 2px; border-radius: 4px; }
 .stat-tile-label { color: var(--text-muted); font-size: 13px; margin-top: 2px; }
 .stat-tile-hint { color: var(--text-muted); font-size: 12px; margin-top: 2px; opacity: 0.85; }
 
@@ -614,6 +631,15 @@ h2 { font-size: 17px; margin: 0 0 12px; }
 /* A page section that is a stack of cards: even spacing between whatever
    comes next, tiles or cards. */
 .stack { display: flex; flex-direction: column; gap: 16px; }
+
+/* Every page's sections are spaced by one gap, not by whatever margin each
+   card happened to be given. A page renders as a plain <div> inside .content;
+   that div becomes a column with an even gap, and its direct children drop
+   their own top/bottom margins (several set one inline) so the gap is the
+   only spacing. Page roots that carry a class keep their own layout — the
+   board, the Gantt chart and the like arrange themselves. */
+.content > div:not([class]) { display: flex; flex-direction: column; gap: 16px; }
+.content > div:not([class]) > * { margin-top: 0 !important; margin-bottom: 0 !important; }
 /* The gap does the spacing; a card's own top margin (some set one inline)
    would double it. */
 .stack > .card { margin-top: 0 !important; }

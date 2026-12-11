@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { useAppSettings } from "../context/AppSettingsContext";
 import useContainerWidth from "../hooks/useContainerWidth";
+import CardHead from "./CardHead";
 
 
 const DEFAULT_HEIGHT = 280;
@@ -144,16 +145,15 @@ export default function RevenueTrendChart({ thisYear, lastYear, months, height, 
   }
 
   return (
-    <div className="card" style={{ marginBottom: 16 }}>
-      <div className="page-header" style={{ marginBottom: 4, flexWrap: "wrap", gap: 8 }}>
-        <div>
-          <h2>Revenue Trend</h2>
-          <p className="subtitle" style={{ margin: 0 }}>
-            Monthly order revenue — {thisYear} vs {lastYear}
-          </p>
-        </div>
+    <div className="card">
+      <CardHead
+        icon="trend"
+        tone="violet"
+        title="Revenue Trend"
+        subtitle={<>Monthly order revenue — {thisYear} vs {lastYear}</>}
+      >
         {legend}
-      </div>
+      </CardHead>
       {plot}
     </div>
   );

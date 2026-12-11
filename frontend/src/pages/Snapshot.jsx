@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { useAppSettings } from "../context/AppSettingsContext";
 import RevenueTrendChart from "../components/RevenueTrendChart";
+import { yearOptions } from "../utils/years";
 
 // The one-page read of the business, sized to fill a single screen so it can
 // live on an office wall panel. Everything comes from one /snapshot call, which
@@ -52,11 +53,11 @@ const ACCENT = {
   pipeline: "violet",
 };
 
-function Kpi({ h, comparedWith, money }) {
+function Kpi({ h, comparedWith, money, moneyShort }) {
   const d = h.delta;
   return (
     <div className="snap-kpi" data-accent={ACCENT[h.key] || "blue"}>
-      <div className="snap-kpi-value" title={money(h.value)}>{money(h.value)}</div>
+      <div className="snap-kpi-value" title={money(h.value)}>{moneyShort(h.value)}</div>
       <div className="snap-kpi-label">{h.label}</div>
       <div className="snap-kpi-hint">{h.hint}</div>
       {d ? (
@@ -94,7 +95,7 @@ function MatrixCol({ title, note, rows }) {
 }
 
 export default function Snapshot() {
-  const { money, moneyWhole } = useAppSettings();
+  const { money, moneyShort } = useAppSettings();
   const now = new Date();
 
   const [periodType, setPeriodType] = useState("ytd");
@@ -204,8 +205,7 @@ export default function Snapshot() {
 
   const needsIndex = periodType === "monthly" || periodType === "quarterly";
 
-  const years = [];
-  for (let y = now.getFullYear(); y >= now.getFullYear() - 3; y -= 1) years.push(y);
+  const years = yearOptions({ now });
   const indexes =
     periodType === "monthly"
       ? MONTHS.slice(1).map((label, i) => ({ value: i + 1, label }))
@@ -249,7 +249,7 @@ export default function Snapshot() {
       <div className="snap-top">
         <div className="snap-kpis">
           {data.headlines.map((h) => (
-            <Kpi key={h.key} h={h} comparedWith={data.comparedWith.label} money={money} />
+            <Kpi key={h.key} h={h} comparedWith={data.comparedWith.label} money={money} moneyShort={moneyShort} />
           ))}
         </div>
         <div className="snap-card">
@@ -312,11 +312,11 @@ export default function Snapshot() {
           title="Cost centers"
           note={`${data.costCenters.centers} in use · ${data.costCenters.year} allocation`}
           rows={[
-            { label: "Allocated", value: moneyWhole(data.costCenters.budget) },
-            { label: "Spent", value: moneyWhole(data.costCenters.spent) },
+            { label: "Allocated", value: moneyShort(data.costCenters.budget) },
+            { label: "Spent", value: moneyShort(data.costCenters.spent) },
             {
               label: "Remaining",
-              value: moneyWhole(data.costCenters.budget - data.costCenters.spent),
+              value: moneyShort(data.costCenters.budget - data.costCenters.spent),
               tone: data.costCenters.budget - data.costCenters.spent < 0 ? "var(--danger)" : undefined,
             },
             {
@@ -333,11 +333,11 @@ export default function Snapshot() {
             title="Projects"
             note={`${data.projects.active} active · ${data.projects.onTrack} on track`}
             rows={[
-              { label: "Contract value", value: moneyWhole(data.projects.contractValue) },
-              { label: "Spent", value: moneyWhole(data.projects.spent) },
+              { label: "Contract value", value: moneyShort(data.projects.contractValue) },
+              { label: "Spent", value: moneyShort(data.projects.spent) },
               {
                 label: "Margin",
-                value: moneyWhole(data.projects.margin),
+                value: moneyShort(data.projects.margin),
                 tone: data.projects.margin < 0 ? "var(--danger)" : "var(--success)",
               },
               {

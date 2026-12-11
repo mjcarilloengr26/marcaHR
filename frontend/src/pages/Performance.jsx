@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import CardHead from "../components/CardHead";
 
 export default function Performance() {
   const { user } = useAuth();
@@ -145,8 +146,8 @@ This cannot be undone. A cycle that already has reviews against it cannot be del
       {/* Cycles were creatable but never shown anywhere except the New review
           dropdown, so creating one looked like it had done nothing at all. */}
       {isHr && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <h2 style={{ marginTop: 0 }}>Review cycles</h2>
+        <div className="card">
+          <CardHead icon="calendar" tone="violet" title="Review cycles" />
           <table className="sticky-head">
             <thead>
               <tr>
@@ -186,7 +187,7 @@ This cannot be undone. A cycle that already has reviews against it cannot be del
       )}
 
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Reviews</h2>
+        <CardHead icon="star" tone="blue" title="Reviews" />
         <table className="sticky-head">
           <thead>
             <tr>

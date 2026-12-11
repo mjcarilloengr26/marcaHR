@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useAppSettings } from "../context/AppSettingsContext";
+import CardHead from "../components/CardHead";
 
 export default function TermsSettings() {
   const { formatDateTime } = useAppSettings();
@@ -84,8 +85,8 @@ export default function TermsSettings() {
         </div>
       </div>
 
-      <div className="card" style={{ marginBottom: 16 }}>
-        <h2 style={{ marginTop: 0 }}>Sign-in screen notice</h2>
+      <div className="card">
+        <CardHead icon="lock" tone="violet" title="Sign-in screen notice" />
         {loginNoticeError && <div className="error-banner">{loginNoticeError}</div>}
         {loginNoticeSaved && <div className="success-banner">Saved.</div>}
         {loginNoticeLoading ? (
@@ -113,7 +114,7 @@ export default function TermsSettings() {
       </div>
 
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Post-login acknowledgment</h2>
+        <CardHead icon="shield" tone="violet" title="Post-login acknowledgment" />
         {error && <div className="error-banner">{error}</div>}
         {saved && <div className="success-banner">Saved — every user will be asked to re-accept on their next login.</div>}
         {loading ? (

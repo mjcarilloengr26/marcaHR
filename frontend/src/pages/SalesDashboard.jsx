@@ -8,6 +8,9 @@ import RevenueTrendChart from "../components/RevenueTrendChart";
 import PieChart from "../components/PieChart";
 import BarChart from "../components/BarChart";
 import DecimalInput from "../components/DecimalInput";
+import StatTile from "../components/StatTile";
+import CardHead from "../components/CardHead";
+import { yearOptions } from "../utils/years";
 
 const MONTH_NAMES = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -53,6 +56,7 @@ function categoryColor(label, index) {
 // "who is close to the line"; the table underneath answers "by how much",
 // which a bar cannot say precisely enough to act on.
 function CostCenterSpend({ money, moneyWhole }) {
+  const { moneyShort } = useAppSettings();
   const [year, setYear] = useState(new Date().getFullYear());
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -69,29 +73,31 @@ function CostCenterSpend({ money, moneyWhole }) {
   // Only cost centres that have an allocation or some spend. A list padded
   // with untouched, unbudgeted rows buries the ones that matter.
   const rows = data.centers.filter((c) => c.budget > 0 || c.spent > 0);
-  const years = [];
-  for (let y = new Date().getFullYear(); y >= new Date().getFullYear() - 3; y -= 1) years.push(y);
+  const years = yearOptions();
 
   const overspent = rows.filter((c) => c.overBudget);
   const nearing = rows.filter((c) => !c.overBudget && c.usedPercent !== null && c.usedPercent >= 80);
   const unbudgeted = rows.filter((c) => c.budget === 0 && c.spent > 0);
 
   return (
-    <div className="card" style={{ marginBottom: 16 }}>
-      <div className="page-header" style={{ marginBottom: 8 }}>
-        <div>
-          <h2 style={{ marginBottom: 2 }}>Cost center spending</h2>
-          <p className="subtitle" style={{ margin: 0 }}>
+    <div className="card">
+      <CardHead
+        icon="wallet"
+        tone="violet"
+        title="Cost center spending"
+        subtitle={
+          <>
             Year-to-date spend against each allocation. Set the allocations under
             Administration &rsaquo; Cost Centers.
-          </p>
-        </div>
+          </>
+        }
+      >
         <select value={year} onChange={(e) => setYear(Number(e.target.value))} style={{ width: "auto" }}>
           {years.map((y) => (
             <option key={y} value={y}>{y}</option>
           ))}
         </select>
-      </div>
+      </CardHead>
 
       {rows.length === 0 ? (
         <div className="empty-state">
@@ -103,7 +109,7 @@ function CostCenterSpend({ money, moneyWhole }) {
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
               {overspent.length > 0 && (
                 <span className="badge badge-rejected">
-                  {overspent.length} over allocation — {moneyWhole(overspent.reduce((n, c) => n + Math.abs(c.remaining), 0))} above
+                  {overspent.length} over allocation — {moneyShort(overspent.reduce((n, c) => n + Math.abs(c.remaining), 0))} above
                 </span>
               )}
               {nearing.length > 0 && (
@@ -160,7 +166,7 @@ function CostCenterSpend({ money, moneyWhole }) {
 
           {data.unassigned.length > 0 && (
             <p className="subtitle" style={{ marginTop: 12, marginBottom: 0 }}>
-              {moneyWhole(data.unassigned.reduce((n, u) => n + u.spent, 0))} was booked to names that are
+              {moneyShort(data.unassigned.reduce((n, u) => n + u.spent, 0))} was booked to names that are
               not set up as cost centers, so no allocation is watching it — listed under Administration
               &rsaquo; Cost Centers.
             </p>
@@ -178,7 +184,7 @@ function periodLabel(periodType, year, index) {
 }
 
 function YtdComparison({ thisYear, lastYear }) {
-  const { moneyWhole } = useAppSettings();
+  const { moneyShort } = useAppSettings();
   if (!lastYear) {
     return (
       <div className="subtitle" style={{ margin: "6px 0 0" }}>
@@ -193,7 +199,7 @@ function YtdComparison({ thisYear, lastYear }) {
       <span style={{ color: up ? "var(--success)" : "var(--danger)", fontWeight: 600 }}>
         {up ? "▲" : "▼"} {Math.abs(change).toFixed(1)}%
       </span>{" "}
-      <span className="subtitle" style={{ margin: 0 }}>vs {moneyWhole(lastYear)} same period last year</span>
+      <span className="subtitle" style={{ margin: 0 }}>vs {moneyShort(lastYear)} same period last year</span>
     </div>
   );
 }
@@ -204,19 +210,23 @@ function YtdComparison({ thisYear, lastYear }) {
 // catch, and it is invisible on every other tile here: open pipeline value
 // looks identical whether the deals are progressing or parked.
 function PipelineAging({ aging, money, moneyWhole, isHr, thresholdDraft, setThresholdDraft, saveThreshold, savingThreshold }) {
+  const { moneyShort } = useAppSettings();
   if (!aging) return null;
   const { totals, byStage, worst, thresholdDays, staleCount } = aging;
   const clean = staleCount === 0;
 
   return (
-    <div className="card" style={{ marginBottom: 16 }}>
-      <div className="page-header" style={{ marginBottom: 4 }}>
-        <div>
-          <h2>Pipeline aging</h2>
-          <p className="subtitle" style={{ margin: 0 }}>
+    <div className="card">
+      <CardHead
+        icon="history"
+        tone="rose"
+        title="Pipeline aging"
+        subtitle={
+          <>
             Open opportunities that have not moved for {thresholdDays}+ days, or have run past their expected close date
-          </p>
-        </div>
+          </>
+        }
+      >
         {isHr && (
           <div className="form-inline" style={{ gap: 8 }}>
             <div className="form-row" style={{ marginBottom: 0 }}>
@@ -239,29 +249,25 @@ function PipelineAging({ aging, money, moneyWhole, isHr, thresholdDraft, setThre
             </button>
           </div>
         )}
-      </div>
+      </CardHead>
 
-      <div className="grid grid-4" style={{ marginTop: 12, marginBottom: 16 }}>
-        <div className="stat-card">
-          <div className="stat-value" style={{ color: totals.stalledCount ? "var(--danger)" : undefined }}>
-            {totals.stalledCount}
-          </div>
-          <div className="stat-label">Stalled {thresholdDays}+ days — {moneyWhole(totals.stalledValue)} at risk</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value" style={{ color: totals.overdueCount ? "var(--danger)" : undefined }}>
-            {totals.overdueCount}
-          </div>
-          <div className="stat-label">Past expected close — {moneyWhole(totals.overdueValue)}</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value">{totals.avgDaysInStage}d</div>
-          <div className="stat-label">Average time in current stage</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value">{totals.noCloseDate}</div>
-          <div className="stat-label">Open with no close date set</div>
-        </div>
+      <div className="grid grid-4 tiles" style={{ marginBottom: 16 }}>
+        <StatTile
+          icon="alert"
+          tone="rose"
+          value={totals.stalledCount}
+          label={<>Stalled {thresholdDays}+ days — {moneyShort(totals.stalledValue)} at risk</>}
+          alert={totals.stalledCount ? "danger" : undefined}
+        />
+        <StatTile
+          icon="calendar"
+          tone="rose"
+          value={totals.overdueCount}
+          label={<>Past expected close — {moneyShort(totals.overdueValue)}</>}
+          alert={totals.overdueCount ? "danger" : undefined}
+        />
+        <StatTile icon="clock" tone="violet" value={<>{totals.avgDaysInStage}d</>} label="Average time in current stage" />
+        <StatTile icon="calendarCheck" tone="amber" value={totals.noCloseDate} label="Open with no close date set" />
       </div>
 
       {byStage.length > 0 && (
@@ -511,44 +517,43 @@ export default function SalesDashboard() {
         </div>
       </div>
 
-      <div className="grid grid-4" style={{ marginBottom: 16 }}>
-        <div className="stat-card">
-          <div className="stat-value">{moneyWhole(stats.kpis.pipelineValue)}</div>
-          <div className="stat-label">Open pipeline value</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value">{moneyWhole(stats.kpis.wonValue)}</div>
-          <div className="stat-label">Won value</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value">{stats.kpis.openDeals}</div>
-          <div className="stat-label">Open opportunities</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value">{moneyWhole(stats.kpis.ordersRevenue)}</div>
-          <div className="stat-label">Orders revenue</div>
-        </div>
+      <div className="grid grid-4 tiles">
+        <StatTile icon="funnel" tone="amber" value={moneyWhole(stats.kpis.pipelineValue)} label="Open pipeline value" />
+        <StatTile icon="handshake" tone="green" value={moneyWhole(stats.kpis.wonValue)} label="Won value" />
+        <StatTile icon="target" tone="blue" value={stats.kpis.openDeals} label="Open opportunities" />
+        <StatTile icon="banknote" tone="green" value={moneyWhole(stats.kpis.ordersRevenue)} label="Orders revenue" />
       </div>
 
-      <div className="grid grid-3" style={{ marginBottom: 16 }}>
-        <div className="stat-card">
-          <div className="stat-value">{moneyWhole(stats.kpis.ordersRevenueYtdThisYear)}</div>
-          <div className="stat-label">Order revenue — year to date (as of {stats.kpis.ytdAsOf})</div>
+      <div className="grid grid-3 tiles">
+        <StatTile
+          icon="trend"
+          tone="violet"
+          value={moneyWhole(stats.kpis.ordersRevenueYtdThisYear)}
+          label={<>Order revenue — year to date (as of {stats.kpis.ytdAsOf})</>}
+        >
           <YtdComparison thisYear={stats.kpis.ordersRevenueYtdThisYear} lastYear={stats.kpis.ordersRevenueYtdLastYear} />
-        </div>
-        <div className="stat-card">
-          <div className="stat-value">{moneyWhole(stats.kpis.orderBacklogValue)}</div>
-          <div className="stat-label">
-            Order backlog — {stats.kpis.orderBacklogCount} order{stats.kpis.orderBacklogCount === 1 ? "" : "s"} not yet delivered
-          </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value">{stats.kpis.winRate === null ? "—" : `${stats.kpis.winRate.toFixed(0)}%`}</div>
-          <div className="stat-label">
-            Win rate — {stats.kpis.wonDeals} won / {stats.kpis.lostDeals} lost
-            {stats.kpis.winRate === null && " (no closed opportunities yet)"}
-          </div>
-        </div>
+        </StatTile>
+        <StatTile
+          icon="truck"
+          tone="amber"
+          value={moneyWhole(stats.kpis.orderBacklogValue)}
+          label={
+            <>
+              Order backlog — {stats.kpis.orderBacklogCount} order{stats.kpis.orderBacklogCount === 1 ? "" : "s"} not yet delivered
+            </>
+          }
+        />
+        <StatTile
+          icon="percent"
+          tone="green"
+          value={stats.kpis.winRate === null ? "—" : `${stats.kpis.winRate.toFixed(0)}%`}
+          label={
+            <>
+              Win rate — {stats.kpis.wonDeals} won / {stats.kpis.lostDeals} lost
+              {stats.kpis.winRate === null && " (no closed opportunities yet)"}
+            </>
+          }
+        />
       </div>
 
       {/* Section heading. The page mixed money in among the sales cards —
@@ -562,7 +567,7 @@ export default function SalesDashboard() {
       {revenueTrend && <RevenueTrendChart thisYear={revenueTrend.thisYear} lastYear={revenueTrend.lastYear} months={revenueTrend.months} />}
 
 
-      <div className="grid grid-2" style={{ marginBottom: 16 }}>
+      <div className="grid grid-2">
         <Funnel
           title="Sales pipeline"
           subtitle="Opportunities by stage reached"
@@ -579,6 +584,8 @@ export default function SalesDashboard() {
           branchLabel="Cancelled"
           branchCount={stats.orderFunnel.cancelled}
           branchUnit="order"
+          icon="truck"
+          tone="teal"
         />
       </div>
 
@@ -593,11 +600,13 @@ export default function SalesDashboard() {
         savingThreshold={savingThreshold}
       />
 
-      <div className="card" style={{ marginBottom: 16 }}>
-        <h2>Sales Lead Summary</h2>
-        <p className="subtitle" style={{ margin: "0 0 12px" }}>
-          Every opportunity owned by each rep, bucketed by when it was created — live from Sales Opportunities
-        </p>
+      <div className="card">
+        <CardHead
+          icon="users"
+          tone="blue"
+          title="Sales Lead Summary"
+          subtitle="Every opportunity owned by each rep, bucketed by when it was created — live from Sales Opportunities"
+        />
         {targets.length === 0 && <div className="empty-state">No sales employees found.</div>}
         {targets.length > 0 && (
           <table className="sticky-head">
@@ -626,13 +635,12 @@ export default function SalesDashboard() {
       </div>
 
       <div className="card">
-        <div className="page-header" style={{ marginBottom: 4 }}>
-          <div>
-            <h2>Sales targets</h2>
-            <p className="subtitle" style={{ margin: 0 }}>
-              Won opportunity value + order revenue vs. each rep's target
-            </p>
-          </div>
+        <CardHead
+          icon="target"
+          tone="green"
+          title="Sales targets"
+          subtitle="Won opportunity value + order revenue vs. each rep's target"
+        >
           <div className="form-inline">
             <div className="form-row">
               <label>Period</label>
@@ -668,7 +676,7 @@ export default function SalesDashboard() {
               <input type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} />
             </div>
           </div>
-        </div>
+        </CardHead>
 
         {targets.length === 0 && (
           <div className="empty-state">No sales employees found for {periodLabel(periodType, year, periodIndex)}.</div>
@@ -698,41 +706,47 @@ export default function SalesDashboard() {
             — stock on hand is what is there now, and there is no such thing as
             last year's stock on hand. */}
         {inventory && (
-          <div className="card" style={{ marginBottom: 16 }}>
-            <div className="page-header" style={{ marginBottom: 10 }}>
-              <div>
-                <h2>Inventory</h2>
-                <p className="subtitle" style={{ margin: 0 }}>
-                  What is on the shelf today, and what has gone out to jobs
-                </p>
-              </div>
-            </div>
-            <div className="grid grid-4" style={{ marginBottom: 14 }}>
-              <div className="stat-card">
-                <div className="stat-value">{money(inventory.value)}</div>
-                <div className="stat-label">Stock on hand · {inventory.items} items</div>
-              </div>
-              <div className="stat-card">
-                <div className="stat-value" style={{ color: inventory.atReorder ? "var(--warning)" : undefined }}>
-                  {inventory.atReorder}
-                </div>
-                <div className="stat-label">At or below reorder level</div>
-              </div>
-              <div className="stat-card">
-                <div className="stat-value" style={{ color: inventory.outOfStock ? "var(--danger)" : undefined }}>
-                  {inventory.outOfStock}
-                </div>
-                <div className="stat-label">Out of stock</div>
-              </div>
-              <div className="stat-card">
-                <div className="stat-value">{money(inventory.issuedToProjects.value)}</div>
-                <div className="stat-label">
-                  Issued to projects
-                  {inventory.issuedToProjects.projects > 0
-                    ? ` · ${inventory.issuedToProjects.projects} job${inventory.issuedToProjects.projects === 1 ? "" : "s"}`
-                    : ""}
-                </div>
-              </div>
+          <div className="card">
+            <CardHead
+              icon="box"
+              tone="teal"
+              title="Inventory"
+              subtitle="What is on the shelf today, and what has gone out to jobs"
+            />
+            <div className="grid grid-4 tiles" style={{ marginBottom: 14 }}>
+              <StatTile
+                icon="layers"
+                tone="teal"
+                value={money(inventory.value)}
+                label={<>Stock on hand · {inventory.items} items</>}
+              />
+              <StatTile
+                icon="alert"
+                tone="amber"
+                value={inventory.atReorder}
+                label="At or below reorder level"
+                alert={inventory.atReorder ? "warning" : undefined}
+              />
+              <StatTile
+                icon="box"
+                tone="rose"
+                value={inventory.outOfStock}
+                label="Out of stock"
+                alert={inventory.outOfStock ? "danger" : undefined}
+              />
+              <StatTile
+                icon="briefcase"
+                tone="teal"
+                value={money(inventory.issuedToProjects.value)}
+                label={
+                  <>
+                    Issued to projects
+                    {inventory.issuedToProjects.projects > 0
+                      ? ` · ${inventory.issuedToProjects.projects} job${inventory.issuedToProjects.projects === 1 ? "" : "s"}`
+                      : ""}
+                  </>
+                }
+              />
             </div>
             {/* A stock value is not actionable on its own; the handful of items
                 holding most of it is. */}
@@ -766,14 +780,17 @@ export default function SalesDashboard() {
           </div>
         )}
 
-        <div className="card" style={{ marginBottom: 16 }}>
-          <div className="page-header" style={{ marginBottom: 4 }}>
-            <div>
-              <h2>Profit &amp; Loss</h2>
-              <p className="subtitle" style={{ margin: 0 }}>
+        <div className="card">
+          <CardHead
+            icon="coins"
+            tone="green"
+            title="Profit & Loss"
+            subtitle={
+              <>
                 Order revenue minus procurement, payroll and expenses for {periodLabel(pnlPeriodType, pnlYear, pnlPeriodIndex)}
-              </p>
-            </div>
+              </>
+            }
+          >
             <div className="form-inline">
               <div className="form-row">
                 <label>Period</label>
@@ -809,30 +826,27 @@ export default function SalesDashboard() {
                 <input type="number" value={pnlYear} onChange={(e) => setPnlYear(Number(e.target.value))} />
               </div>
             </div>
-          </div>
+          </CardHead>
 
           {!pnl && <div className="page-loading">Loading…</div>}
           {pnl && (
             <>
-              <div className="grid grid-4" style={{ marginBottom: 20 }}>
-                <div className="stat-card">
-                  <div className="stat-value">{moneyWhole(pnl.totals.totalRevenue)}</div>
-                  <div className="stat-label">Total revenue</div>
-                </div>
-                <div className="stat-card">
-                  <div className="stat-value">{moneyWhole(pnl.totals.totalCosts)}</div>
-                  <div className="stat-label">Total costs</div>
-                </div>
-                <div className="stat-card">
-                  <div className="stat-value" style={{ color: pnl.totals.netProfit >= 0 ? "var(--success)" : "var(--danger)" }}>
-                    {pnl.totals.netProfit >= 0 ? moneyWhole(pnl.totals.netProfit) : `-${moneyWhole(Math.abs(pnl.totals.netProfit))}`}
-                  </div>
-                  <div className="stat-label">{pnl.totals.netProfit >= 0 ? "Net profit" : "Net loss"}</div>
-                </div>
-                <div className="stat-card">
-                  <div className="stat-value">{pnl.totals.profitMarginPercent === null ? "—" : `${pnl.totals.profitMarginPercent.toFixed(1)}%`}</div>
-                  <div className="stat-label">Profit margin</div>
-                </div>
+              <div className="grid grid-4 tiles" style={{ marginBottom: 20 }}>
+                <StatTile icon="banknote" tone="green" value={moneyWhole(pnl.totals.totalRevenue)} label="Total revenue" />
+                <StatTile icon="receipt" tone="amber" value={moneyWhole(pnl.totals.totalCosts)} label="Total costs" />
+                <StatTile
+                  icon="trend"
+                  tone="green"
+                  value={pnl.totals.netProfit >= 0 ? moneyWhole(pnl.totals.netProfit) : `-${moneyWhole(Math.abs(pnl.totals.netProfit))}`}
+                  label={pnl.totals.netProfit >= 0 ? "Net profit" : "Net loss"}
+                  alert={pnl.totals.netProfit >= 0 ? "success" : "danger"}
+                />
+                <StatTile
+                  icon="percent"
+                  tone="violet"
+                  value={pnl.totals.profitMarginPercent === null ? "—" : `${pnl.totals.profitMarginPercent.toFixed(1)}%`}
+                  label="Profit margin"
+                />
               </div>
 
               {/* Same fixed width the Expenses Report pies use, so all three pies
@@ -866,14 +880,13 @@ export default function SalesDashboard() {
           )}
         </div>
 
-        <div className="card" style={{ marginBottom: 16 }}>
-          <div className="page-header" style={{ marginBottom: 4 }}>
-            <div>
-              <h2>Expenses Report</h2>
-              <p className="subtitle" style={{ margin: 0 }}>
-                Cash advanced and liquidated for {periodLabel(expPeriodType, expYear, expPeriodIndex)}
-              </p>
-            </div>
+        <div className="card">
+          <CardHead
+            icon="receipt"
+            tone="amber"
+            title="Expenses Report"
+            subtitle={<>Cash advanced and liquidated for {periodLabel(expPeriodType, expYear, expPeriodIndex)}</>}
+          >
             <div className="form-inline">
               <div className="form-row">
                 <label>Period</label>
@@ -909,15 +922,18 @@ export default function SalesDashboard() {
                 <input type="number" value={expYear} onChange={(e) => setExpYear(Number(e.target.value))} />
               </div>
             </div>
-          </div>
+          </CardHead>
 
           {!expensesReport && <div className="page-loading">Loading…</div>}
           {expensesReport && (
             <>
-              <div className="grid grid-4" style={{ marginBottom: 20 }}>
-                <div className="stat-card">
-                  <div className="stat-value">{moneyWhole(expensesReport.totals.totalCashAdvance)}</div>
-                  <div className="stat-label">Cash advanced this period</div>
+              <div className="grid grid-4 tiles" style={{ marginBottom: 20 }}>
+                <StatTile
+                  icon="wallet"
+                  tone="amber"
+                  value={moneyWhole(expensesReport.totals.totalCashAdvance)}
+                  label="Cash advanced this period"
+                >
                   {/* Where the figure comes from, because it is the one number
                       on this card people query. It used to total only the
                       pre-register reports, leaving the live advances out
@@ -930,26 +946,30 @@ export default function SalesDashboard() {
                       were separate
                     </div>
                   )}
-                </div>
-                <div className="stat-card">
-                  <div className="stat-value">{moneyWhole(expensesReport.totals.totalExpenses)}</div>
-                  <div className="stat-label">Total expenses</div>
-                </div>
-                <div className="stat-card">
-                  <div className="stat-value" style={{ color: expensesReport.totals.balance >= 0 ? "var(--success)" : "var(--danger)" }}>
-                    {moneyWhole(Math.abs(expensesReport.totals.balance))}
-                  </div>
-                  <div className="stat-label">Still due to company</div>
+                </StatTile>
+                <StatTile
+                  icon="receipt"
+                  tone="violet"
+                  value={moneyWhole(expensesReport.totals.totalExpenses)}
+                  label="Total expenses"
+                />
+                <StatTile
+                  icon="coins"
+                  tone="amber"
+                  value={moneyWhole(Math.abs(expensesReport.totals.balance))}
+                  label="Still due to company"
+                  alert={expensesReport.totals.balance >= 0 ? "success" : "danger"}
+                >
                   <div className="subtitle" style={{ fontSize: 11, margin: "4px 0 0" }}>
                     Unspent on advances that are still open. A reimbursed report is settled and counts nothing here.
                   </div>
-                </div>
-                <div className="stat-card">
-                  <div className="stat-value">
-                    {expensesReport.totals.liquidationRatePercent === null ? "—" : `${expensesReport.totals.liquidationRatePercent.toFixed(1)}%`}
-                  </div>
-                  <div className="stat-label">Liquidation rate</div>
-                </div>
+                </StatTile>
+                <StatTile
+                  icon="checkCircle"
+                  tone="green"
+                  value={expensesReport.totals.liquidationRatePercent === null ? "—" : `${expensesReport.totals.liquidationRatePercent.toFixed(1)}%`}
+                  label="Liquidation rate"
+                />
               </div>
 
               {(() => {

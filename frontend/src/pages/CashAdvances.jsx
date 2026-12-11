@@ -5,6 +5,7 @@ import { useAppSettings } from "../context/AppSettingsContext";
 import { useSort } from "../hooks/useSort";
 import SortTh from "../components/SortTh";
 import PastRecords from "../components/PastRecords";
+import StatTile from "../components/StatTile";
 import DecimalInput from "../components/DecimalInput";
 
 const STATUS_BADGE = { pending: "pending", open: "active", rejected: "rejected", settled: "approved", cancelled: "cancelled" };
@@ -465,33 +466,33 @@ ${a.employee_name} will see this.`)
       {notice && <div className="success-banner">{notice}</div>}
 
       {!loading && advances.length > 0 && (
-        <div className="grid grid-4" style={{ marginBottom: 16 }}>
-          <div className="stat-card">
-            <div className="stat-value" style={{ color: pending.length ? "var(--warning)" : undefined }}>
-              {pending.length}
-            </div>
-            <div className="stat-label">Awaiting approval</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-value">{openAdvances.length}</div>
-            <div className="stat-label">Open advances</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-value" style={{ color: totalOut > 0 ? "var(--warning)" : undefined }}>
-              {money(totalOut)}
-            </div>
-            <div className="stat-label">Still to account for</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-value" style={{ color: totalOwed > 0 ? "var(--danger)" : undefined }}>
-              {money(totalOwed)}
-            </div>
-            <div className="stat-label">Owed back to staff — overspend</div>
-          </div>
+        <div className="grid grid-4 tiles">
+          <StatTile
+            icon="clock"
+            tone="amber"
+            value={pending.length}
+            label="Awaiting approval"
+            alert={pending.length ? "warning" : undefined}
+          />
+          <StatTile icon="wallet" tone="blue" value={openAdvances.length} label="Open advances" />
+          <StatTile
+            icon="banknote"
+            tone="amber"
+            value={money(totalOut)}
+            label="Still to account for"
+            alert={totalOut > 0 ? "warning" : undefined}
+          />
+          <StatTile
+            icon="alert"
+            tone="rose"
+            value={money(totalOwed)}
+            label="Owed back to staff — overspend"
+            alert={totalOwed > 0 ? "danger" : undefined}
+          />
         </div>
       )}
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card">
         <input
           type="text"
           placeholder="Search by reference, employee, purpose…"

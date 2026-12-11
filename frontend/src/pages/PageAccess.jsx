@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useAppSettings } from "../context/AppSettingsContext";
+import CardHead from "../components/CardHead";
 
 // "in 4 days" / "in 3 hours" / "expired" — the number on its own doesn't say
 // much without knowing today's date.
@@ -188,8 +189,8 @@ export default function PageAccess() {
       {error && <div className="error-banner">{error}</div>}
       {saved && <div className="success-banner">{saved}</div>}
 
-      <div className="card" style={{ marginBottom: 16 }}>
-        <h2 style={{ marginTop: 0 }}>Grant access</h2>
+      <div className="card">
+        <CardHead icon="lock" tone="violet" title="Grant access" />
         <form onSubmit={submit}>
           <div className="grid grid-2">
             <div className="form-row">
@@ -270,7 +271,7 @@ export default function PageAccess() {
       {selected.size > 0 && (
         <div
           className="card"
-          style={{ marginBottom: 16, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}
+          style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}
         >
           <strong>{selected.size} selected</strong>
           <button type="button" className="link-btn" disabled={bulkDeleting} onClick={() => setSelected(new Set())}>
@@ -284,7 +285,7 @@ export default function PageAccess() {
       )}
 
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Existing grants</h2>
+        <CardHead icon="clock" tone="amber" title="Existing grants" />
         {loading ? (
           <div className="page-loading">Loading…</div>
         ) : grants.length === 0 ? (

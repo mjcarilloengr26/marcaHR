@@ -6,6 +6,7 @@ import { readFileAsDataUrl } from "../utils/image";
 import { useSort } from "../hooks/useSort";
 import SortTh from "../components/SortTh";
 import DecimalInput from "../components/DecimalInput";
+import StatTile from "../components/StatTile";
 
 const DEFAULT_MARGIN = 50;
 
@@ -342,7 +343,7 @@ export default function Inventory() {
           refused with the spreadsheet row number, so a rejected row can be
           found and corrected in the file itself. */}
       {importResult && (
-        <div className="card" style={{ marginBottom: 16 }}>
+        <div className="card">
           <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <strong>Import finished</strong>
             <span className="badge badge-approved">{importResult.created} added</span>
@@ -370,34 +371,22 @@ export default function Inventory() {
       )}
 
       {criticalItems.length > 0 && (
-        <div className="card" style={{ marginBottom: 16, borderColor: "var(--danger)", color: "var(--danger)" }}>
+        <div className="card" style={{ borderColor: "var(--danger)", color: "var(--danger)" }}>
           ⚠ Low stock alarm — {criticalItems.length} item{criticalItems.length > 1 ? "s" : ""} at or below {alarmThreshold}% of reorder level:{" "}
           {criticalItems.map((i) => `${i.name} (${i.quantity_on_hand} ${i.unit})`).join(", ")}
         </div>
       )}
 
       {summary && (
-        <div className="grid grid-4" style={{ marginBottom: 16 }}>
-          <div className="stat-card">
-            <div className="stat-value">{summary.totalItems}</div>
-            <div className="stat-label">Items tracked</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-value">{money(summary.totalValue)}</div>
-            <div className="stat-label">Total stock value</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-value">{summary.lowStockCount}</div>
-            <div className="stat-label">Low stock items</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-value">{summary.criticalCount}</div>
-            <div className="stat-label">In alarm zone</div>
-          </div>
+        <div className="grid grid-4 tiles">
+          <StatTile icon="box" tone="teal" value={summary.totalItems} label="Items tracked" />
+          <StatTile icon="coins" tone="teal" value={money(summary.totalValue)} label="Total stock value" />
+          <StatTile icon="alert" tone="amber" value={summary.lowStockCount} label="Low stock items" />
+          <StatTile icon="alert" tone="rose" value={summary.criticalCount} label="In alarm zone" />
         </div>
       )}
 
-      <div className="card form-inline" style={{ marginBottom: 16 }}>
+      <div className="card form-inline">
         <div className="form-row">
           <label>Search</label>
           <input type="text" placeholder="Search by SKU or name…" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -428,7 +417,7 @@ export default function Inventory() {
       {selectedIds.length > 0 && (
         <div
           className="card"
-          style={{ marginBottom: 16, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}
+          style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}
         >
           <strong>{selectedIds.length} selected</strong>
           <button type="button" className="link-btn" onClick={() => setSelectedIds([])}>

@@ -4,6 +4,7 @@ import { api } from "../api/client";
 import { useAppSettings } from "../context/AppSettingsContext";
 import { compressImageFile } from "../utils/image";
 import DecimalInput from "../components/DecimalInput";
+import CardHead from "../components/CardHead";
 
 // Matches the register: only "active" means the company's property is still out.
 const ASSET_STATUS_BADGE = { active: "active", returned: "approved", replaced: "draft" };
@@ -289,7 +290,7 @@ export default function EmployeeDetail() {
 
       {!editing && (
         <div className="card">
-          <h2>Company assets</h2>
+          <CardHead icon="box" tone="teal" title="Company assets" />
           {assets.length === 0 ? (
             <div className="empty-state">Nothing issued to this employee.</div>
           ) : (

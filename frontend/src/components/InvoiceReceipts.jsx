@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useAppSettings } from "../context/AppSettingsContext";
+import StatTile from "./StatTile";
 
 // What actually settled a statement, and what is still owed.
 //
@@ -198,28 +199,20 @@ export default function InvoiceReceipts({ invoice, onSettled }) {
 
   return (
     <div>
-      <div className="grid grid-4" style={{ marginBottom: 14 }}>
-        <div className="stat-card">
-          <div className="stat-value">{money(invoice.amount)}</div>
-          <div className="stat-label">Statement total</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value" style={{ color: data.outstanding > 0 ? "var(--warning)" : undefined }}>
-            {money(data.outstanding)}
-          </div>
-          <div className="stat-label">{data.overpaid ? "Overpaid" : "Still outstanding"}</div>
-        </div>
+      <div className="grid grid-4 tiles" style={{ marginBottom: 14 }}>
+        <StatTile icon="receipt" tone="blue" value={money(invoice.amount)} label="Statement total" />
+        <StatTile
+          icon="clock"
+          tone="amber"
+          value={money(data.outstanding)}
+          label={data.overpaid ? "Overpaid" : "Still outstanding"}
+          alert={data.outstanding > 0 ? "warning" : undefined}
+        />
         {/* Cash and withheld tax are shown apart because they answer different
             questions: what reached the bank, and what 2307s are owed to us at
             filing time. Added together they answer neither. */}
-        <div className="stat-card">
-          <div className="stat-value">{money(data.paidCash)}</div>
-          <div className="stat-label">Cash received</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value">{money(data.withheld)}</div>
-          <div className="stat-label">Tax withheld · 2307</div>
-        </div>
+        <StatTile icon="banknote" tone="green" value={money(data.paidCash)} label="Cash received" />
+        <StatTile icon="file" tone="violet" value={money(data.withheld)} label="Tax withheld · 2307" />
       </div>
 
       {error && <div className="error-banner">{error}</div>}

@@ -107,14 +107,65 @@ export function AppSettingsProvider({ children }) {
     // document, use money().
     const moneyWhole = (n) => fmtWhole.format(Number(n || 0));
 
-    // Compact form for chart axes (₱1.2M), where a full figure would crowd
-    // the tick labels. Falls back to the plain formatter below 1000.
+    // Short forms — ₱12.5K, ₱48.3M, ₱2.1B, ₱3.4T — from the browser's own
+    // compact notation, so the unit steps up correctly (999,950 is ₱1M, not
+    // ₱1000K), negatives keep their sign, and another currency or language
+    // gets its own symbol. The hand-rolled version this replaces stopped at M
+    // (a billion read as ₱1000.0M) and rounded thousands to whole numbers
+    // (₱1,500 read as ₱2k).
+    let fmtCompact;
+    let numCompact;
+    try {
+      fmtCompact = new Intl.NumberFormat(locale, { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 });
+      numCompact = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 });
+    } catch {
+      fmtCompact = new Intl.NumberFormat("en-US", { style: "currency", currency: "PHP", notation: "compact", maximumFractionDigits: 1 });
+      numCompact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+    }
+    const numPlain = new Intl.NumberFormat(locale);
+
+    // Chart axes and bar labels, where a full figure would crowd the ticks.
+    // Below a thousand there is nothing to shorten.
     const moneyCompact = (n) => {
       const v = Number(n || 0);
-      const sym = money(0).replace(/[\d.,\s]/g, "");
-      if (Math.abs(v) >= 1_000_000) return `${sym}${(v / 1_000_000).toFixed(v % 1_000_000 === 0 ? 0 : 1)}M`;
-      if (Math.abs(v) >= 1_000) return `${sym}${(v / 1_000).toFixed(0)}k`;
-      return `${sym}${v}`;
+      return Math.abs(v) < 1_000 ? fmtWhole.format(v) : fmtCompact.format(v);
+    };
+
+    // Headline figures. Under ten thousand the exact amount is short enough
+    // to read and is often what someone is checking (₱2,000 handed back, ₱8
+    // owed), so it stays exact; from ten thousand up it becomes K, M, B, T.
+    // Never use this where a figure is added up or matched to a document.
+    const SHORT_FROM = 10_000;
+    const moneyShort = (n) => {
+      const v = Number(n || 0);
+      return Math.abs(v) < SHORT_FROM ? money(v) : fmtCompact.format(v);
+    };
+    const numberShort = (n) => {
+      const v = Number(n || 0);
+      return Math.abs(v) < SHORT_FROM ? numPlain.format(v) : numCompact.format(v);
+    };
+
+    // Reads back a figure this file formatted — "₱48,302,848", "-₱1,234.50",
+    // "12,345" — so a tile handed a ready-made string can still shorten it.
+    // Anything with other text in it ("90%", "12d", "₱48.3M", "—") is not a
+    // plain figure and comes back null, which leaves it exactly as given.
+    const parts = numPlain.formatToParts(-12345.6);
+    const group = parts.find((p) => p.type === "group")?.value || ",";
+    const decimal = parts.find((p) => p.type === "decimal")?.value || ".";
+    const symbol = money(0).replace(/[\d.,\s  ]/g, "");
+    const parseFigure = (text) => {
+      if (typeof text === "number") return Number.isFinite(text) ? { value: text, isMoney: false } : null;
+      if (typeof text !== "string") return null;
+      let s = text.replace(/[\s  ]/g, "");
+      const isMoney = Boolean(symbol) && s.includes(symbol);
+      if (isMoney) s = s.replace(symbol, "");
+      const negative = /^[-−]|^\(.*\)$/.test(s);
+      s = s.replace(/^[-−(]|\)$/g, "");
+      const esc = (c) => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const shape = new RegExp(`^\\d{1,3}(${esc(group)}\\d{3})*(${esc(decimal)}\\d+)?$|^\\d+(${esc(decimal)}\\d+)?$`);
+      if (!shape.test(s)) return null;
+      const value = Number(s.split(group).join("").replace(decimal, "."));
+      return Number.isFinite(value) ? { value: negative ? -value : value, isMoney } : null;
     };
 
     // Every screen showing a stored timestamp had its own hardcoded
@@ -141,6 +192,9 @@ export function AppSettingsProvider({ children }) {
       moneyPrecise,
       moneyWhole,
       moneyCompact,
+      moneyShort,
+      numberShort,
+      parseFigure,
       t: (text) => translate(text, settings.language),
       refresh: load,
     };

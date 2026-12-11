@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { downloadFile } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import CardHead from "../components/CardHead";
 
 const MONTH_NAMES = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -252,11 +253,13 @@ export default function Reports() {
       {error && <div className="error-banner">{error}</div>}
 
       {canExportSalesFinance && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <h2>Sales &amp; Finance Report</h2>
-          <p className="subtitle" style={{ margin: "0 0 12px" }}>
-            Downloads one Excel workbook with Sales Lead Summary, Sales Targets, Orders, Sales Opportunities (per employee), and Expense Summary as separate sheets.
-          </p>
+        <div className="card">
+          <CardHead
+            icon="trend"
+            tone="green"
+            title="Sales & Finance Report"
+            subtitle="Downloads one Excel workbook with Sales Lead Summary, Sales Targets, Orders, Sales Opportunities (per employee), and Expense Summary as separate sheets."
+          />
           <div className="form-inline" style={{ marginBottom: 16 }}>
             <div className="form-row">
               <label>Period</label>
@@ -299,11 +302,13 @@ export default function Reports() {
       )}
 
       {canExportPurchaseOrders && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <h2>Purchase Orders Report</h2>
-          <p className="subtitle" style={{ margin: "0 0 12px" }}>
-            Downloads an Excel workbook of purchase orders for the selected period, separate from the reports above and below.
-          </p>
+        <div className="card">
+          <CardHead
+            icon="cart"
+            tone="teal"
+            title="Purchase Orders Report"
+            subtitle="Downloads an Excel workbook of purchase orders for the selected period, separate from the reports above and below."
+          />
           <div className="form-inline" style={{ marginBottom: 16 }}>
             <div className="form-row">
               <label>Period</label>
@@ -346,15 +351,13 @@ export default function Reports() {
       )}
 
       {canExportCustomers && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <h2>Customers</h2>
-          <p className="subtitle" style={{ margin: "0 0 12px" }}>
-            Every customer record with its contact and billing details, and what has been billed
-            against each — a file that stands on its own, so the information survives independently
-            of the app. Three sheets: the customers themselves, every statement raised with its VAT
-            broken out, and any recurring billing set up. Customers with no email address are marked
-            in red, since nothing can be sent to them until one is added.
-          </p>
+        <div className="card">
+          <CardHead
+            icon="users"
+            tone="blue"
+            title="Customers"
+            subtitle="Every customer record with its contact and billing details, and what has been billed against each — a file that stands on its own, so the information survives independently of the app. Three sheets: the customers themselves, every statement raised with its VAT broken out, and any recurring billing set up. Customers with no email address are marked in red, since nothing can be sent to them until one is added."
+          />
           <button className="btn" onClick={exportCustomers} disabled={exportingCustomers}>
             {exportingCustomers ? "Building…" : "Download Excel"}
           </button>
@@ -362,15 +365,13 @@ export default function Reports() {
       )}
 
       {canExportPayroll && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <h2>Projects &amp; Gantt</h2>
-          <p className="subtitle" style={{ margin: "0 0 12px" }}>
-            The plan: the project register, the Gantt drawn as a week-by-week grid that prints in
-            landscape, and the same tasks as flat rows to sort and filter. No money on it — contract
-            values and margins are in Project Spend below, so this one can be handed to anybody doing
-            the work. No period to choose: a project runs across months, so it is exported as it
-            stands today.
-          </p>
+        <div className="card">
+          <CardHead
+            icon="gantt"
+            tone="teal"
+            title="Projects & Gantt"
+            subtitle="The plan: the project register, the Gantt drawn as a week-by-week grid that prints in landscape, and the same tasks as flat rows to sort and filter. No money on it — contract values and margins are in Project Spend below, so this one can be handed to anybody doing the work. No period to choose: a project runs across months, so it is exported as it stands today."
+          />
           <div className="form-inline" style={{ marginBottom: 16 }}>
             <div className="form-row">
               <label>&nbsp;</label>
@@ -392,14 +393,13 @@ export default function Reports() {
       )}
 
       {canExportPayroll && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <h2>Project Spend</h2>
-          <p className="subtitle" style={{ margin: "0 0 12px" }}>
-            What every job was sold for against what it has actually cost — the Projects page as a
-            sheet, then every expense line and every purchase order behind those totals so a figure
-            can be taken apart without opening the app. Counted on exactly the rules the app uses, so
-            the detail adds up to the summary rather than to something near it.
-          </p>
+        <div className="card">
+          <CardHead
+            icon="wallet"
+            tone="amber"
+            title="Project Spend"
+            subtitle="What every job was sold for against what it has actually cost — the Projects page as a sheet, then every expense line and every purchase order behind those totals so a figure can be taken apart without opening the app. Counted on exactly the rules the app uses, so the detail adds up to the summary rather than to something near it."
+          />
           <div className="form-inline" style={{ marginBottom: 16 }}>
             <div className="form-row">
               <label>&nbsp;</label>
@@ -421,11 +421,13 @@ export default function Reports() {
       )}
 
       {canExportPayroll && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <h2>Payroll Report</h2>
-          <p className="subtitle" style={{ margin: "0 0 12px" }}>
-            Downloads an Excel workbook of payroll records for the selected period, separate from the reports above and below.
-          </p>
+        <div className="card">
+          <CardHead
+            icon="banknote"
+            tone="green"
+            title="Payroll Report"
+            subtitle="Downloads an Excel workbook of payroll records for the selected period, separate from the reports above and below."
+          />
           <div className="form-inline" style={{ marginBottom: 16 }}>
             <div className="form-row">
               <label>Month</label>
@@ -456,10 +458,12 @@ export default function Reports() {
 
       {canExportExpenses && (
         <div className="card">
-          <h2>Expense Report</h2>
-          <p className="subtitle" style={{ margin: "0 0 12px" }}>
-            Downloads an Excel workbook of liquidation/expense reports for the selected period, broken down by Expenses Type and by Title/Purpose, separate from the reports above.
-          </p>
+          <CardHead
+            icon="receipt"
+            tone="amber"
+            title="Expense Report"
+            subtitle="Downloads an Excel workbook of liquidation/expense reports for the selected period, broken down by Expenses Type and by Title/Purpose, separate from the reports above."
+          />
           <div className="form-inline" style={{ marginBottom: 16 }}>
             <div className="form-row">
               <label>Period</label>
@@ -502,13 +506,13 @@ export default function Reports() {
       )}
 
       {canExportInventory && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <h2>Inventory Report</h2>
-          <p className="subtitle" style={{ margin: "0 0 12px" }}>
-            Two sheets: current stock on hand for every item with its value and reorder status, plus all stock
-            movements recorded during the selected period. Stock levels are always as of today — the period only
-            filters the movements.
-          </p>
+        <div className="card">
+          <CardHead
+            icon="box"
+            tone="teal"
+            title="Inventory Report"
+            subtitle="Two sheets: current stock on hand for every item with its value and reorder status, plus all stock movements recorded during the selected period. Stock levels are always as of today — the period only filters the movements."
+          />
           <div className="form-inline" style={{ marginBottom: 16 }}>
             <div className="form-row">
               <label>Period</label>
@@ -551,13 +555,13 @@ export default function Reports() {
       )}
 
       {canExportAssets && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <h2>Company Assets Report</h2>
-          <p className="subtitle" style={{ margin: "0 0 12px" }}>
-            Three sheets: everything still issued to staff as of today, every asset issued or returned during the
-            selected period, and a one-line-per-employee summary for handover checks. Like inventory, current
-            holdings are always as of today — the period only filters the movements.
-          </p>
+        <div className="card">
+          <CardHead
+            icon="briefcase"
+            tone="blue"
+            title="Company Assets Report"
+            subtitle="Three sheets: everything still issued to staff as of today, every asset issued or returned during the selected period, and a one-line-per-employee summary for handover checks. Like inventory, current holdings are always as of today — the period only filters the movements."
+          />
           <div className="form-inline" style={{ marginBottom: 16 }}>
             <div className="form-row">
               <label>Period</label>

@@ -3,6 +3,15 @@ const db = require("../db");
 const { requireAuth, requireRole, requireSelfOrRole } = require("../middleware/auth");
 const asyncHandler = require("../middleware/asyncHandler");
 const { appTimezone } = require("../services/timezone");
+const { logRequestEvent } = require("../services/auditLog");
+const {
+  KEEP_MIN,
+  KEEP_MAX,
+  validKeepMonths,
+  previewSelfieCleanup,
+  runSelfieCleanup,
+  selfieCleanupSettings,
+} = require("../services/selfieCleanup");
 
 const router = express.Router();
 
@@ -105,8 +114,15 @@ router.get(
   "/settings",
   requireAuth,
   asyncHandler(async (req, res) => {
-    const row = await db.prepare("SELECT face_recognition_enabled FROM attendance_settings WHERE id = 1").get();
-    res.json({ face_recognition_enabled: Boolean(row?.face_recognition_enabled) });
+    const row = await db
+      .prepare("SELECT face_recognition_enabled, selfie_cleanup_enabled, selfie_keep_months, selfie_require_backup FROM attendance_settings WHERE id = 1")
+      .get();
+    res.json({
+      face_recognition_enabled: Boolean(row?.face_recognition_enabled),
+      selfie_cleanup_enabled: Boolean(row?.selfie_cleanup_enabled),
+      selfie_keep_months: Number(row?.selfie_keep_months) || 3,
+      selfie_require_backup: row?.selfie_require_backup === undefined || row?.selfie_require_backup === null ? true : Boolean(row.selfie_require_backup),
+    });
   })
 );
 
@@ -120,6 +136,61 @@ router.put(
       enabled ? 1 : 0
     );
     res.json({ face_recognition_enabled: enabled });
+  })
+);
+
+// Selfie clean-up: whether old clock-in/out photos are deleted, and after how
+// many months. Admin only — switching it on deletes photos for good — and kept
+// apart from PUT /settings so saving one setting can never reset the other.
+router.get(
+  "/settings/selfie-cleanup/preview",
+  requireAuth,
+  requireRole("admin"),
+  asyncHandler(async (req, res) => {
+    const months = validKeepMonths(req.query.months);
+    if (!months) return res.status(400).json({ error: `Months must be a whole number from ${KEEP_MIN} to ${KEEP_MAX}` });
+    // require_backup=false previews deleting regardless of backups.
+    res.json(await previewSelfieCleanup(months, req.query.require_backup !== "false"));
+  })
+);
+
+router.put(
+  "/settings/selfie-cleanup",
+  requireAuth,
+  requireRole("admin"),
+  asyncHandler(async (req, res) => {
+    const enabled = req.body?.enabled;
+    if (typeof enabled !== "boolean") return res.status(400).json({ error: "enabled must be true or false" });
+    const months = validKeepMonths(req.body?.keep_months);
+    if (!months) return res.status(400).json({ error: `Months must be a whole number from ${KEEP_MIN} to ${KEEP_MAX}` });
+
+    const before = await selfieCleanupSettings();
+    // Optional so an older screen that does not send it keeps the current value.
+    const rawRequire = req.body?.require_backup;
+    if (rawRequire !== undefined && typeof rawRequire !== "boolean") {
+      return res.status(400).json({ error: "require_backup must be true or false" });
+    }
+    const requireBackup = rawRequire === undefined ? before.requireBackup : rawRequire;
+    await db
+      .prepare(
+        "UPDATE attendance_settings SET selfie_cleanup_enabled = ?, selfie_keep_months = ?, selfie_require_backup = ?, updated_at = to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') WHERE id = 1"
+      )
+      .run(enabled ? 1 : 0, months, requireBackup ? 1 : 0);
+    await logRequestEvent(req, "selfie_cleanup_settings", {
+      entityType: "attendance_settings",
+      entityId: 1,
+      details: {
+        previous: { enabled: before.enabled, keep_months: before.keepMonths, require_backup: before.requireBackup },
+        enabled,
+        keep_months: months,
+        require_backup: requireBackup,
+      },
+    });
+
+    // Run straight away rather than at the next six-hourly pass, so the
+    // admin sees the result of what they just confirmed.
+    const result = enabled ? await runSelfieCleanup({ trigger: "settings" }) : { skipped: true };
+    res.json({ selfie_cleanup_enabled: enabled, selfie_keep_months: months, selfie_require_backup: requireBackup, result });
   })
 );
 
@@ -294,7 +365,7 @@ router.post(
        clock_in = excluded.clock_in, status = 'present',
        clock_in_lat = excluded.clock_in_lat, clock_in_lng = excluded.clock_in_lng,
        clock_in_accuracy = excluded.clock_in_accuracy, clock_in_distance_m = excluded.clock_in_distance_m,
-       clock_in_photo = excluded.clock_in_photo`
+       clock_in_photo = excluded.clock_in_photo, selfie_backed_up_at = NULL`
       )
       .run(req.user.employee_id, today, now, loc.lat, loc.lng, loc.accuracy, loc.distance_m, photo);
     res.json(await db.prepare(`SELECT ${ROW_COLUMNS} FROM attendance WHERE employee_id = ? AND date = ?`).get(req.user.employee_id, today));
@@ -319,7 +390,8 @@ router.post(
     await db
       .prepare(
         `UPDATE attendance SET clock_out = ?, clock_out_lat = ?, clock_out_lng = ?,
-     clock_out_accuracy = ?, clock_out_distance_m = ?, clock_out_photo = ? WHERE id = ?`
+     clock_out_accuracy = ?, clock_out_distance_m = ?, clock_out_photo = ?,
+     selfie_backed_up_at = NULL WHERE id = ?`
       )
       .run(now, loc.lat, loc.lng, loc.accuracy, loc.distance_m, photo, record.id);
     res.json(await db.prepare(`SELECT ${ROW_COLUMNS} FROM attendance WHERE id = ?`).get(record.id));

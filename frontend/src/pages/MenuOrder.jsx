@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { NAV_ITEMS, groupNavItems, applyNavOrder } from "../config/navItems";
 import { useAppSettings } from "../context/AppSettingsContext";
+import CardHead from "../components/CardHead";
 
 // Reordering is scoped to a single section on purpose: a link's section is
 // what puts it under the right heading, so dragging one across groups would
@@ -153,11 +154,15 @@ export default function MenuOrder() {
       ) : (
         <div className="grid grid-2">
           {groups.map((g) => (
-            <div className="card" key={g.section} style={{ marginBottom: 16 }}>
-              <h2 style={{ marginTop: 0, fontSize: 15 }}>
-                <span style={{ marginRight: 8 }}>{g.sectionItem?.icon}</span>
-                {t(g.section)}
-              </h2>
+            <div className="card" key={g.section}>
+              <CardHead
+                title={
+                  <>
+                    <span style={{ marginRight: 8 }}>{g.sectionItem?.icon}</span>
+                    {t(g.section)}
+                  </>
+                }
+              />
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 {g.links.map((l, i) => (
                   <div

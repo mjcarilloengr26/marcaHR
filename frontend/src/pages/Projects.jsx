@@ -3,6 +3,7 @@ import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useAppSettings } from "../context/AppSettingsContext";
 import DecimalInput from "../components/DecimalInput";
+import StatTile from "../components/StatTile";
 
 // The project register, and the only place the company can see what a job cost
 // against what it was sold for.
@@ -220,25 +221,17 @@ export default function Projects() {
       {error && <div className="error-banner">{error}</div>}
       {notice && <div className="success-banner">{notice}</div>}
 
-      <div className="grid grid-4" style={{ marginBottom: 16 }}>
-        <div className="stat-card">
-          <div className="stat-value">{moneyWhole(data.totals.contractValue)}</div>
-          <div className="stat-label">Contract value</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value">{moneyWhole(data.totals.spent)}</div>
-          <div className="stat-label">Spent</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value">{moneyWhole(data.totals.invoiced)}</div>
-          <div className="stat-label">Billed</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value" style={{ color: data.totals.margin < 0 ? "var(--danger)" : "var(--success)" }}>
-            {moneyWhole(data.totals.margin)}
-          </div>
-          <div className="stat-label">Margin</div>
-        </div>
+      <div className="grid grid-4 tiles">
+        <StatTile icon="handshake" tone="blue" value={moneyWhole(data.totals.contractValue)} label="Contract value" />
+        <StatTile icon="wallet" tone="amber" value={moneyWhole(data.totals.spent)} label="Spent" />
+        <StatTile icon="receipt" tone="green" value={moneyWhole(data.totals.invoiced)} label="Billed" />
+        <StatTile
+          icon="trend"
+          tone="violet"
+          value={moneyWhole(data.totals.margin)}
+          label="Margin"
+          alert={data.totals.margin < 0 ? "danger" : "success"}
+        />
       </div>
 
       <div className="card">

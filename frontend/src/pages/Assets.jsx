@@ -6,6 +6,7 @@ import { useSort } from "../hooks/useSort";
 import SortTh from "../components/SortTh";
 import SuggestInput from "../components/SuggestInput";
 import DecimalInput from "../components/DecimalInput";
+import CardHead from "../components/CardHead";
 import { compressImageFile } from "../utils/image";
 
 // Starting points only — the field stays free text, because the next thing a
@@ -58,7 +59,7 @@ function BulkBar({ selected, clear, onDelete, busy }) {
   return (
     <div
       className="card"
-      style={{ marginBottom: 16, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}
+      style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}
     >
       <strong>{selected.size} selected</strong>
       <button type="button" className="link-btn" disabled={busy} onClick={() => clear(new Set())}>
@@ -615,15 +616,21 @@ export default function Assets() {
       {error && <div className="error-banner">{error}</div>}
 
       {(requests.length > 0 || !isHr) && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <h2>
-            Asset requests
-            {isHr && openRequests > 0 && (
-              <span className="badge badge-pending" style={{ marginLeft: 8, verticalAlign: "middle" }}>
-                {openRequests} awaiting decision
-              </span>
-            )}
-          </h2>
+        <div className="card">
+          <CardHead
+            icon="inbox"
+            tone="amber"
+            title={
+              <>
+                Asset requests
+                {isHr && openRequests > 0 && (
+                  <span className="badge badge-pending" style={{ marginLeft: 8, verticalAlign: "middle" }}>
+                    {openRequests} awaiting decision
+                  </span>
+                )}
+              </>
+            }
+          />
           {requests.length > 0 && (
             <div className="form-inline" style={{ marginBottom: 12 }}>
               <div className="form-row" style={{ flex: 2, minWidth: 220 }}>
@@ -804,22 +811,28 @@ export default function Assets() {
       />
 
       {returns.length > 0 && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <h2>
-            Asset returns
-            {openReturns > 0 && (
-              <span className="badge badge-pending" style={{ marginLeft: 8 }}>
-                {openReturns} awaiting acceptance
-              </span>
-            )}
-          </h2>
-          <p className="subtitle" style={{ margin: "0 0 10px" }}>
-            {canDecideReturns
-              ? "An item stays on the employee's record until the return is accepted. Accepting is also where its condition is recorded."
-              : isHr
-                ? "An item stays on the employee's record until admin or HR accepts the return."
-                : "Your item stays on your record until someone accepts the return."}
-          </p>
+        <div className="card">
+          <CardHead
+            icon="history"
+            tone="teal"
+            title={
+              <>
+                Asset returns
+                {openReturns > 0 && (
+                  <span className="badge badge-pending" style={{ marginLeft: 8 }}>
+                    {openReturns} awaiting acceptance
+                  </span>
+                )}
+              </>
+            }
+            subtitle={
+              canDecideReturns
+                ? "An item stays on the employee's record until the return is accepted. Accepting is also where its condition is recorded."
+                : isHr
+                  ? "An item stays on the employee's record until admin or HR accepts the return."
+                  : "Your item stays on your record until someone accepts the return."
+            }
+          />
           <div className="table-scroll">
             <table className="sticky-head">
               <thead>
@@ -937,7 +950,7 @@ export default function Assets() {
         </div>
       )}
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card">
         <div className="form-inline">
           <div className="form-row" style={{ flex: 1 }}>
             <input
