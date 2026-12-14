@@ -68,11 +68,16 @@ export const GUIDES = [
   {
     id: "attendance",
     title: "Clock in and out",
-    summary: "Record the start and end of a working day, with location and photo.",
-    keywords: ["clock", "clock in", "clock out", "time in", "time out", "attendance", "late", "present", "punch", "dtr", "timesheet"],
+    summary: "Record the start and end of a working day, with location and photo; the holiday calendar.",
+    keywords: ["clock", "clock in", "clock out", "time in", "time out", "attendance", "late", "present", "punch", "dtr", "timesheet", "holiday calendar", "holidays", "holiday list", "non-working day"],
     steps: [
       { route: "/attendance", target: '[data-tour="clock-in"]', title: "Clock in", text: "One press when you start. Your GPS location is recorded with it, so do it where you actually are." },
       { title: "And at the end of the day", text: "The same button becomes Clock out. A day with no clock-out stays open, and HR sees it as unfinished rather than absent." },
+      {
+        route: "/attendance/holidays",
+        title: "Holiday calendar",
+        text: "The Holidays tab has the company's holidays for the year, folded away until you click Show holidays. Holidays are not working days; admin and HR add and remove them there.",
+      },
     ],
   },
   {
@@ -165,22 +170,18 @@ export const GUIDES = [
     id: "leaderboard",
     title: "Leaderboard and awards",
     summary: "Your year's scorecard, the year-end awards and badges; managers rate and nominate.",
-    keywords: ["leaderboard", "leader board", "award", "awards", "year-end award", "year end award", "employee of the year", "recognition", "ranking", "rank", "my rank", "my score", "scorecard", "badge", "badges", "nominate", "nomination", "rate my team", "manager rating", "holiday calendar", "holidays", "worked on holiday", "sunday work", "extended hours", "most dedicated", "perfect attendance"],
+    keywords: ["leaderboard", "leader board", "award", "awards", "year-end award", "year end award", "employee of the year", "recognition", "ranking", "rank", "my rank", "my score", "scorecard", "badge", "badges", "nominate", "nomination", "rate my team", "manager rating", "worked on holiday", "sunday work", "extended hours", "most dedicated", "perfect attendance"],
     steps: [
       {
         route: "/leaderboard",
         title: "Leaderboard",
-        text: "Each year everyone is scored out of 100 on four things: the performance review, attendance and punctuality, the manager's assessment, and extended hours — overtime and work on Saturdays, Sundays and holidays. These are the basis of the year-end awards.",
+        text: "Each year everyone is scored out of 100 on four things: the performance review, attendance and punctuality, the manager's assessment, and extended hours — overtime and work on Saturdays, Sundays and holidays. These are the basis of the year-end awards. Any award you win shows on your scorecard, and as a badge beside your name for a year.",
       },
       {
         route: "/leaderboard/awards",
+        roles: ["admin", "hr"],
         title: "Awards and badges",
         text: "The awards HR has published, with why each was won. A winner's award shows as a badge beside their name for a year.",
-      },
-      {
-        route: "/leaderboard/holidays",
-        title: "Holiday calendar",
-        text: "The company's holidays for the year. They are not counted as working days, and working one counts in your favour as extended hours.",
       },
       {
         title: "If people report to you",
@@ -190,7 +191,7 @@ export const GUIDES = [
         route: "/leaderboard",
         roles: ["admin", "hr"],
         title: "Publishing the awards",
-        text: "Standings ranks everyone. Under Awards, the suggested winners are worked out from the numbers — check them, add a citation and publish. Award categories, the weights and the holiday calendar are yours to set.",
+        text: "Standings ranks everyone. Under Awards, the suggested winners are worked out from the numbers — check them, add a citation and publish. Award categories and the weights are yours to set; the holidays are kept under Attendance → Holidays.",
       },
     ],
   },

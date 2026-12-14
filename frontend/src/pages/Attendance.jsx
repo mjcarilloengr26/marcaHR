@@ -13,6 +13,7 @@ import ErrorBoundary from "../components/ErrorBoundary";
 import PastRecords from "../components/PastRecords";
 import ToolsDisclosure from "../components/ToolsDisclosure";
 import PageTabs from "../components/PageTabs";
+import HolidayCalendar from "../components/HolidayCalendar";
 import { compressImageFile } from "../utils/image";
 import { useSort } from "../hooks/useSort";
 import SortTh from "../components/SortTh";
@@ -125,14 +126,16 @@ export default function Attendance() {
   const [backupCount, setBackupCount] = useState(0);
   const [dtrBackupCount, setDtrBackupCount] = useState(0);
   const [savingFaceSetting, setSavingFaceSetting] = useState(false);
-  // Three sub-pages, one at a time: /attendance (default), /attendance/dtr
-  // and, for admin, /attendance/settings. Each has its own address, so a
+  // Sub-pages, one at a time: /attendance (default), /attendance/dtr,
+  // /attendance/holidays (the holiday calendar) and, for admin,
+  // /attendance/settings. Each has its own address, so a
   // reload, the back button or a shared link lands on the same one.
   const navigate = useNavigate();
   const { section } = useParams();
   const tabs = [
     { key: "attendance", label: "🕘 Attendance", path: "/attendance" },
     { key: "dtr", label: "📄 DTRs", path: "/attendance/dtr" },
+    { key: "holidays", label: "📅 Holidays", path: "/attendance/holidays" },
     ...(user.role === "admin" ? [{ key: "settings", label: "⚙️ Settings", path: "/attendance/settings" }] : []),
   ];
   const tab = tabs.some((t) => t.key === section) ? section : "attendance";
@@ -405,6 +408,8 @@ export default function Attendance() {
           </Suspense>
         </ErrorBoundary>
       )}
+
+      {tab === "holidays" && <HolidayCalendar />}
 
       {tab === "attendance" && (
       <>

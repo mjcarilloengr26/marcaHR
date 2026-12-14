@@ -16,8 +16,9 @@ import AwardBadges, { refreshBadges } from "../components/AwardBadges";
 // The scoring itself is in backend services/leaderboard.js.
 //
 // HR sees everyone, publishes the awards (from the suggested winners or by
-// hand), keeps the holiday calendar, makes award categories with their own
-// criteria, and sets the weights. Managers rate their people and nominate them
+// hand), makes award categories with their own criteria, and sets the
+// weights. The holiday calendar the scores rely on is on the Attendance page
+// (Attendance → Holidays). Managers rate their people and nominate them
 // for the categories. Everyone sees their own scorecard and the published
 // awards; the ranking only when HR shows it. A published award is a badge
 // beside the winner's name for a year.
@@ -61,16 +62,20 @@ export default function Leaderboard() {
   useEffect(() => {
     load();
   }, [load]);
+  // The holiday calendar moved to the Attendance page; old links follow it.
+  useEffect(() => {
+    if (params.tab === "holidays") navigate("/attendance/holidays", { replace: true });
+  }, [params.tab, navigate]);
 
   const tabs = useMemo(() => {
     if (!data) return [];
     const list = [];
     if (data.can_manage) list.push({ key: "standings", label: "🏆 Standings" });
     else list.push({ key: "mine", label: "🙋 My year" });
-    list.push({ key: "awards", label: "🎖️ Awards" });
+    // Plain staff are not shown the awards list; HR and managers are.
+    if (data.can_manage || data.can_rate) list.push({ key: "awards", label: "🎖️ Awards" });
     if (data.can_rate) list.push({ key: "ratings", label: "📝 Ratings & nominations" });
     if (data.can_manage) list.push({ key: "categories", label: "🗂️ Awards & recognition" });
-    list.push({ key: "holidays", label: "📅 Holidays" });
     if (data.can_manage) list.push({ key: "settings", label: "⚙️ Settings" });
     return list;
   }, [data]);
@@ -85,7 +90,9 @@ export default function Leaderboard() {
           <p className="subtitle">
             {isHr
               ? "The year's standings and the year-end awards: performance, attendance, the manager's assessment and extended hours"
-              : "Your year so far, and the year-end awards"}
+              : data && !data.can_rate
+                ? "Your score for the year so far"
+                : "Your year so far, and the year-end awards"}
           </p>
         </div>
         {data?.can_manage && (
@@ -129,8 +136,6 @@ export default function Leaderboard() {
         <Ratings data={data} year={year} reload={load} />
       ) : tab === "categories" ? (
         <Categories catalog={data.catalog} reload={load} />
-      ) : tab === "holidays" ? (
-        <Holidays data={data} year={year} reload={load} />
       ) : tab === "settings" ? (
         <Settings key={year} data={data} year={year} reload={load} />
       ) : null}
@@ -160,8 +165,8 @@ function Basis({ data }) {
         </li>
         <li>
           <strong>Attendance</strong>: 70 × days present ÷ days due + 30 × on-time share. Counted {fmtDate(b.counted_from)} to{" "}
-          {fmtDate(b.counted_to)}, Monday to Friday on {b.company_days} working days; {b.holidays} holiday{b.holidays === 1 ? "" : "s"} and
-          days nobody worked are not counted. Approved leave is excused. Late = clocked in after {b.late_after}.
+          {fmtDate(b.counted_to)}, Monday to Friday on {b.company_days} working days; {b.holidays} holiday{b.holidays === 1 ? "" : "s"} (from the holiday calendar under
+          Attendance → Holidays) and days nobody worked are not counted. Approved leave is excused. Late = clocked in after {b.late_after}.
         </li>
         <li>
           <strong>Manager's assessment</strong>: the manager's 1–5 ratings ({data.settings.criteria.map((c) => c.label).join(", ")}),
@@ -240,6 +245,8 @@ function Standings({ data }) {
           </div>
         )}
       </div>
+
+      <RestDayWork rows={data.rows} subtitle="Who clocked in on a holiday, a Saturday or a Sunday this year" />
     </>
   );
 }
@@ -289,7 +296,8 @@ function RowWithDetail({ r, open, toggle }) {
 }
 
 // The four parts of one person's score, with what is behind each.
-function Breakdown({ r }) {
+// hideExtra: plain staff are not shown the hours behind their extended-hours score.
+function Breakdown({ r, hideExtra = false }) {
   const due = r.days_expected - r.days_leave;
   return (
     <div className="lb-breakdown">
@@ -339,18 +347,20 @@ function Breakdown({ r }) {
           <p className="subtitle">Not rated yet{r.manager_name ? ` — ${r.manager_name} rates them` : ""}.</p>
         )}
       </div>
-      <div>
-        <h4>💪 Extended hours</h4>
-        <p>
-          {hrs(r.extra_hours)} in all
-          <br />
-          Overtime {hrs(r.overtime_hours)}
-          <br />
-          {r.sundays_worked} Sunday{r.sundays_worked === 1 ? "" : "s"} and {r.saturdays_worked} Saturday{r.saturdays_worked === 1 ? "" : "s"} worked ({hrs(r.rest_day_hours)})
-          <br />
-          {r.holidays_worked} holiday{r.holidays_worked === 1 ? "" : "s"} worked ({hrs(r.holiday_hours)})
-        </p>
-      </div>
+      {!hideExtra && (
+        <div>
+          <h4>💪 Extended hours</h4>
+          <p>
+            {hrs(r.extra_hours)} in all
+            <br />
+            Overtime {hrs(r.overtime_hours)}
+            <br />
+            {r.sundays_worked} Sunday{r.sundays_worked === 1 ? "" : "s"} and {r.saturdays_worked} Saturday{r.saturdays_worked === 1 ? "" : "s"} worked ({hrs(r.rest_day_hours)})
+            <br />
+            {r.holidays_worked} holiday{r.holidays_worked === 1 ? "" : "s"} worked ({hrs(r.holiday_hours)})
+          </p>
+        </div>
+      )}
     </div>
   );
 }
@@ -362,6 +372,8 @@ function MyYear({ data }) {
   if (!me) return <div className="card empty-state">Your account is not linked to an employee record, so there is no scorecard to show.</div>;
   const mine = data.awards.filter((a) => Number(a.employee_id) === Number(me.employee_id));
   const weight = Object.fromEntries(data.parts.map((p) => [p.key, p.weight]));
+  // Plain staff see their own score, not the weights or criteria behind it.
+  const staff = !data.can_manage && !data.can_rate;
   const tiles = [
     { key: "performance", label: "Performance review", icon: "📈" },
     { key: "attendance", label: "Attendance", icon: "🕗" },
@@ -390,13 +402,17 @@ function MyYear({ data }) {
             <div key={t.key} className="lb-me-tile" data-off={weight[t.key] ? undefined : "1"}>
               <div className="lb-me-tile-head">
                 <span aria-hidden="true">{t.icon}</span> {t.label}
-                <span className="lb-weight">{weight[t.key] ? `${weight[t.key]}%` : "not counted"}</span>
+                {staff ? (
+                  !weight[t.key] && <span className="lb-weight">not counted</span>
+                ) : (
+                  <span className="lb-weight">{weight[t.key] ? `${weight[t.key]}%` : "not counted"}</span>
+                )}
               </div>
               <Bar value={me[t.key]} />
             </div>
           ))}
         </div>
-        <Breakdown r={me} />
+        <Breakdown r={me} hideExtra={staff} />
       </div>
 
       {mine.length > 0 && (
@@ -438,7 +454,7 @@ function MyYear({ data }) {
           </div>
         </div>
       )}
-      <Basis data={data} />
+      {!staff && <Basis data={data} />}
     </>
   );
 }
@@ -902,6 +918,7 @@ function Ratings({ data, year, reload }) {
           </div>
         )}
       </div>
+      {!data.can_manage && <RestDayWork rows={people} subtitle="Your people who clocked in on a holiday, a Saturday or a Sunday this year" />}
     </>
   );
 }
@@ -1105,158 +1122,51 @@ function CategoryModal({ start, onClose, onDone }) {
   );
 }
 
-// --- holiday calendar -----------------------------------------------------------
+// --- work on holidays and rest days (HR, admin and managers) -----------------
 
-function Holidays({ data, year, reload }) {
-  const [form, setForm] = useState({ date: "", name: "", kind: "regular" });
-  const [error, setError] = useState("");
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const list = data.holidays || [];
-  const worked = data.rows ? data.rows.filter((r) => r.holidays_worked > 0) : null;
-
-  async function run(fn) {
-    setError("");
-    setNote("");
-    setBusy(true);
-    try {
-      await fn();
-      await reload();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
+// Folded until asked for. HR and admin see everyone (Standings); a manager
+// sees their own people (Ratings & nominations). Plain staff never see it.
+function RestDayWork({ rows, subtitle }) {
+  const [open, setOpen] = useState(false);
+  const worked = (rows || []).filter((r) => r.holidays_worked || r.sundays_worked || r.saturdays_worked);
   return (
-    <>
-      {error && <div className="error-banner">{error}</div>}
-      {note && <div className="lb-note">{note}</div>}
-      <div className="card">
-        <CardHead
-          icon="calendar"
-          tone="rose"
-          title={`Holiday calendar ${year}`}
-          subtitle="Holidays are not counted as working days, and work on a holiday counts as extended hours."
-        >
-          {data.can_manage && (
-            <button
-              className="btn btn-secondary"
-              disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  const r = await api.post("/leaderboard/holidays/preset", { year });
-                  setNote(
-                    r.added
-                      ? `Added ${r.added} Philippine national holiday${r.added === 1 ? "" : "s"} for ${year}. Check them against this year's proclamation, and add Eid'l Fitr, Eid'l Adha and any special days declared.`
-                      : `The Philippine national holidays for ${year} are already in the calendar.`
-                  );
-                })
-              }
-            >
-              {busy ? "Working…" : `Add Philippine holidays for ${year}`}
-            </button>
-          )}
-        </CardHead>
-        {data.can_manage && (
-          <form
-            className="lb-holiday-add"
-            onSubmit={(e) => {
-              e.preventDefault();
-              run(async () => {
-                await api.post("/leaderboard/holidays", form);
-                setForm({ date: "", name: "", kind: form.kind });
-              });
-            }}
-          >
-            <input type="date" aria-label="Date" value={form.date} required onChange={(e) => setForm({ ...form, date: e.target.value })} />
-            <input aria-label="Holiday name" placeholder="Name, e.g. Eid'l Fitr" value={form.name} required maxLength={120} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            <select aria-label="Kind" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
-              <option value="regular">Regular holiday</option>
-              <option value="special">Special non-working day</option>
-            </select>
-            <button className="btn" disabled={busy}>
-              Add
-            </button>
-          </form>
-        )}
-        {list.length === 0 ? (
-          <div className="empty-state">No holidays in the calendar for {year} yet.</div>
-        ) : (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Holiday</th>
-                  <th>Kind</th>
-                  {data.can_manage && <th aria-label="Remove" />}
-                </tr>
-              </thead>
-              <tbody>
-                {list.map((h) => (
-                  <tr key={h.id}>
-                    <td>
-                      {dayOf(h.date)} {fmtDate(h.date)}
-                    </td>
-                    <td>{h.name}</td>
-                    <td>{h.kind === "special" ? "Special non-working" : "Regular"}</td>
-                    {data.can_manage && (
-                      <td>
-                        <button
-                          className="link-btn"
-                          onClick={() => window.confirm(`Remove ${h.name} (${fmtDate(h.date)}) from the calendar?`) && run(() => api.delete(`/leaderboard/holidays/${h.id}`))}
-                        >
-                          Remove
-                        </button>
-                      </td>
-                    )}
+    <div className="card">
+      <CardHead icon="clock" tone="amber" title="Worked on holidays and rest days" subtitle={subtitle}>
+        <button type="button" className="btn btn-secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "Hide" : `Show (${worked.length})`}
+        </button>
+      </CardHead>
+      {!open ? null : worked.length === 0 ? (
+        <div className="empty-state">Nobody yet.</div>
+      ) : (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Employee</th>
+                <th className="num">Holidays</th>
+                <th className="num">Sundays</th>
+                <th className="num">Saturdays</th>
+                <th className="num">Hours</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...worked]
+                .sort((a, b) => b.holiday_hours + b.rest_day_hours - (a.holiday_hours + a.rest_day_hours))
+                .map((r) => (
+                  <tr key={r.employee_id}>
+                    <td>{r.name}</td>
+                    <td className="num">{r.holidays_worked}</td>
+                    <td className="num">{r.sundays_worked}</td>
+                    <td className="num">{r.saturdays_worked}</td>
+                    <td className="num">{hrs(r.holiday_hours + r.rest_day_hours)}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {worked && (
-        <div className="card">
-          <CardHead icon="clock" tone="amber" title="Worked on holidays and rest days" subtitle="Clocked in on a holiday, a Saturday or a Sunday this year" />
-          {data.rows.filter((r) => r.holidays_worked || r.sundays_worked || r.saturdays_worked).length === 0 ? (
-            <div className="empty-state">Nobody yet.</div>
-          ) : (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Employee</th>
-                    <th className="num">Holidays</th>
-                    <th className="num">Sundays</th>
-                    <th className="num">Saturdays</th>
-                    <th className="num">Hours</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.rows
-                    .filter((r) => r.holidays_worked || r.sundays_worked || r.saturdays_worked)
-                    .sort((a, b) => b.holiday_hours + b.rest_day_hours - (a.holiday_hours + a.rest_day_hours))
-                    .map((r) => (
-                      <tr key={r.employee_id}>
-                        <td>{r.name}</td>
-                        <td className="num">{r.holidays_worked}</td>
-                        <td className="num">{r.sundays_worked}</td>
-                        <td className="num">{r.saturdays_worked}</td>
-                        <td className="num">{hrs(r.holiday_hours + r.rest_day_hours)}</td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+            </tbody>
+          </table>
         </div>
       )}
-    </>
+    </div>
   );
 }
 

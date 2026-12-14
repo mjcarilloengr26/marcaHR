@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-14T21:21:53.843Z",
-   "subject": "Remove the old performance review tables\n\nThe old Performance page and its API were removed in 46b86fc; this drops\nreview_cycles and performance_reviews from the schema, the demo seed, and\nthe unused review-submitted e-mail. Production rows were backed up and the\ntables dropped on 2026-12-15 (audit: old_performance_tables_dropped).\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-14T21:49:15.010Z",
+   "subject": "Holiday calendar moves to Attendance; employees see their own score only\n\n- Holidays: new Attendance > Holidays tab (/api/holidays) for everyone,\n  folded behind Show holidays; admin and HR get the add/remove/preset tools\n  there. Removed from the Leaderboard; /api/leaderboard/holidays and\n  /leaderboard/holidays still lead to it.\n- Worked on holidays and rest days: folded table on Standings for HR and\n  admin, and on Ratings & nominations for a manager's own people.\n- Plain employees: no Awards tab, weights, scoring note, criteria or\n  extended-hours detail; the API sends them only their own awards and no\n  award list, categories or criteria. Managers keep what they rate with.\n- Quick guide: holiday questions point to Attendance.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "a08b9bd",
+   "date": "2026-12-15T05:21:54+08:00",
+   "subject": "Remove the old performance review tables"
   },
   {
    "commit": "46b86fc",

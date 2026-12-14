@@ -29,8 +29,8 @@ const GUIDES = [
   {
     id: "attendance",
     title: "Clock in and out",
-    summary: "Record the start and end of a working day, with location.",
-    keywords: ["clock", "clock in", "clock out", "time in", "time out", "attendance", "late", "present", "punch", "dtr", "timesheet"],
+    summary: "Record the start and end of a working day, with location; the holiday calendar is under its Holidays tab.",
+    keywords: ["clock", "clock in", "clock out", "time in", "time out", "attendance", "late", "present", "punch", "dtr", "timesheet", "holiday calendar", "holidays", "holiday list", "non-working day"],
   },
   {
     id: "leave",
@@ -66,7 +66,7 @@ const GUIDES = [
     id: "leaderboard",
     title: "Leaderboard and awards",
     summary: "Your scorecard, year-end awards and badges; managers rate and nominate.",
-    keywords: ["leaderboard", "leader board", "award", "awards", "year-end award", "year end award", "employee of the year", "recognition", "ranking", "rank", "my rank", "my score", "scorecard", "badge", "badges", "nominate", "nomination", "rate my team", "manager rating", "holiday calendar", "holidays", "worked on holiday", "sunday work", "extended hours", "most dedicated", "perfect attendance"],
+    keywords: ["leaderboard", "leader board", "award", "awards", "year-end award", "year end award", "employee of the year", "recognition", "ranking", "rank", "my rank", "my score", "scorecard", "badge", "badges", "nominate", "nomination", "rate my team", "manager rating", "worked on holiday", "sunday work", "extended hours", "most dedicated", "perfect attendance"],
   },
   {
     id: "assets",

@@ -8,7 +8,8 @@ const L = require("../services/leaderboard");
 // Leaderboard and year-end awards. The scoring is in services/leaderboard.js.
 //
 // HR and admins: every employee's scores, the suggested winners, the
-// settings, the holiday calendar and the award categories; they publish.
+// settings and the award categories; they publish. The holiday calendar the
+// scores rely on lives in holidays.routes.js.
 // Managers: rate their own people (manager's assessment) and nominate them
 // for award categories. Everyone: the published awards and badges, their own
 // scorecard, and — only when HR switches it on for the year — the ranking
@@ -22,7 +23,6 @@ function validYear(y) {
   const n = Number(y);
   return Number.isInteger(n) && n >= 2000 && n <= 2100 ? n : null;
 }
-const validDate = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || "")) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) ? d : null);
 
 async function thisYear() {
   return Number((await L.todayLocal()).slice(0, 4));
@@ -136,6 +136,12 @@ router.get(
         rated_by: r.manager_rated_by,
         rated_at: r.manager_rated_at,
         average: r.manager_average,
+        // Work on holidays and rest days, for the manager's own people.
+        holidays_worked: r.holidays_worked,
+        sundays_worked: r.sundays_worked,
+        saturdays_worked: r.saturdays_worked,
+        holiday_hours: r.holiday_hours,
+        rest_day_hours: r.rest_day_hours,
       }));
     if (isHr(req)) {
       return res.json({ ...data, awards, years, catalog, categories, rateable, can_manage: true, can_rate: true });
@@ -146,10 +152,14 @@ router.get(
       delete mine.manager_ratings;
       delete mine.manager_comment;
     }
+    // A manager rates and nominates, so they see the awards and the criteria.
+    // Plain staff see their own score and their own awards only — not the
+    // award list, other people's awards or the criteria they are judged on.
+    const manager = rateable.length > 0;
     res.json({
       year,
       years,
-      catalog,
+      catalog: manager ? catalog : [],
       basis: data.basis,
       parts: data.parts,
       holidays: data.holidays,
@@ -160,9 +170,9 @@ router.get(
         extra_weight: data.settings.extra_weight,
         grace_minutes: data.settings.grace_minutes,
         show_ranking: data.settings.show_ranking,
-        criteria: data.settings.criteria,
+        criteria: manager ? data.settings.criteria : [],
       },
-      awards,
+      awards: manager ? awards : awards.filter((a) => me && Number(a.employee_id) === me),
       me: mine,
       ranked_count: data.rows.filter((r) => r.rank !== null).length,
       ranking: data.settings.show_ranking
@@ -170,10 +180,10 @@ router.get(
             .filter((r) => r.rank !== null)
             .map((r) => ({ rank: r.rank, employee_id: r.employee_id, name: r.name, position: r.position, department: r.department, overall: r.overall }))
         : null,
-      categories: categories.map((c) => ({ ...c, nominees: c.nominees.filter((n) => teamIds.has(Number(n.employee_id))) })),
+      categories: manager ? categories.map((c) => ({ ...c, nominees: c.nominees.filter((n) => teamIds.has(Number(n.employee_id))) })) : [],
       rateable,
       can_manage: false,
-      can_rate: rateable.length > 0,
+      can_rate: manager,
     });
   })
 );
@@ -248,70 +258,6 @@ router.put(
       details: { year, employee: ok.emp.name, average: score?.average, ratings },
     });
     res.json({ average: score?.average ?? null, score: score?.score ?? null });
-  })
-);
-
-// --- holiday calendar --------------------------------------------------------
-
-router.get(
-  "/holidays",
-  requireAuth,
-  asyncHandler(async (req, res) => {
-    const year = validYear(req.query.year) || (await thisYear());
-    res.json({ year, holidays: await L.holidaysFor(year) });
-  })
-);
-
-router.post(
-  "/holidays",
-  requireAuth,
-  requireRole("admin", "hr"),
-  asyncHandler(async (req, res) => {
-    const b = req.body || {};
-    const date = validDate(b.date);
-    if (!date) return res.status(400).json({ error: "Choose the date." });
-    const name = String(b.name ?? "").trim().slice(0, 120);
-    if (!name) return res.status(400).json({ error: "Name the holiday." });
-    const kind = b.kind === "special" ? "special" : "regular";
-    const dup = await db.prepare("SELECT name FROM holidays WHERE date = ?").get(date);
-    if (dup) return res.status(409).json({ error: `${date} is already a holiday: ${dup.name}.` });
-    await db.prepare("INSERT INTO holidays (date, name, kind, created_by) VALUES (?, ?, ?, ?)").run(date, name, kind, req.user.id);
-    await logRequestEvent(req, "holiday_add", { entityType: "holiday", details: { date, name, kind } });
-    res.status(201).json({ holidays: await L.holidaysFor(Number(date.slice(0, 4))) });
-  })
-);
-
-// The Philippine national holidays for a year, skipping dates already there.
-router.post(
-  "/holidays/preset",
-  requireAuth,
-  requireRole("admin", "hr"),
-  asyncHandler(async (req, res) => {
-    const year = validYear(req.body?.year);
-    if (!year) return res.status(400).json({ error: "Choose the year." });
-    // One statement: dates already in the calendar are skipped.
-    const list = L.philippineHolidays(year);
-    const added = await db
-      .prepare(
-        `INSERT INTO holidays (date, name, kind, created_by) VALUES ${list.map(() => "(?, ?, ?, ?)").join(", ")}
-         ON CONFLICT (date) DO NOTHING RETURNING date`
-      )
-      .all(...list.flatMap((h) => [h.date, h.name, h.kind, req.user.id]));
-    await logRequestEvent(req, "holiday_preset", { entityType: "holiday", details: { year, added: added.length } });
-    res.status(201).json({ added: added.length, holidays: await L.holidaysFor(year) });
-  })
-);
-
-router.delete(
-  "/holidays/:id",
-  requireAuth,
-  requireRole("admin", "hr"),
-  asyncHandler(async (req, res) => {
-    const h = await db.prepare("SELECT * FROM holidays WHERE id = ?").get(req.params.id);
-    if (!h) return res.status(404).json({ error: "Holiday not found" });
-    await db.prepare("DELETE FROM holidays WHERE id = ?").run(h.id);
-    await logRequestEvent(req, "holiday_remove", { entityType: "holiday", entityId: h.id, details: { date: h.date, name: h.name } });
-    res.json({ holidays: await L.holidaysFor(Number(h.date.slice(0, 4))) });
   })
 );
 

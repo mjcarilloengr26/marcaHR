@@ -148,6 +148,9 @@ app.use("/api/exchange-rate", exchangeRateRoutes);
 app.use("/api/guide", require("./routes/guide.routes"));
 app.use("/api/system", require("./routes/system.routes"));
 app.use("/api/appraisals", require("./routes/appraisals.routes"));
+app.use("/api/holidays", require("./routes/holidays.routes"));
+// Old address of the holiday calendar, for a browser still on the previous build.
+app.use("/api/leaderboard/holidays", require("./routes/holidays.routes"));
 app.use("/api/leaderboard", require("./routes/leaderboard.routes"));
 
 // Reports which build is actually answering. Unauthenticated on purpose: it
