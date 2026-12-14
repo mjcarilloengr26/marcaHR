@@ -562,17 +562,32 @@ function BulkDialog({ year: initialYear, onClose, onDone }) {
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  // Everyone in the preview is ticked; HR unticks whoever should wait.
+  const [excluded, setExcluded] = useState(() => new Set());
 
   useEffect(() => {
     setPreview(null);
+    setExcluded(new Set());
     api.post("/appraisals/bulk", { year, eval_type: type, dry_run: true }).then(setPreview).catch((err) => setError(err.message));
   }, [year, type]);
+
+  const candidates = preview ? preview.will_start : [];
+  const included = candidates.filter((p) => !excluded.has(p.id));
+  const toggle = (id) =>
+    setExcluded((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  const allTicked = candidates.length > 0 && excluded.size === 0;
 
   const go = async () => {
     setSaving(true);
     setError("");
     try {
-      setResult(await api.post("/appraisals/bulk", { year, eval_type: type, due_date: due || null }));
+      setResult(
+        await api.post("/appraisals/bulk", { year, eval_type: type, due_date: due || null, employee_ids: included.map((p) => p.id) })
+      );
     } catch (err) {
       setError(err.message);
     } finally {
@@ -629,13 +644,26 @@ function BulkDialog({ year: initialYear, onClose, onDone }) {
             <p className="subtitle">
               {result
                 ? "Each one is waiting for the employee's self-assessment. Employees who can sign in were e-mailed."
-                : `Every active employee without a ${year} ${typeName}, on the form their job title matches. Their manager is the evaluator. Probationary and special reviews are started one by one.`}
+                : `Every active employee without a ${year} ${typeName}, on the form their job title matches. Their manager is the evaluator. Untick anyone who should wait. Probationary and special reviews are started one by one.`}
             </p>
             {shown.will_start.length > 0 && (
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
+                      {!result && (
+                        <th style={{ width: 32 }}>
+                          <input
+                            type="checkbox"
+                            aria-label="Include everyone"
+                            checked={allTicked}
+                            ref={(el) => {
+                              if (el) el.indeterminate = excluded.size > 0 && included.length > 0;
+                            }}
+                            onChange={() => setExcluded(allTicked ? new Set(candidates.map((p) => p.id)) : new Set())}
+                          />
+                        </th>
+                      )}
                       <th>{result ? "Started" : "Will start"}</th>
                       <th>Job title</th>
                       <th>Form</th>
@@ -644,7 +672,12 @@ function BulkDialog({ year: initialYear, onClose, onDone }) {
                   </thead>
                   <tbody>
                     {shown.will_start.map((p) => (
-                      <tr key={p.id}>
+                      <tr key={p.id} style={!result && excluded.has(p.id) ? { opacity: 0.45 } : undefined}>
+                        {!result && (
+                          <td>
+                            <input type="checkbox" aria-label={`Include ${p.name}`} checked={!excluded.has(p.id)} onChange={() => toggle(p.id)} />
+                          </td>
+                        )}
                         <td>{p.name}</td>
                         <td>{p.position || "—"}</td>
                         <td>{p.form_name}</td>
@@ -695,8 +728,8 @@ function BulkDialog({ year: initialYear, onClose, onDone }) {
           ) : (
             <>
               <button className="btn btn-secondary" onClick={onClose}>Cancel</button>
-              <button className="btn" disabled={saving || !preview || preview.will_start.length === 0} onClick={go}>
-                {saving ? "Starting…" : preview && preview.will_start.length === 1 ? "Start 1 review" : `Start ${preview ? preview.will_start.length : ""} reviews`}
+              <button className="btn" disabled={saving || !preview || included.length === 0} onClick={go}>
+                {saving ? "Starting…" : included.length === 1 ? "Start 1 review" : `Start ${preview ? included.length : ""} reviews`}
               </button>
             </>
           )}

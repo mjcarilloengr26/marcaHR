@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-14T21:54:38.007Z",
-   "subject": "Leaderboard: hide the extended-hours tile from plain employees\n\nManagers, HR and admin still see it; the overall score is unchanged.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-14T22:27:43.706Z",
+   "subject": "Explain missed clock-ins/outs on the leaderboard, award months rule (off by default), past leave/attendance folds, review start include/exclude, asset folds\n\n- Leaderboard: managers (own people) and HR explain days with no clock-in or\n  no clock-out (portal down, overtime past midnight) with a reason and the real\n  times; counted on the leaderboard only, clock records/DTRs/payroll untouched;\n  removable; audited\n- Awards: optional months-with-the-company rule per year (off by default);\n  when on, newer staff are ranked but not suggested, nominated or awarded\n- Standings score columns centred under their headers; award list wraps\n- Leave: this month + pending, earlier leave folded under Past leave;\n  Attendance folds by month the same way\n- Start reviews for everyone: tick/untick who to include\n- Company assets: requests default to pending; Show/Hide on requests,\n  returns and issued records\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "8323a68",
+   "date": "2026-12-15T05:54:38+08:00",
+   "subject": "Leaderboard: hide the extended-hours tile from plain employees"
   },
   {
    "commit": "6065b92",

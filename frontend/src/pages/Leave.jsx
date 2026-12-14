@@ -6,6 +6,8 @@ import { useSort } from "../hooks/useSort";
 import SortTh from "../components/SortTh";
 import DecimalInput from "../components/DecimalInput";
 import CardHead from "../components/CardHead";
+import PastRecords from "../components/PastRecords";
+import { useAppSettings } from "../context/AppSettingsContext";
 
 const emptyForm = { employee_id: "", leave_type_id: "", start_date: "", end_date: "", reason: "" };
 
@@ -22,6 +24,7 @@ export default function Leave() {
   const { user } = useAuth();
   const isHr = user.role === "admin" || user.role === "hr";
   const currentYear = new Date().getFullYear();
+  const { timezone } = useAppSettings();
   const [requests, setRequests] = useState([]);
   const [types, setTypes] = useState([]);
   const [employees, setEmployees] = useState([]);
@@ -307,19 +310,119 @@ export default function Leave() {
   });
   const { sorted, toggleSort, arrow } = useSort(filteredRequests, "created_at", "desc");
 
-  // Select-all covers the rows currently listed, so it respects the search
-  // rather than quietly taking rows that aren't on screen.
-  const selectableVisible = isHr ? sorted : [];
-  const selectedVisible = selectableVisible.filter((r) => selected.has(r.id));
-  const allVisibleSelected = selectableVisible.length > 0 && selectedVisible.length === selectableVisible.length;
+  // This month's leave is what people work with; leave that ended before the
+  // 1st moves to "Past leave", closed until opened (the same rule as
+  // Attendance). A request still pending stays up top however old it is —
+  // somebody has yet to decide it.
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: timezone || "Asia/Manila" });
+  const monthStart = today.slice(0, 8) + "01";
+  const monthLabel = new Date(`${monthStart}T00:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const isPast = (r) => r.status !== "pending" && String(r.end_date || r.start_date) < monthStart;
+  const currentRequests = sorted.filter((r) => !isPast(r));
+  const pastRequests = sorted.filter(isPast);
 
-  const toggleAllVisible = () =>
+  // Select-all covers the rows of the table it heads, so it respects the
+  // search and never takes rows that aren't on screen.
+  const toggleAll = (rows, allSelected) =>
     setSelected((prev) => {
       const next = new Set(prev);
-      if (allVisibleSelected) selectableVisible.forEach((r) => next.delete(r.id));
-      else selectableVisible.forEach((r) => next.add(r.id));
+      if (allSelected) rows.forEach((r) => next.delete(r.id));
+      else rows.forEach((r) => next.add(r.id));
       return next;
     });
+
+  const requestsTable = (rows) => {
+    const picked = isHr ? rows.filter((r) => selected.has(r.id)).length : 0;
+    const allSelected = isHr && rows.length > 0 && picked === rows.length;
+    const someSelected = picked > 0;
+    return (
+      <div className="table-wrap"><table className="sticky-head">
+        <thead>
+          <tr>
+            {isHr && (
+              <th style={{ width: 32 }}>
+                <input
+                  type="checkbox"
+                  aria-label="Select all requests shown"
+                  disabled={rows.length === 0}
+                  checked={allSelected}
+                  ref={(el) => {
+                    if (el) el.indeterminate = someSelected && !allSelected;
+                  }}
+                  onChange={() => toggleAll(rows, allSelected)}
+                />
+              </th>
+            )}
+            {isHr && <SortTh label="Employee" sortKey="employee_name" toggleSort={toggleSort} arrow={arrow} />}
+            <SortTh label="Type" sortKey="leave_type_name" toggleSort={toggleSort} arrow={arrow} />
+            <SortTh label="Dates" sortKey="start_date" toggleSort={toggleSort} arrow={arrow} />
+            <SortTh label="Days" sortKey="days" toggleSort={toggleSort} arrow={arrow} />
+            <th>Reason</th>
+            <th>Attachment</th>
+            <SortTh label="Status" sortKey="status" toggleSort={toggleSort} arrow={arrow} />
+            <th>Review note</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id} className={selected.has(r.id) ? "row-selected" : undefined}>
+              {isHr && (
+                <td>
+                  <input
+                    type="checkbox"
+                    aria-label={`Select ${r.employee_name} ${r.leave_type_name}`}
+                    checked={selected.has(r.id)}
+                    onChange={() => toggleOne(r.id)}
+                  />
+                </td>
+              )}
+              {isHr && <td>{r.employee_name}</td>}
+              <td>{r.leave_type_name}</td>
+              <td>{r.start_date} → {r.end_date}</td>
+              <td>{r.days}</td>
+              <td>{r.reason || "—"}</td>
+              <td><AttachmentCell name={r.attachment_name} data={r.attachment_data} /></td>
+              <td><span className={`badge badge-${r.status}`}>{r.status}</span></td>
+              <td>{r.review_note || "—"}</td>
+              <td>
+                {isHr && r.status === "pending" && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 180 }}>
+                    <input
+                      type="text"
+                      placeholder="Note (e.g. missing document)"
+                      value={reviewNoteDrafts[r.id] || ""}
+                      onChange={(e) => setReviewNoteDrafts((prev) => ({ ...prev, [r.id]: e.target.value }))}
+                    />
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <button className="btn btn-sm" onClick={() => updateStatus(r.id, "approved")}>Approve</button>
+                      <button className="btn btn-sm btn-danger" onClick={() => updateStatus(r.id, "rejected")}>Reject</button>
+                    </div>
+                  </div>
+                )}
+                {!isHr && r.status === "pending" && (
+                  <button className="btn btn-sm btn-secondary" onClick={() => cancelRequest(r.id)}>Cancel</button>
+                )}
+                {!isHr && r.status === "rejected" && (
+                  <button className="btn btn-sm" onClick={() => openResubmitForm(r)}>Resubmit</button>
+                )}
+                {isHr && (
+                  <button
+                    className="btn btn-sm btn-danger"
+                    style={{ marginTop: r.status === "pending" ? 6 : 0 }}
+                    disabled={deletingId === r.id}
+                    onClick={() => deleteRequest(r)}
+                  >
+                    {deletingId === r.id ? "Deleting…" : "Delete"}
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+    );
+  };
 
   return (
     <div>
@@ -422,94 +525,23 @@ export default function Leave() {
       )}
 
       <div className="card">
-        <div className="table-wrap"><table className="sticky-head">
-          <thead>
-            <tr>
-              {isHr && (
-                <th style={{ width: 32 }}>
-                  <input
-                    type="checkbox"
-                    aria-label="Select all requests shown"
-                    disabled={selectableVisible.length === 0}
-                    checked={allVisibleSelected}
-                    ref={(el) => {
-                      if (el) el.indeterminate = selectedVisible.length > 0 && !allVisibleSelected;
-                    }}
-                    onChange={toggleAllVisible}
-                  />
-                </th>
-              )}
-              {isHr && <SortTh label="Employee" sortKey="employee_name" toggleSort={toggleSort} arrow={arrow} />}
-              <SortTh label="Type" sortKey="leave_type_name" toggleSort={toggleSort} arrow={arrow} />
-              <SortTh label="Dates" sortKey="start_date" toggleSort={toggleSort} arrow={arrow} />
-              <SortTh label="Days" sortKey="days" toggleSort={toggleSort} arrow={arrow} />
-              <th>Reason</th>
-              <th>Attachment</th>
-              <SortTh label="Status" sortKey="status" toggleSort={toggleSort} arrow={arrow} />
-              <th>Review note</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {sorted.map((r) => (
-              <tr key={r.id} className={selected.has(r.id) ? "row-selected" : undefined}>
-                {isHr && (
-                  <td>
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${r.employee_name} ${r.leave_type_name}`}
-                      checked={selected.has(r.id)}
-                      onChange={() => toggleOne(r.id)}
-                    />
-                  </td>
-                )}
-                {isHr && <td>{r.employee_name}</td>}
-                <td>{r.leave_type_name}</td>
-                <td>{r.start_date} → {r.end_date}</td>
-                <td>{r.days}</td>
-                <td>{r.reason || "—"}</td>
-                <td><AttachmentCell name={r.attachment_name} data={r.attachment_data} /></td>
-                <td><span className={`badge badge-${r.status}`}>{r.status}</span></td>
-                <td>{r.review_note || "—"}</td>
-                <td>
-                  {isHr && r.status === "pending" && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 180 }}>
-                      <input
-                        type="text"
-                        placeholder="Note (e.g. missing document)"
-                        value={reviewNoteDrafts[r.id] || ""}
-                        onChange={(e) => setReviewNoteDrafts((prev) => ({ ...prev, [r.id]: e.target.value }))}
-                      />
-                      <div style={{ display: "flex", gap: 6 }}>
-                        <button className="btn btn-sm" onClick={() => updateStatus(r.id, "approved")}>Approve</button>
-                        <button className="btn btn-sm btn-danger" onClick={() => updateStatus(r.id, "rejected")}>Reject</button>
-                      </div>
-                    </div>
-                  )}
-                  {!isHr && r.status === "pending" && (
-                    <button className="btn btn-sm btn-secondary" onClick={() => cancelRequest(r.id)}>Cancel</button>
-                  )}
-                  {!isHr && r.status === "rejected" && (
-                    <button className="btn btn-sm" onClick={() => openResubmitForm(r)}>Resubmit</button>
-                  )}
-                  {isHr && (
-                    <button
-                      className="btn btn-sm btn-danger"
-                      style={{ marginTop: r.status === "pending" ? 6 : 0 }}
-                      disabled={deletingId === r.id}
-                      onClick={() => deleteRequest(r)}
-                    >
-                      {deletingId === r.id ? "Deleting…" : "Delete"}
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table></div>
+        <h3 style={{ margin: "0 0 8px", fontSize: "calc(14px * var(--font-scale))" }}>
+          This month{" "}
+          <span className="subtitle" style={{ fontWeight: 400, fontSize: "calc(12px * var(--font-scale))" }}>
+            · {monthLabel}, and anything still pending
+          </span>
+        </h3>
+        {currentRequests.length > 0 && requestsTable(currentRequests)}
         {requests.length === 0 && <div className="empty-state">No leave requests found.</div>}
         {requests.length > 0 && sorted.length === 0 && <div className="empty-state">No leave requests match your search.</div>}
+        {sorted.length > 0 && currentRequests.length === 0 && (
+          <div className="empty-state">No leave this month — earlier leave is under Past leave below.</div>
+        )}
       </div>
+
+      <PastRecords title="Past leave" count={pastRequests.length} hint={`Leave that ended before ${monthLabel}, kept for reference.`}>
+        {() => requestsTable(pastRequests)}
+      </PastRecords>
 
       {showForm && (
         <div className="modal-backdrop" onClick={() => setShowForm(false)}>

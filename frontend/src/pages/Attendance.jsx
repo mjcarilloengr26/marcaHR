@@ -193,16 +193,10 @@ export default function Attendance() {
   }
   const { sorted: displayed, toggleSort, arrow } = useSort(filtered, "date", "desc");
 
-  // Same split as Expenses → Closed reports: this cut-off (the 1st–15th or the
-  // 16th–end) is what people work with; earlier days move to "Past
-  // attendance", closed until opened.
-  const cutoffStart = today.slice(0, 8) + (Number(today.slice(8, 10)) <= 15 ? "01" : "16");
-  const cutoffLabel = (() => {
-    const d = new Date(`${cutoffStart}T00:00:00`);
-    const month = d.toLocaleDateString("en-US", { month: "short" });
-    const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-    return cutoffStart.endsWith("01") ? `${month} 1–15` : `${month} 16–${lastDay}`;
-  })();
+  // This month is what people work with; days before the 1st move to "Past
+  // attendance", closed until opened (the same rule as Leave → Past leave).
+  const cutoffStart = today.slice(0, 8) + "01";
+  const cutoffLabel = new Date(`${cutoffStart}T00:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
   const currentRows = displayed.filter((r) => r.date >= cutoffStart);
   const pastRows = displayed.filter((r) => r.date < cutoffStart);
 
@@ -429,7 +423,7 @@ export default function Attendance() {
 
       <div className="card">
         <h3 style={{ margin: "0 0 8px", fontSize: "calc(14px * var(--font-scale))" }}>
-          This cut-off{" "}
+          This month{" "}
           <span className="subtitle" style={{ fontWeight: 400, fontSize: "calc(12px * var(--font-scale))" }}>· {cutoffLabel}</span>
         </h3>
         {currentRows.length > 0 && attendanceTable(currentRows)}
@@ -437,14 +431,14 @@ export default function Attendance() {
         {loaded && records.length === 0 && <div className="empty-state">No attendance records yet.</div>}
         {loaded && records.length > 0 && displayed.length === 0 && <div className="empty-state">No employees match your search.</div>}
         {loaded && displayed.length > 0 && currentRows.length === 0 && (
-          <div className="empty-state">Nothing yet this cut-off — earlier days are under Past attendance below.</div>
+          <div className="empty-state">Nothing yet this month — earlier days are under Past attendance below.</div>
         )}
       </div>
 
       <PastRecords
         title="Past attendance"
         count={pastRows.length}
-        hint="Earlier cut-offs, kept for reference."
+        hint={`Days before ${cutoffLabel}, kept for reference.`}
       >
         {() => attendanceTable(pastRows)}
       </PastRecords>

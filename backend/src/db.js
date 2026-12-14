@@ -2375,6 +2375,8 @@ async function ensureAwards() {
       updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
       updated_at TEXT
     )`);
+  // Months with the company, by 31 December, before anyone can win an award.
+  await pool.query("ALTER TABLE award_settings ADD COLUMN IF NOT EXISTS min_months INTEGER NOT NULL DEFAULT 0 CHECK (min_months BETWEEN 0 AND 24)");
   await pool.query(`
     CREATE TABLE IF NOT EXISTS award_ratings (
       id SERIAL PRIMARY KEY,
@@ -2437,6 +2439,24 @@ async function ensureAwards() {
       published_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
     )`);
   await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS uq_awards_winner ON awards (year, award_key, COALESCE(label, ''), employee_id)");
+  // A manager's (or HR's) explanation for a day the clock did not record —
+  // the portal was down, or a clock-out was missed because overtime ran past
+  // midnight. Read by the leaderboard only: the attendance record itself, the
+  // DTRs and payroll are left exactly as clocked.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS attendance_justifications (
+      id SERIAL PRIMARY KEY,
+      employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+      date TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('present', 'clock_out')),
+      clock_in TEXT,
+      clock_out TEXT,
+      next_day BOOLEAN NOT NULL DEFAULT false,
+      reason TEXT NOT NULL,
+      justified_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      justified_at TEXT NOT NULL,
+      UNIQUE (employee_id, date)
+    )`);
   // Sample categories, each added once ever: one HR deletes stays deleted.
   const { DEFAULT_CATEGORIES } = require("./services/leaderboard");
   const seeded = new Set((await pool.query("SELECT name FROM award_category_seeds")).rows.map((r) => r.name));

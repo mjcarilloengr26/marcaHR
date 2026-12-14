@@ -107,6 +107,10 @@ const DEFAULTS = {
   extra_weight: 15,
   grace_minutes: 10,
   show_ranking: false,
+  // Months with the company, by 31 December of the award year, before anyone
+  // can win an award — so a few good months never outrank a whole year.
+  // 0 = off (the default: the portal itself is new); HR switches it on per year.
+  min_months: 0,
 };
 const PARTS = [
   { key: "performance", weight: "perf_weight", label: "Performance review", missing: "performance review" },
@@ -116,6 +120,20 @@ const PARTS = [
 ];
 const MIN_DAYS_FOR_ATTENDANCE_AWARDS = 20;
 const BADGE_DAYS = 365;
+
+// The day someone hired on `hire` has `months` months with the company.
+function eligibleFrom(hire, months) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(hire || ""))) return null;
+  const d = new Date(`${hire}T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + Number(months || 0));
+  return d.toISOString().slice(0, 10);
+}
+// Eligible for the year's awards: that many months in by 31 December. No hire
+// date on record is taken as eligible rather than shutting someone out.
+function awardEligible(hire, year, months) {
+  const from = eligibleFrom(hire, months);
+  return !from || from <= `${year}-12-31`;
+}
 
 const AWARDS = {
   employee_of_year: {
@@ -169,7 +187,8 @@ function overlapMinutes(a, b, ws, we) {
 // Clock-out − clock-in, less an hour's break once past five hours.
 function hoursWorked(r) {
   const a = minutesOf(r.clock_in);
-  const b = minutesOf(r.clock_out);
+  const b0 = minutesOf(r.clock_out);
+  const b = b0 !== null && r.next_day ? b0 + 24 * 60 : b0; // clock-out after midnight
   if (a === null || b === null || b <= a) return 0;
   const mins = b - a;
   return (mins > 300 ? mins - 60 : mins) / 60;
@@ -200,6 +219,7 @@ async function settingsFor(year) {
     mgr_weight: pick("mgr_weight"),
     extra_weight: pick("extra_weight"),
     grace_minutes: pick("grace_minutes"),
+    min_months: pick("min_months"),
     show_ranking: row ? !!row.show_ranking : DEFAULTS.show_ranking,
     criteria: parseCriteria(row?.criteria),
     saved: !!row,
@@ -287,7 +307,7 @@ async function standings(year) {
   const yearStart = `${year}-01-01`;
   const yearEnd = `${year}-12-31`;
   // Independent reads, run together.
-  const [settings, payRow, today, firstRow, holidays, people, records, leaves, reviews, ratingRows, categories] = await Promise.all([
+  const [settings, payRow, today, firstRow, holidays, people, records, leaves, reviews, ratingRows, categories, justRows] = await Promise.all([
     settingsFor(year),
     db.prepare("SELECT regular_start_time, overtime_start_time, overtime_end_time FROM payroll_settings WHERE id = 1").get(),
     todayLocal(),
@@ -325,6 +345,17 @@ async function standings(year) {
       )
       .all(year),
     categoriesFor(year),
+    db
+      .prepare(
+        `SELECT j.employee_id, j.date, j.kind, j.clock_in, j.clock_out, j.next_day, j.reason, j.justified_at,
+                COALESCE(je.first_name || ' ' || je.last_name, u.email) AS justified_by_name
+           FROM attendance_justifications j
+           LEFT JOIN users u ON u.id = j.justified_by
+           LEFT JOIN employees je ON je.id = u.employee_id
+          WHERE j.date BETWEEN ? AND ?
+          ORDER BY j.date`
+      )
+      .all(yearStart, yearEnd),
   ]);
   const pay = payRow || {};
   const shiftStart = pay.regular_start_time || "08:00";
@@ -345,6 +376,31 @@ async function standings(year) {
     if (!byPerson.has(r.employee_id)) byPerson.set(r.employee_id, new Map());
     byPerson.get(r.employee_id).set(r.date, r);
   }
+  // Days a manager or HR explained: a missing day counts as present (with the
+  // real times when given); a missing clock-out takes the real one, or simply
+  // stops counting as missing. The clock records themselves are not changed.
+  const justifiedOf = new Map();
+  for (const j of justRows) {
+    const id = Number(j.employee_id);
+    if (!justifiedOf.has(id)) justifiedOf.set(id, []);
+    justifiedOf.get(id).push(j);
+    if (!byPerson.has(j.employee_id)) byPerson.set(j.employee_id, new Map());
+    const day = byPerson.get(j.employee_id);
+    const r = day.get(j.date);
+    if (r && r.clock_in && !r.clock_out) {
+      day.set(j.date, { ...r, clock_out: j.clock_out || null, next_day: !!j.next_day, justified: true });
+    } else if (!r || !r.clock_in) {
+      day.set(j.date, {
+        employee_id: j.employee_id,
+        date: j.date,
+        status: "present",
+        clock_in: j.clock_in || null,
+        clock_out: j.clock_in ? j.clock_out || null : null,
+        next_day: !!j.next_day,
+        justified: true,
+      });
+    }
+  }
   const leaveDays = new Map();
   for (const l of leaves) {
     if (!leaveDays.has(l.employee_id)) leaveDays.set(l.employee_id, new Set());
@@ -364,6 +420,7 @@ async function standings(year) {
     let present = 0;
     let excused = 0;
     let absent = 0;
+    const absentDates = [];
     if (from <= lastDay) {
       for (let ms = toMs(from); ms <= toMs(lastDay); ms += DAY_MS) {
         const d = isoOf(ms);
@@ -371,13 +428,19 @@ async function standings(year) {
         expected++;
         const r = mine.get(d);
         if (r && r.status === "leave") excused++;
-        else if (r && r.status === "absent") absent++;
+        else if (r && r.status === "absent") {
+          absent++;
+          absentDates.push(d);
+        }
         else if (r && r.status === "half_day") {
           present += 0.5;
           absent += 0.5;
         } else if (r) present++;
         else if (onLeave.has(d)) excused++;
-        else absent++;
+        else {
+          absent++;
+          absentDates.push(d);
+        }
       }
     }
     // Lateness, clock-outs and extended hours from every day they clocked in
@@ -386,6 +449,7 @@ async function standings(year) {
     let lateMinutes = 0;
     let clockIns = 0;
     let noClockOut = 0;
+    const openDates = [];
     let overtimeHours = 0;
     let restDayHours = 0;
     let holidayHours = 0;
@@ -404,7 +468,10 @@ async function standings(year) {
         late++;
         if (inMin !== null) lateMinutes += Math.max(0, inMin - minutesOf(shiftStart));
       }
-      if (r.clock_in && !r.clock_out && r.date < today) noClockOut++;
+      if (r.clock_in && !r.clock_out && r.date < today && !r.justified) {
+        noClockOut++;
+        openDates.push(r.date);
+      }
       if (!r.clock_in || !r.clock_out) continue;
       if (holiday) {
         holidayHours += hoursWorked(r);
@@ -414,7 +481,12 @@ async function standings(year) {
         if (weekday(r.date) === 0) sundays++;
         else saturdays++;
       } else {
-        overtimeHours += overlapMinutes(minutesOf(r.clock_in), minutesOf(r.clock_out), otStart, otEnd) / 60;
+        const a = minutesOf(r.clock_in);
+        const b = minutesOf(r.clock_out);
+        // Past midnight: the evening up to 24:00, then the early hours of the next day.
+        overtimeHours += r.next_day
+          ? (overlapMinutes(a, 24 * 60, otStart, otEnd) + overlapMinutes(0, b, otStart, otEnd)) / 60
+          : overlapMinutes(a, b, otStart, otEnd) / 60;
       }
     }
     const workdayClockIns = [...mine.values()].filter(
@@ -453,6 +525,23 @@ async function standings(year) {
       manager_name: p.manager_name || null,
       hire_date: hire,
       new_hire: !!hire && hire >= yearStart && hire <= yearEnd,
+      eligible_from: eligibleFrom(hire, settings.min_months),
+      // Days still to explain, and the ones a manager or HR already did.
+      to_explain: [
+        ...absentDates.map((date) => ({ date, kind: "absent" })),
+        ...openDates.map((date) => ({ date, kind: "no_clock_out" })),
+      ].sort((x, y) => (x.date < y.date ? -1 : 1)),
+      justified: (justifiedOf.get(Number(p.id)) || []).map((j) => ({
+        date: j.date,
+        kind: j.kind,
+        clock_in: j.clock_in,
+        clock_out: j.clock_out,
+        next_day: !!j.next_day,
+        reason: j.reason,
+        by: j.justified_by_name,
+        at: j.justified_at,
+      })),
+      award_eligible: awardEligible(hire, year, settings.min_months),
       counted_from: from <= lastDay ? from : null,
       overall: null,
       performance: perfScore === null ? null : round1((perfScore / 5) * 100),
@@ -534,17 +623,22 @@ async function standings(year) {
       holidays: holidays.length,
       top_extra_hours: topExtra,
       min_days: MIN_DAYS_FOR_ATTENDANCE_AWARDS,
+      min_months: settings.min_months,
     },
     rows,
-    suggestions: [...suggest(rows), ...suggestCategories(categories)],
+    // Only people long enough with the company are suggested for anything.
+    suggestions: [
+      ...suggest(rows.filter((r) => r.award_eligible)),
+      ...suggestCategories(categories, new Set(rows.filter((r) => !r.award_eligible).map((r) => Number(r.employee_id)))),
+    ],
   };
 }
 
 // A category's winner: the highest average among fully rated nominees.
-function suggestCategories(categories) {
+function suggestCategories(categories, notEligible = new Set()) {
   const out = [];
   for (const c of categories) {
-    const done = c.nominees.filter((n) => n.score !== null);
+    const done = c.nominees.filter((n) => n.score !== null && !notEligible.has(Number(n.employee_id)));
     if (!done.length) continue;
     const top = Math.max(...done.map((n) => n.score));
     out.push({
@@ -691,6 +785,8 @@ module.exports = {
   PARTS,
   BADGE_DAYS,
   MIN_DAYS_FOR_ATTENDANCE_AWARDS,
+  eligibleFrom,
+  awardEligible,
   standings,
   settingsFor,
   holidaysFor,

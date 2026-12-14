@@ -127,7 +127,7 @@ export default function Leaderboard() {
       {!data ? (
         <div className="page-loading">Loading…</div>
       ) : tab === "standings" ? (
-        <Standings data={data} />
+        <Standings data={data} reload={load} />
       ) : tab === "mine" ? (
         <MyYear data={data} />
       ) : tab === "awards" ? (
@@ -177,6 +177,12 @@ function Basis({ data }) {
           or holiday (less an hour's break past five hours). The most in the company scores 100
           {b.top_extra_hours ? ` (${hrs(b.top_extra_hours)} this year)` : ""}; the rest in proportion.
         </li>
+        {b.min_months > 0 && (
+          <li>
+            <strong>Awards</strong>: only people with at least {b.min_months} months with the company by 31 December can win. Newer people are
+            scored and ranked, but not suggested or awarded yet.
+          </li>
+        )}
       </ul>
     </details>
   );
@@ -184,7 +190,7 @@ function Basis({ data }) {
 
 // --- HR: everyone's standings -------------------------------------------------
 
-function Standings({ data }) {
+function Standings({ data, reload }) {
   const [open, setOpen] = useState(null);
   const ranked = data.rows.filter((r) => r.rank !== null);
   const weight = Object.fromEntries(data.parts.map((p) => [p.key, p.weight]));
@@ -238,7 +244,7 @@ function Standings({ data }) {
               </thead>
               <tbody>
                 {data.rows.map((r) => (
-                  <RowWithDetail key={r.employee_id} r={r} open={open === r.employee_id} toggle={() => setOpen(open === r.employee_id ? null : r.employee_id)} />
+                  <RowWithDetail key={r.employee_id} r={r} reload={reload} open={open === r.employee_id} toggle={() => setOpen(open === r.employee_id ? null : r.employee_id)} />
                 ))}
               </tbody>
             </table>
@@ -251,7 +257,7 @@ function Standings({ data }) {
   );
 }
 
-function RowWithDetail({ r, open, toggle }) {
+function RowWithDetail({ r, reload, open, toggle }) {
   return (
     <>
       <tr data-unranked={r.rank === null ? "1" : undefined}>
@@ -261,6 +267,7 @@ function RowWithDetail({ r, open, toggle }) {
             {r.name} <AwardBadges employeeId={r.employee_id} compact />
           </div>
           <div className="subtitle">{[r.position, r.department].filter(Boolean).join(" · ")}</div>
+          {r.award_eligible === false && <div className="lb-waiting">Not eligible for awards yet — {fmtDate(r.eligible_from)}</div>}
         </td>
         <td className="num">
           {r.overall !== null ? <strong className="lb-overall">{fmt(r.overall)}</strong> : <span className="lb-waiting">Waiting for {r.missing.join(" and ")}</span>}
@@ -288,6 +295,7 @@ function RowWithDetail({ r, open, toggle }) {
         <tr className="lb-detail-row">
           <td colSpan={8}>
             <Breakdown r={r} />
+            <ExplainDays person={r} onSaved={reload} />
           </td>
         </tr>
       )}
@@ -320,6 +328,12 @@ function Breakdown({ r, hideExtra = false }) {
             {r.days_present} of {due} days present{r.days_leave ? ` (${r.days_leave} on leave)` : ""}
             <br />
             {r.absences} absent · {r.lates} late{r.late_minutes ? ` (${r.late_minutes} min)` : ""} · {fmt(r.punctuality)}% on time
+            {r.justified?.length > 0 && (
+              <>
+                <br />
+                <span className="subtitle">{r.justified.length} day{r.justified.length === 1 ? "" : "s"} explained by a manager or HR</span>
+              </>
+            )}
             {r.no_clock_out ? (
               <>
                 <br />
@@ -671,9 +685,10 @@ function PublishModal({ data, year, start, onClose, onDone }) {
               .slice()
               .sort((a, b) => a.name.localeCompare(b.name))
               .map((r) => (
-                <option key={r.employee_id} value={r.employee_id}>
+                <option key={r.employee_id} value={r.employee_id} disabled={r.award_eligible === false}>
                   {r.name}
                   {r.position ? ` — ${r.position}` : ""}
+                  {r.award_eligible === false ? ` (eligible from ${fmtDate(r.eligible_from)})` : ""}
                 </option>
               ))}
           </select>
@@ -884,8 +899,9 @@ function Ratings({ data, year, reload }) {
                           <select value={nominating.employee_id || ""} onChange={(e) => setNominating({ ...nominating, employee_id: Number(e.target.value) || null })}>
                             <option value="">Choose…</option>
                             {free.map((p) => (
-                              <option key={p.employee_id} value={p.employee_id}>
+                              <option key={p.employee_id} value={p.employee_id} disabled={p.award_eligible === false}>
                                 {p.name}
+                                {p.award_eligible === false ? ` (eligible from ${fmtDate(p.eligible_from)})` : ""}
                               </option>
                             ))}
                           </select>
@@ -919,6 +935,7 @@ function Ratings({ data, year, reload }) {
         )}
       </div>
       {!data.can_manage && <RestDayWork rows={people} subtitle="Your people who clocked in on a holiday, a Saturday or a Sunday this year" />}
+      {!data.can_manage && <TeamAttendance people={people} reload={reload} />}
     </>
   );
 }
@@ -1170,6 +1187,191 @@ function RestDayWork({ rows, subtitle }) {
   );
 }
 
+// --- explaining missed clock-ins and clock-outs (HR and managers) ---------------
+
+const EXPLAIN_KIND = { absent: "No clock-in", no_clock_out: "No clock-out" };
+const hhmm = (t) => (t ? String(t).slice(0, 5) : "");
+
+// The days the clock missed for one person, and the ones already explained.
+// A manager or HR ticks the days, says why (the portal was down, overtime ran
+// past midnight…) and, if known, the real times. Counted on the leaderboard
+// only; the attendance record, DTRs and payroll stay as clocked.
+function ExplainDays({ person, onSaved }) {
+  const todo = person.to_explain || [];
+  const done = person.justified || [];
+  const [picked, setPicked] = useState(() => new Set());
+  const [form, setForm] = useState({ reason: "", clock_in: "", clock_out: "", next_day: false });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  if (!todo.length && !done.length) return null;
+  const allPicked = todo.length > 0 && picked.size === todo.length;
+  const anyAbsent = todo.some((t) => picked.has(t.date) && t.kind === "absent");
+  const toggle = (d) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      next.has(d) ? next.delete(d) : next.add(d);
+      return next;
+    });
+  const save = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api.put(`/leaderboard/justifications/${person.employee_id}`, {
+        dates: [...picked],
+        reason: form.reason,
+        clock_in: anyAbsent ? form.clock_in || null : null,
+        clock_out: form.clock_out || null,
+        next_day: form.next_day,
+      });
+      setPicked(new Set());
+      setForm({ reason: "", clock_in: "", clock_out: "", next_day: false });
+      await onSaved?.();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async (j) => {
+    if (!window.confirm(`Remove the explanation for ${fmtDate(j.date)}? The day counts as the clock recorded it again.`)) return;
+    try {
+      await api.delete(`/leaderboard/justifications/${person.employee_id}/${j.date}`);
+      await onSaved?.();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+  return (
+    <div className="lb-explain">
+      {error && <div className="error-banner">{error}</div>}
+      {todo.length > 0 && (
+        <>
+          <h4>
+            🕘 Days to explain ({todo.length})
+            <span className="subtitle"> — no clock-in, or no clock-out. Tick the days the clock missed, then say why.</span>
+          </h4>
+          <div className="lb-explain-days">
+            <label className="lb-check">
+              <input type="checkbox" checked={allPicked} onChange={() => setPicked(allPicked ? new Set() : new Set(todo.map((t) => t.date)))} />
+              All {todo.length}
+            </label>
+            {todo.map((t) => (
+              <label key={t.date} className="lb-check lb-explain-day">
+                <input type="checkbox" checked={picked.has(t.date)} onChange={() => toggle(t.date)} />
+                {dayOf(t.date)} {fmtDate(t.date)} <span className="subtitle">· {EXPLAIN_KIND[t.kind]}</span>
+              </label>
+            ))}
+          </div>
+          {picked.size > 0 && (
+            <form className="lb-explain-form" onSubmit={save}>
+              <div className="form-row" style={{ flex: "2 1 260px" }}>
+                <label>Why the clock missed {picked.size === 1 ? "it" : `these ${picked.size} days`}</label>
+                <input
+                  value={form.reason}
+                  required
+                  minLength={5}
+                  maxLength={500}
+                  placeholder="e.g. The portal was down / Overtime ran past 12:00 AM"
+                  onChange={(e) => setForm({ ...form, reason: e.target.value })}
+                />
+              </div>
+              {anyAbsent && (
+                <div className="form-row">
+                  <label>Clock-in (if known)</label>
+                  <input type="time" value={form.clock_in} onChange={(e) => setForm({ ...form, clock_in: e.target.value })} />
+                </div>
+              )}
+              <div className="form-row">
+                <label>Clock-out (if known)</label>
+                <input type="time" value={form.clock_out} onChange={(e) => setForm({ ...form, clock_out: e.target.value })} />
+              </div>
+              <label className="lb-check" style={{ alignSelf: "flex-end" }}>
+                <input type="checkbox" checked={form.next_day} onChange={(e) => setForm({ ...form, next_day: e.target.checked })} />
+                Clock-out was after midnight
+              </label>
+              <button className="btn" disabled={busy} style={{ alignSelf: "flex-end" }}>
+                {busy ? "Saving…" : `Explain ${picked.size} day${picked.size === 1 ? "" : "s"}`}
+              </button>
+            </form>
+          )}
+        </>
+      )}
+      {done.length > 0 && (
+        <>
+          <h4>✅ Explained ({done.length})</h4>
+          <div className="table-wrap">
+            <table>
+              <tbody>
+                {done.map((j) => (
+                  <tr key={j.date}>
+                    <td>
+                      {dayOf(j.date)} {fmtDate(j.date)}
+                    </td>
+                    <td>
+                      {j.kind === "present" ? "Counted present" : "Clock-out explained"}
+                      {(j.clock_in || j.clock_out) && (
+                        <div className="subtitle">
+                          {[j.clock_in && `in ${hhmm(j.clock_in)}`, j.clock_out && `out ${hhmm(j.clock_out)}${j.next_day ? " (next day)" : ""}`].filter(Boolean).join(" · ")}
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      {j.reason}
+                      <div className="subtitle">by {j.by || "—"}</div>
+                    </td>
+                    <td>
+                      <button type="button" className="link-btn" onClick={() => remove(j)}>
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// A manager's people with days the clock missed, folded until asked for.
+function TeamAttendance({ people, reload }) {
+  const [open, setOpen] = useState(false);
+  const [who, setWho] = useState(null);
+  const list = people.filter((p) => (p.to_explain || []).length || (p.justified || []).length);
+  const waiting = list.reduce((n, p) => n + (p.to_explain || []).length, 0);
+  return (
+    <div className="card">
+      <CardHead icon="clock" tone="blue" title="Attendance to explain" subtitle="Days your people did not clock in or out. Explain the ones the clock missed — the portal was down, overtime past midnight.">
+        <button type="button" className="btn btn-secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "Hide" : `Show (${waiting})`}
+        </button>
+      </CardHead>
+      {open &&
+        (list.length === 0 ? (
+          <div className="empty-state">Nothing to explain.</div>
+        ) : (
+          list.map((p) => (
+            <div key={p.employee_id} className="lb-explain-person">
+              <div className="lb-explain-head">
+                <strong>{p.name}</strong>
+                <span className="subtitle">
+                  {(p.to_explain || []).length} to explain · {(p.justified || []).length} explained
+                </span>
+                <button type="button" className="link-btn" onClick={() => setWho(who === p.employee_id ? null : p.employee_id)}>
+                  {who === p.employee_id ? "Close" : "Explain"}
+                </button>
+              </div>
+              {who === p.employee_id && <ExplainDays person={p} onSaved={reload} />}
+            </div>
+          ))
+        ))}
+    </div>
+  );
+}
+
 // --- HR: settings -----------------------------------------------------------------
 
 function Settings({ data, year, reload }) {
@@ -1180,6 +1382,7 @@ function Settings({ data, year, reload }) {
     mgr_weight: s.mgr_weight,
     extra_weight: s.extra_weight,
     grace_minutes: s.grace_minutes,
+    min_months: s.min_months ?? 0,
     show_ranking: s.show_ranking,
     criteria: s.criteria.map((c) => ({ ...c })),
   });
@@ -1229,6 +1432,21 @@ function Settings({ data, year, reload }) {
         <label htmlFor="lb-grace">Grace minutes before an arrival counts as late</label>
         <input id="lb-grace" type="number" min="0" max="120" value={form.grace_minutes} onChange={num("grace_minutes")} />
       </div>
+      <h3 className="lb-h">Who can win</h3>
+      <label className="lb-check">
+        <input type="checkbox" checked={Number(form.min_months) > 0} onChange={(e) => setForm({ ...form, min_months: e.target.checked ? 6 : 0 })} />
+        Only people with enough months with the company can win an award
+      </label>
+      {Number(form.min_months) > 0 && (
+        <div className="form-row lb-narrow">
+          <label htmlFor="lb-min-months">Months with the company, by 31 December {year}</label>
+          <input id="lb-min-months" type="number" min="1" max="24" value={form.min_months} onChange={num("min_months")} />
+        </div>
+      )}
+      <p className="subtitle">
+        Off by default. When on, a few good months cannot outrank a whole year: newer people are still scored and ranked, but are not suggested or
+        awarded until they have the months. Set for each year.
+      </p>
       <h3 className="lb-h">Manager's assessment criteria</h3>
       <p className="subtitle">Each is rated 1–5 by the person's manager. Adding a criterion asks managers to rate everyone again on it.</p>
       <CriteriaEditor value={form.criteria} onChange={(criteria) => setForm({ ...form, criteria })} />

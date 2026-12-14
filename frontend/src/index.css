@@ -2834,6 +2834,10 @@ body.snapshot-tv .content {
 .lb-none { color: var(--text-muted); }
 .lb-weight { display: block; font-size: calc(11.5px * var(--font-scale)); font-weight: 500; color: var(--text-muted); }
 .lb-table td { vertical-align: middle; }
+/* Score columns: header, number, bar and note all centred on one line. */
+.lb-table th.num, .card .lb-table td.num, .lb-table td.num { text-align: center; }
+.lb-table .lb-score { align-items: center; }
+.lb-table td.num .lb-waiting { display: inline-block; max-width: 180px; line-height: 1.35; }
 .lb-table tr[data-unranked="1"] td { color: var(--text-muted); }
 .lb-table tr[data-me="1"] td { background: color-mix(in srgb, var(--primary) 8%, transparent); }
 .lb-rank { font-size: calc(18px * var(--font-scale)); font-weight: 700; }
@@ -2886,7 +2890,8 @@ body.snapshot-tv .content {
 .lb-criterion { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px dashed var(--border); flex-wrap: wrap; }
 .lb-form-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
 .lb-form-actions .subtitle { margin-right: auto; }
-.lb-catalog { margin: 0; padding-left: 4px; list-style: none; display: grid; gap: 8px; line-height: 1.5; }
+.lb-catalog { margin: 0; padding-left: 4px; list-style: none; display: grid; gap: 8px; line-height: 1.5; grid-template-columns: minmax(0, 1fr); }
+.lb-catalog li { min-width: 0; overflow-wrap: anywhere; }
 .lb-criteria-list { margin: 4px 0 0 38px; padding-left: 18px; line-height: 1.6; }
 .lb-criteria-edit { display: grid; gap: 8px; }
 .lb-criteria-row { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 8px; align-items: center; }
@@ -2905,3 +2910,14 @@ p[data-bad="1"] { color: var(--danger); }
   .lb-me-overall { flex-direction: column; align-items: flex-start; }
 }
 .lb-category > .lb-suggestion-head:only-child { margin-bottom: 0; }
+
+/* Explaining days the clock missed (leaderboard). */
+.lb-explain { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px; }
+.lb-explain h4 { margin: 8px 0 6px; font-size: calc(14px * var(--font-scale)); }
+.lb-explain h4 .subtitle { font-weight: 400; font-size: calc(12.5px * var(--font-scale)); }
+.lb-explain-days { display: flex; flex-wrap: wrap; gap: 4px 16px; max-height: 220px; overflow-y: auto; padding: 4px 0; }
+.lb-explain-day { white-space: nowrap; }
+.lb-explain-form { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; margin: 10px 0; }
+.lb-explain-person { border-top: 1px solid var(--border); padding: 10px 0; }
+.lb-explain-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lb-explain .subtitle, .lb-explain-head .subtitle { margin: 0; }

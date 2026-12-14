@@ -76,6 +76,16 @@ async function mayRate(req, employeeId) {
   return { error: "Only their manager or HR can rate this person.", status: 403 };
 }
 
+// Not long enough with the company to win an award this year? Returns the
+// reason to show, or null when they may win.
+async function notEligible(employeeId, year) {
+  const emp = await db.prepare("SELECT first_name || ' ' || last_name AS name, hire_date FROM employees WHERE id = ?").get(employeeId);
+  const { min_months } = await L.settingsFor(year);
+  if (!emp || L.awardEligible(emp.hire_date, year, min_months)) return null;
+  const from = L.eligibleFrom(emp.hire_date, min_months);
+  return `${emp.name} joined on ${emp.hire_date}, so they will not have ${min_months} months with the company by 31 December ${year}. They can win awards from the ${from.slice(0, 4)} awards (${min_months} months on ${from}).`;
+}
+
 function cleanRatings(raw, criteria) {
   const out = {};
   const missing = [];
@@ -136,6 +146,10 @@ router.get(
         rated_by: r.manager_rated_by,
         rated_at: r.manager_rated_at,
         average: r.manager_average,
+        award_eligible: r.award_eligible,
+        eligible_from: r.eligible_from,
+        to_explain: r.to_explain,
+        justified: r.justified,
         // Work on holidays and rest days, for the manager's own people.
         holidays_worked: r.holidays_worked,
         sundays_worked: r.sundays_worked,
@@ -151,6 +165,8 @@ router.get(
     if (mine) {
       delete mine.manager_ratings;
       delete mine.manager_comment;
+      delete mine.to_explain;
+      delete mine.justified;
     }
     // A manager rates and nominates, so they see the awards and the criteria.
     // Plain staff see their own score and their own awards only — not the
@@ -211,19 +227,23 @@ router.put(
       criteria = c.criteria;
     }
     const show = b.show_ranking === undefined ? current.show_ranking : !!b.show_ranking;
+    const minMonths = b.min_months === undefined ? current.min_months : Number(b.min_months);
+    if (!Number.isInteger(minMonths) || minMonths < 0 || minMonths > 24) {
+      return res.status(400).json({ error: "Months with the company must be a whole number from 0 to 24." });
+    }
     await db
       .prepare(
-        `INSERT INTO award_settings (year, perf_weight, att_weight, mgr_weight, extra_weight, grace_minutes, show_ranking, criteria, updated_by, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO award_settings (year, perf_weight, att_weight, mgr_weight, extra_weight, grace_minutes, show_ranking, criteria, min_months, updated_by, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (year) DO UPDATE SET perf_weight = EXCLUDED.perf_weight, att_weight = EXCLUDED.att_weight,
            mgr_weight = EXCLUDED.mgr_weight, extra_weight = EXCLUDED.extra_weight, grace_minutes = EXCLUDED.grace_minutes,
-           show_ranking = EXCLUDED.show_ranking, criteria = EXCLUDED.criteria,
+           show_ranking = EXCLUDED.show_ranking, criteria = EXCLUDED.criteria, min_months = EXCLUDED.min_months,
            updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at`
       )
-      .run(year, w.perf_weight, w.att_weight, w.mgr_weight, w.extra_weight, grace, show, JSON.stringify(criteria), req.user.id, nowUtc());
+      .run(year, w.perf_weight, w.att_weight, w.mgr_weight, w.extra_weight, grace, show, JSON.stringify(criteria), minMonths, req.user.id, nowUtc());
     await logRequestEvent(req, "leaderboard_settings", {
       entityType: "award_settings",
-      details: { year, ...w, grace_minutes: grace, show_ranking: show, criteria: criteria.map((c) => c.label) },
+      details: { year, ...w, grace_minutes: grace, show_ranking: show, min_months: minMonths, criteria: criteria.map((c) => c.label) },
     });
     res.json({ settings: await L.settingsFor(year) });
   })
@@ -357,6 +377,8 @@ router.put(
     if (!cat) return res.status(404).json({ error: "Award not found" });
     const ok = await mayRate(req, req.params.employeeId);
     if (ok.error) return res.status(ok.status).json({ error: ok.error });
+    const tooNew = await notEligible(ok.emp.id, year);
+    if (tooNew) return res.status(400).json({ error: tooNew });
     const criteria = L.safeList(cat.criteria);
     const { ratings, missing } = cleanRatings(b.ratings, criteria);
     if (missing.length) return res.status(400).json({ error: `Rate every criterion. Still to rate: ${missing.join(", ")}.`, missing });
@@ -392,6 +414,78 @@ router.delete(
   })
 );
 
+// --- explaining missed clock-ins and clock-outs ------------------------------
+//
+// The manager (or HR) explains days the clock did not record: the portal was
+// down, or a clock-out was missed because overtime ran past midnight. The
+// leaderboard counts the day; the attendance record, DTRs and payroll do not
+// change. Several days can share one reason.
+
+const validTime = (t) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(t || "")) ? `${t}:00` : null);
+
+router.put(
+  "/justifications/:employeeId",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const b = req.body || {};
+    const ok = await mayRate(req, req.params.employeeId);
+    if (ok.error) return res.status(ok.status).json({ error: ok.error.replace("rate", "explain attendance for") });
+    const dates = [...new Set((Array.isArray(b.dates) ? b.dates : [b.date]).filter(Boolean).map(String))];
+    if (!dates.length || dates.length > 400 || !dates.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d))) {
+      return res.status(400).json({ error: "Choose the day or days to explain." });
+    }
+    const today = await L.todayLocal();
+    if (dates.some((d) => d > today)) return res.status(400).json({ error: "Only days that have passed can be explained." });
+    const reason = String(b.reason ?? "").trim();
+    if (reason.length < 5) return res.status(400).json({ error: "Say why the clock missed it, e.g. the portal was down." });
+    if (reason.length > 500) return res.status(400).json({ error: "Keep the reason under 500 characters." });
+    const clockIn = b.clock_in ? validTime(b.clock_in) : null;
+    const clockOut = b.clock_out ? validTime(b.clock_out) : null;
+    if ((b.clock_in && !clockIn) || (b.clock_out && !clockOut)) return res.status(400).json({ error: "Times are HH:MM, e.g. 08:00 or 01:30." });
+    const nextDay = !!b.next_day;
+    const raw = await db
+      .prepare(`SELECT date, clock_in, clock_out FROM attendance WHERE employee_id = ? AND date IN (${dates.map(() => "?").join(", ")})`)
+      .all(ok.emp.id, ...dates);
+    const rec = new Map(raw.map((r) => [r.date, r]));
+    for (const d of dates) {
+      const r = rec.get(d);
+      if (r && r.clock_in && r.clock_out) return res.status(400).json({ error: `${d} already has a clock-in and a clock-out — nothing to explain.` });
+      const kind = r && r.clock_in ? "clock_out" : "present";
+      const inAt = kind === "clock_out" ? null : clockIn;
+      if (!nextDay && clockOut && (kind === "clock_out" ? r.clock_in : inAt) && clockOut <= (kind === "clock_out" ? r.clock_in : inAt)) {
+        return res.status(400).json({ error: `On ${d} the clock-out is before the clock-in. Tick "after midnight" if they worked past 12:00 AM.` });
+      }
+      await db
+        .prepare(
+          `INSERT INTO attendance_justifications (employee_id, date, kind, clock_in, clock_out, next_day, reason, justified_by, justified_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (employee_id, date) DO UPDATE SET kind = EXCLUDED.kind, clock_in = EXCLUDED.clock_in, clock_out = EXCLUDED.clock_out,
+             next_day = EXCLUDED.next_day, reason = EXCLUDED.reason, justified_by = EXCLUDED.justified_by, justified_at = EXCLUDED.justified_at`
+        )
+        .run(ok.emp.id, d, kind, inAt, clockOut, nextDay, reason, req.user.id, nowUtc());
+    }
+    await logRequestEvent(req, "attendance_justify", {
+      entityType: "employee",
+      entityId: Number(ok.emp.id),
+      details: { employee: ok.emp.name, dates, reason, clock_in: clockIn, clock_out: clockOut, next_day: nextDay },
+    });
+    res.json({ ok: true, count: dates.length });
+  })
+);
+
+router.delete(
+  "/justifications/:employeeId/:date",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const ok = await mayRate(req, req.params.employeeId);
+    if (ok.error) return res.status(ok.status).json({ error: ok.error.replace("rate", "explain attendance for") });
+    const gone = await db.prepare("DELETE FROM attendance_justifications WHERE employee_id = ? AND date = ?").run(ok.emp.id, req.params.date);
+    if (!gone.changes) return res.status(404).json({ error: "Nothing explained on that day." });
+    await logRequestEvent(req, "attendance_justify_remove", { entityType: "employee", entityId: Number(ok.emp.id), details: { employee: ok.emp.name, date: req.params.date } });
+    res.json({ ok: true });
+  })
+);
+
 // --- published awards and badges ---------------------------------------------
 
 router.post(
@@ -406,6 +500,8 @@ router.post(
     if (!award || award.active === false) return res.status(400).json({ error: "Choose an award." });
     const emp = await db.prepare("SELECT id, first_name || ' ' || last_name AS name FROM employees WHERE id = ?").get(b.employee_id);
     if (!emp) return res.status(400).json({ error: "Choose the winner." });
+    const tooNew = await notEligible(emp.id, year);
+    if (tooNew) return res.status(400).json({ error: tooNew });
     const label = b.award_key === "department_star" ? String(b.label || "").trim().slice(0, 120) || null : null;
     if (b.award_key === "department_star" && !label) return res.status(400).json({ error: "Name the department." });
     const citation = String(b.citation ?? "").trim();

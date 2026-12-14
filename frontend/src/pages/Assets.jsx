@@ -73,6 +73,15 @@ function BulkBar({ selected, clear, onDelete, busy }) {
   );
 }
 
+// Show / Hide for a list of records.
+function FoldButton({ open, setOpen, count }) {
+  return (
+    <button type="button" className="btn btn-secondary btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+      {open ? "Hide" : `Show (${count})`}
+    </button>
+  );
+}
+
 export default function Assets() {
   const { user } = useAuth();
   const { money } = useAppSettings();
@@ -94,7 +103,13 @@ export default function Assets() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [requestSearch, setRequestSearch] = useState("");
-  const [requestStatusFilter, setRequestStatusFilter] = useState("");
+  // Pending first: those are the ones waiting on someone.
+  const [requestStatusFilter, setRequestStatusFilter] = useState("pending");
+  // Each list folds; requests start open (they need action), the returns and
+  // the register start folded.
+  const [showRequests, setShowRequests] = useState(true);
+  const [showReturns, setShowReturns] = useState(false);
+  const [showRecords, setShowRecords] = useState(false);
   const [statusFilter, setStatusFilter] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY);
@@ -630,7 +645,11 @@ export default function Assets() {
                 )}
               </>
             }
-          />
+          >
+            {requests.length > 0 && <FoldButton open={showRequests} setOpen={setShowRequests} count={requests.length} />}
+          </CardHead>
+          {(showRequests || requests.length === 0) && (
+            <>
           {requests.length > 0 && (
             <div className="form-inline" style={{ marginBottom: 12 }}>
               <div className="form-row" style={{ flex: 2, minWidth: 220 }}>
@@ -800,6 +819,8 @@ export default function Assets() {
               </table>
             </div>
           )}
+            </>
+          )}
         </div>
       )}
 
@@ -832,7 +853,10 @@ export default function Assets() {
                   ? "An item stays on the employee's record until admin or HR accepts the return."
                   : "Your item stays on your record until someone accepts the return."
             }
-          />
+          >
+            <FoldButton open={showReturns} setOpen={setShowReturns} count={returns.length} />
+          </CardHead>
+          {showReturns && (
           <div className="table-scroll">
             <table className="sticky-head">
               <thead>
@@ -947,10 +971,20 @@ export default function Assets() {
               </tbody>
             </table>
           </div>
+          )}
         </div>
       )}
 
       <div className="card">
+        <CardHead
+          icon="box"
+          tone="blue"
+          title={isHr ? "Issued assets" : "Your assets"}
+          subtitle={isHr ? `${assets.length} record${assets.length === 1 ? "" : "s"}` : undefined}
+        >
+          {assets.length > 0 && <FoldButton open={showRecords} setOpen={setShowRecords} count={assets.length} />}
+        </CardHead>
+        {(showRecords || assets.length === 0) && (
         <div className="form-inline">
           <div className="form-row" style={{ flex: 1 }}>
             <input
@@ -971,6 +1005,7 @@ export default function Assets() {
             </select>
           </div>
         </div>
+        )}
       </div>
 
       <BulkBar
@@ -980,6 +1015,7 @@ export default function Assets() {
         busy={bulkBusy}
       />
 
+      {(showRecords || assets.length === 0) && (
       <div className="card card-wide">
         <div className="table-wrap"><table className="sticky-head">
           <thead>
@@ -1116,6 +1152,7 @@ export default function Assets() {
           <div className="empty-state">No assets match your search.</div>
         )}
       </div>
+      )}
 
       {showRequest && (
         <div className="modal-backdrop" onClick={() => setShowRequest(false)}>

@@ -850,8 +850,19 @@ router.post(
       first_year: x.start !== periodStart,
     });
     if (b.dry_run) return res.json({ year, eval_type: evalType, will_start: plan.map(summary), skipped });
+    // HR may untick people in the preview: only the ticked ones start. Without
+    // the list (an older page), everyone in the plan starts, as before.
+    let chosen = plan;
+    if (Array.isArray(b.employee_ids)) {
+      const want = new Set(b.employee_ids.map(Number));
+      if (want.size === 0) return res.status(400).json({ error: "Tick at least one employee to start." });
+      chosen = plan.filter((x) => want.has(Number(x.employee.id)));
+      for (const x of plan) {
+        if (!want.has(Number(x.employee.id))) skipped.push({ id: x.employee.id, name: x.employee.name, position: x.employee.position, reason: "Unticked — not started this time" });
+      }
+    }
     const started = [];
-    for (const x of plan) {
+    for (const x of chosen) {
       const id = await startOne(req, { ...x, year, periodStart: x.start, periodEnd, dueDate, evalType });
       started.push({ ...summary(x), appraisal_id: id });
     }
