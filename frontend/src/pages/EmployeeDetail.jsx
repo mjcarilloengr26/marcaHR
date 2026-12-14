@@ -294,7 +294,7 @@ export default function EmployeeDetail() {
           {assets.length === 0 ? (
             <div className="empty-state">Nothing issued to this employee.</div>
           ) : (
-            <div className="table-wrap"><table className="sticky-head" className="sticky-head">
+            <div className="table-wrap"><table className="sticky-head">
               <thead>
                 <tr>
                   <th>Asset</th>

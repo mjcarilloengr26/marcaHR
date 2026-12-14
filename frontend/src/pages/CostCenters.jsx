@@ -262,7 +262,7 @@ export default function CostCenters() {
                 }
               />
               <div className="table-scroll">
-                <table className="sticky-head" className="sticky-head">
+                <table className="sticky-head">
                   <thead>
                     <tr>
                       <th className="th-plain">Name on the report</th>

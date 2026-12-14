@@ -357,8 +357,10 @@ function MyDtrCard({ options, refreshKey, onView, onChanged }) {
     api
       .get("/dtr/mine")
       .then((r) => {
-        setMine(r.rows);
-        setHasMore(r.hasMore);
+        // Accept the older plain-list answer too: right after a deploy the
+        // page can be new while the API is still the previous version.
+        setMine(Array.isArray(r) ? r : Array.isArray(r?.rows) ? r.rows : []);
+        setHasMore(Boolean(r?.hasMore));
       })
       .catch((err) => setError(err.message));
   }, []);
@@ -369,8 +371,9 @@ function MyDtrCard({ options, refreshKey, onView, onChanged }) {
     setLoadingMore(true);
     try {
       const r = await api.get(`/dtr/mine?before_period=${last.period_start}&before_id=${last.id}`);
-      setMine((list) => [...list, ...r.rows.filter((x) => !list.some((y) => y.id === x.id))]);
-      setHasMore(r.hasMore);
+      const more = Array.isArray(r) ? r : Array.isArray(r?.rows) ? r.rows : [];
+      setMine((list) => [...list, ...more.filter((x) => !list.some((y) => y.id === x.id))]);
+      setHasMore(Boolean(r?.hasMore));
     } catch (err) {
       setError(err.message);
     } finally {

@@ -6,6 +6,7 @@ import SelfieCleanupSettings from "../components/SelfieCleanupSettings";
 import PhotoBackupCard from "../components/PhotoBackupCard";
 import DtrSection from "../components/Dtr";
 import DtrCleanupSettings from "../components/DtrCleanupSettings";
+import ErrorBoundary from "../components/ErrorBoundary";
 import { compressImageFile } from "../utils/image";
 import { compareFaces } from "../faceRecognition";
 import { useSort } from "../hooks/useSort";
@@ -275,7 +276,9 @@ export default function Attendance() {
         </div>
       )}
 
-      <DtrSection />
+      <ErrorBoundary label="DTR">
+        <DtrSection />
+      </ErrorBoundary>
 
       {isHr && (
         <div className="card form-inline">
@@ -329,7 +332,11 @@ export default function Attendance() {
       {user.role === "admin" && <PhotoBackupCard kind="selfies" onBackedUp={() => setBackupCount((n) => n + 1)} />}
       {isHr && <SelfieCleanupSettings isAdmin={user.role === "admin"} refreshKey={backupCount} />}
       {user.role === "admin" && <PhotoBackupCard kind="dtr" onBackedUp={() => setDtrBackupCount((n) => n + 1)} />}
-      {isHr && <DtrCleanupSettings isAdmin={user.role === "admin"} refreshKey={dtrBackupCount} />}
+      {isHr && (
+        <ErrorBoundary label="DTR clean-up settings">
+          <DtrCleanupSettings isAdmin={user.role === "admin"} refreshKey={dtrBackupCount} />
+        </ErrorBoundary>
+      )}
 
       {lightbox && (
         <div className="modal-backdrop" onClick={() => setLightbox(null)}>
