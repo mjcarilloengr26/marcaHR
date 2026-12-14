@@ -262,29 +262,6 @@ CREATE TABLE IF NOT EXISTS payroll_records (
   UNIQUE(employee_id, period_month, period_year)
 );
 
-CREATE TABLE IF NOT EXISTS review_cycles (
-  id SERIAL PRIMARY KEY,
-  name TEXT NOT NULL,
-  start_date TEXT,
-  end_date TEXT,
-  status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','closed'))
-);
-
-CREATE TABLE IF NOT EXISTS performance_reviews (
-  id SERIAL PRIMARY KEY,
-  cycle_id INTEGER NOT NULL REFERENCES review_cycles(id) ON DELETE CASCADE,
-  employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
-  reviewer_id INTEGER REFERENCES employees(id) ON DELETE SET NULL,
-  rating INTEGER CHECK(rating BETWEEN 1 AND 5),
-  goals TEXT,
-  strengths TEXT,
-  improvements TEXT,
-  comments TEXT,
-  status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','submitted','acknowledged')),
-  created_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),
-  UNIQUE(cycle_id, employee_id)
-);
-
 CREATE TABLE IF NOT EXISTS board_columns (
   id SERIAL PRIMARY KEY,
   name TEXT NOT NULL,

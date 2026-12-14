@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-14T15:57:02.304Z",
-   "subject": "Leaderboard and year-end awards; Trainee role; remove old Performance page\n\n- Leaderboard: yearly scores from performance review, attendance (clock-ins,\n  holiday calendar, approved leave, grace), manager's assessment (1-5 on\n  editable criteria) and extended hours (overtime window, Saturday/Sunday\n  and holiday work); weights per year; suggested winners; publish/withdraw\n  awards; Excel export\n- Award categories with their own criteria; managers nominate and rate\n- Employee of the Year and other main awards listed under Awards & recognition\n- Holiday calendar with Philippine national holidays preset\n- Award badges for a year on the leaderboard, profile, overview and list\n- Trainee job description and review form\n- Old Performance page and /api/performance removed (tables kept)\n- Quick guide: leaderboard and performance guides, stable menu order,\n  no bounce back to the guide's page\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-14T21:21:53.843Z",
+   "subject": "Remove the old performance review tables\n\nThe old Performance page and its API were removed in 46b86fc; this drops\nreview_cycles and performance_reviews from the schema, the demo seed, and\nthe unused review-submitted e-mail. Production rows were backed up and the\ntables dropped on 2026-12-15 (audit: old_performance_tables_dropped).\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "46b86fc",
+   "date": "2026-12-14T23:57:03+08:00",
+   "subject": "Leaderboard and year-end awards; Trainee role; remove old Performance page"
   },
   {
    "commit": "eeafe06",

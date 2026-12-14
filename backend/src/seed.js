@@ -30,11 +30,6 @@ const insertPayroll = db.prepare(`
   INSERT INTO payroll_records (employee_id, period_month, period_year, base_salary, bonuses, deductions, net_pay, status)
   VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `);
-const insertCycle = db.prepare("INSERT INTO review_cycles (name, start_date, end_date, status) VALUES (?, ?, ?, ?)");
-const insertReview = db.prepare(`
-  INSERT INTO performance_reviews (cycle_id, employee_id, reviewer_id, rating, goals, strengths, improvements, comments, status)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-`);
 const insertColumn = db.prepare("INSERT INTO board_columns (name, position) VALUES (?, ?)");
 const insertCard = db.prepare(`
   INSERT INTO board_cards (column_id, title, description, employee_id, due_date, position, created_by)
@@ -96,8 +91,6 @@ const seed = db.transaction(async () => {
     "expense_reports",
     "board_cards",
     "board_columns",
-    "performance_reviews",
-    "review_cycles",
     "payroll_records",
     "attendance",
     "leave_requests",
@@ -262,31 +255,6 @@ const seed = db.transaction(async () => {
     const net = emp.base_salary + bonus;
     await insertPayroll.run(id, month, year, emp.base_salary, bonus, 0, net, "finalized");
   }
-
-  // Performance review cycle
-  const cycleId = (await insertCycle.run(`${year} Mid-Year Review`, `${year}-06-01`, `${year}-06-30`, "closed")).lastInsertRowid;
-  await insertReview.run(
-    cycleId,
-    staffIds[0],
-    engManagerId,
-    5,
-    "Lead the API redesign project",
-    "Strong technical skills, great mentor to juniors",
-    "Could delegate more",
-    "Outstanding performance this cycle.",
-    "acknowledged"
-  );
-  await insertReview.run(
-    cycleId,
-    staffIds[1],
-    engManagerId,
-    4,
-    "Improve test coverage on core modules",
-    "Reliable, good communicator",
-    "Needs more ownership on ambiguous tasks",
-    "Solid performance, room to grow.",
-    "submitted"
-  );
 
   // HR task board
   const todoId = (await insertColumn.run("To Do", 0)).lastInsertRowid;

@@ -150,16 +150,6 @@ const notifyCardAssigned = guarded(async ({ employee_id, title }) => {
   });
 });
 
-const notifyReviewSubmitted = guarded(async ({ employee_id, cycle_name }) => {
-  const emp = await getEmployee(employee_id);
-  if (!emp) return;
-  sendMail({
-    to: emp.email,
-    subject: "Your performance review is ready",
-    text: `Hi ${emp.first_name},\n\nYour performance review for "${cycle_name}" has been submitted and is ready for your acknowledgement.`,
-  });
-});
-
 const notifyWorkOrderAssigned = guarded(async ({ employee_id, title }) => {
   const emp = await getEmployee(employee_id);
   if (!emp) return;
@@ -455,7 +445,6 @@ module.exports = {
   notifyExpenseSubmitted,
   notifyExpenseStatusChanged,
   notifyCardAssigned,
-  notifyReviewSubmitted,
   notifyWorkOrderAssigned,
   notifyLowStockAlarm,
   notifyAssetRequested,
