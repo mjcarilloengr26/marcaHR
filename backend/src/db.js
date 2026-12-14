@@ -1964,6 +1964,84 @@ async function ensureEmployeeStandingDeductions() {
   await pool.query("ALTER TABLE attendance_settings ADD COLUMN IF NOT EXISTS dtr_cleanup_enabled INTEGER NOT NULL DEFAULT 1");
   await pool.query("ALTER TABLE attendance_settings ADD COLUMN IF NOT EXISTS dtr_keep_months INTEGER NOT NULL DEFAULT 6");
   await pool.query("ALTER TABLE attendance_settings ADD COLUMN IF NOT EXISTS dtr_require_backup INTEGER NOT NULL DEFAULT 0");
+
+  // Gantt "create link": a subcontractor or employee with no portal login
+  // drafts a schedule through a link, and nothing reaches the chart until an
+  // admin or the project's owner approves it. Only a SHA-256 of the token is
+  // kept, so the table alone cannot open a link.
+  //   mode 'new'      — they propose a whole new project and its tasks
+  //   mode 'existing' — they add tasks to project_id
+  //   mode 'view'     — they see project_id's whole chart (no download) and
+  //                     propose corrections to its tasks, or new ones
+  // owner_id on a 'new' link is the employee who will own the project; they
+  // review it alongside the admins.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS gantt_links (
+      id SERIAL PRIMARY KEY,
+      token_hash TEXT NOT NULL UNIQUE,
+      mode TEXT NOT NULL CHECK (mode IN ('new','existing','view')),
+      project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
+      owner_id INTEGER REFERENCES employees(id) ON DELETE SET NULL,
+      label TEXT NOT NULL CHECK (char_length(label) BETWEEN 2 AND 120),
+      expires_at TEXT NOT NULL,
+      revoked_at TEXT,
+      last_used_at TEXT,
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),
+      CHECK ((mode <> 'new') = (project_id IS NOT NULL))
+    )`);
+  // One schedule per link. Resending replaces it while it is still waiting or
+  // was sent back; once approved it is closed and project_id is the project
+  // its tasks went into.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS gantt_submissions (
+      id SERIAL PRIMARY KEY,
+      link_id INTEGER NOT NULL UNIQUE REFERENCES gantt_links(id) ON DELETE CASCADE,
+      data JSONB NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','returned','approved')),
+      revision INTEGER NOT NULL DEFAULT 1,
+      review_note TEXT,
+      reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      reviewed_at TEXT,
+      project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+      submitted_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+    )`);
+  // Inventory links: an admin or HR picks some items and sends a link to
+  // employees, who must be signed in to use it. Through it they correct the
+  // count and details of just those items, or add new ones; nothing touches
+  // stock until an admin or HR approves it. employee_id null means any signed-in
+  // employee holding the link.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS inventory_links (
+      id SERIAL PRIMARY KEY,
+      token_hash TEXT NOT NULL UNIQUE,
+      label TEXT NOT NULL CHECK (char_length(label) BETWEEN 2 AND 120),
+      item_ids INTEGER[] NOT NULL DEFAULT '{}',
+      allow_new BOOLEAN NOT NULL DEFAULT TRUE,
+      employee_id INTEGER REFERENCES employees(id) ON DELETE CASCADE,
+      expires_at TEXT NOT NULL,
+      revoked_at TEXT,
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+    )`);
+  // One open proposal per person per link; once approved they can send
+  // another (the next count).
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS inventory_link_submissions (
+      id SERIAL PRIMARY KEY,
+      link_id INTEGER NOT NULL REFERENCES inventory_links(id) ON DELETE CASCADE,
+      submitted_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      data JSONB NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','returned','approved')),
+      revision INTEGER NOT NULL DEFAULT 1,
+      review_note TEXT,
+      reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      reviewed_at TEXT,
+      submitted_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+    )`);
+  await pool.query(
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_inventory_link_open ON inventory_link_submissions (link_id, submitted_by) WHERE status <> 'approved'"
+  );
 }
 
 // Seeded once on first boot only (ON CONFLICT DO NOTHING) — after that this

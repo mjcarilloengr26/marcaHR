@@ -772,3 +772,6 @@ router.delete(
 );
 
 module.exports = router;
+// The same checks the Gantt dialog runs, so a schedule sent through a create
+// link (ganttLinks.routes.js) obeys exactly the rules the chart does.
+module.exports.helpers = { validate, codeClash, validateTask, withDuration, DATE };

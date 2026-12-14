@@ -1,8 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { api, downloadFile } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import GanttChart, { ZOOM } from "../components/GanttChart";
 import CardHead from "../components/CardHead";
+import PageTabs from "../components/PageTabs";
+import ErrorBoundary from "../components/ErrorBoundary";
+
+// Loaded only when the tab is opened — most people never manage a link.
+const GanttLinks = lazy(() => import("../components/GanttLinks"));
 
 // The schedule side of a project: what is planned, when, and how much of it is
 // actually done.
@@ -44,6 +50,23 @@ const EMPTY_TASK = {
 
 export default function Gantt() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const { section } = useParams();
+  // Create links: shown to admins and to anyone who owns a project (the server
+  // decides), with a badge for schedules waiting on them.
+  const [links, setLinks] = useState({ canManage: false, waiting: 0, known: false });
+  useEffect(() => {
+    api
+      .get("/gantt-links/summary")
+      .then((r) => setLinks({ canManage: Boolean(r.canManage), waiting: Number(r.waiting) || 0, known: true }))
+      .catch(() => setLinks((l) => ({ ...l, known: true })));
+  }, []);
+  const setLinksWaiting = useCallback((n) => setLinks((l) => ({ ...l, waiting: Number(n) || 0 })), []);
+  const linksTab = section === "links" && links.canManage;
+  useEffect(() => {
+    if (!section) return;
+    if (section !== "links" || (links.known && !links.canManage)) navigate("/gantt", { replace: true });
+  }, [section, links.known, links.canManage, navigate]);
   const isHr = user.role === "admin" || user.role === "hr";
 
   const [data, setData] = useState(null);
@@ -347,7 +370,7 @@ export default function Gantt() {
             because a plan only anybody senior can edit is a plan that goes stale.
           </p>
         </div>
-        <div className="col-actions">
+        {!linksTab && <div className="col-actions">
           {/* Says what it will export, so nobody sends a client the whole
               register thinking it was just theirs. */}
           <button
@@ -361,8 +384,29 @@ export default function Gantt() {
           {isHr && visible.projects.length > 0 && (
             <button className="btn" onClick={() => openNewTask(visible.projects[0].id)}>+ New task</button>
           )}
-        </div>
+        </div>}
       </div>
+
+      {links.canManage && (
+        <PageTabs
+          label="Gantt page sections"
+          tabs={[
+            { key: "chart", label: "📊 Chart" },
+            { key: "links", label: "🔗 Create links", count: links.waiting },
+          ]}
+          active={linksTab ? "links" : "chart"}
+          onSelect={(k) => navigate(k === "links" ? "/gantt/links" : "/gantt")}
+        />
+      )}
+
+      {linksTab ? (
+        <ErrorBoundary label="Create links">
+          <Suspense fallback={<div className="page-loading">Loading…</div>}>
+            <GanttLinks onWaiting={setLinksWaiting} />
+          </Suspense>
+        </ErrorBoundary>
+      ) : (
+      <>
 
       {error && <div className="error-banner">{error}</div>}
       {notice && <div className="success-banner">{notice}</div>}
@@ -787,6 +831,8 @@ export default function Gantt() {
             </form>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );

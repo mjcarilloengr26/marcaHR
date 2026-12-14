@@ -8,7 +8,7 @@ import RevenueTrendChart from "../components/RevenueTrendChart";
 import PieChart from "../components/PieChart";
 import BarChart from "../components/BarChart";
 import DecimalInput from "../components/DecimalInput";
-import StatTile from "../components/StatTile";
+import StatTile, { ExactFigures } from "../components/StatTile";
 import CardHead from "../components/CardHead";
 import { yearOptions } from "../utils/years";
 
@@ -780,6 +780,7 @@ export default function SalesDashboard() {
           </div>
         )}
 
+        <ExactFigures>
         <div className="card">
           <CardHead
             icon="coins"
@@ -879,7 +880,9 @@ export default function SalesDashboard() {
             </>
           )}
         </div>
+        </ExactFigures>
 
+        <ExactFigures>
         <div className="card">
           <CardHead
             icon="receipt"
@@ -1101,6 +1104,7 @@ export default function SalesDashboard() {
             </>
           )}
         </div>
+        </ExactFigures>
 
       <CostCenterSpend money={money} moneyWhole={moneyWhole} />
 

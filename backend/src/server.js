@@ -120,6 +120,9 @@ app.use("/api/cash-advances", require("./routes/cashadvances.routes"));
 app.use("/api/cost-centers", require("./routes/costcenters.routes"));
 app.use("/api/snapshot", require("./routes/snapshot.routes"));
 app.use("/api/projects", require("./routes/projects.routes"));
+// Create links for the Gantt: the public side takes no sign-in, the token is the key.
+app.use("/api/gantt-link", require("./routes/ganttLinks.routes").publicRouter);
+app.use("/api/gantt-links", require("./routes/ganttLinks.routes"));
 app.use("/api/locations", locationsRoutes);
 app.use("/api/deals", dealsRoutes);
 app.use("/api/orders", ordersRoutes);
@@ -130,6 +133,8 @@ app.use("/api/billing-schedules", require("./routes/billingschedules.routes"));
 app.use("/api/invoices", invoicesRoutes);
 app.use("/api/purchase-orders", purchaseOrdersRoutes);
 app.use("/api/inventory", inventoryRoutes);
+// Inventory links: signed-in employees correct chosen items or add new ones, for approval.
+app.use("/api/inventory-links", require("./routes/inventoryLinks.routes"));
 app.use("/api/reports", reportsRoutes);
 app.use("/api/events", eventsRoutes);
 app.use("/api/terms", termsRoutes);

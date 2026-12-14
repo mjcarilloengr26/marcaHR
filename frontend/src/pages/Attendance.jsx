@@ -12,6 +12,7 @@ const DtrCleanupSettings = lazy(() => import("../components/DtrCleanupSettings")
 import ErrorBoundary from "../components/ErrorBoundary";
 import PastRecords from "../components/PastRecords";
 import ToolsDisclosure from "../components/ToolsDisclosure";
+import PageTabs from "../components/PageTabs";
 import { compressImageFile } from "../utils/image";
 import { useSort } from "../hooks/useSort";
 import SortTh from "../components/SortTh";
@@ -135,6 +136,15 @@ export default function Attendance() {
     ...(user.role === "admin" ? [{ key: "settings", label: "⚙️ Settings", path: "/attendance/settings" }] : []),
   ];
   const tab = tabs.some((t) => t.key === section) ? section : "attendance";
+  // DTRs waiting on this user, for the badge on the DTRs tab. A small call of
+  // its own, so the DTR cards still load only when that tab is opened.
+  const [dtrWaiting, setDtrWaiting] = useState(0);
+  useEffect(() => {
+    api
+      .get("/dtr/waiting")
+      .then((r) => setDtrWaiting(Number(r?.waiting) || 0))
+      .catch(() => {});
+  }, []);
   // An address this user has no sub-page for (e.g. HR on /settings) goes to
   // the default one, so the address and the page always agree.
   useEffect(() => {
@@ -374,20 +384,12 @@ export default function Attendance() {
       </div>
 
       {/* The page holds separate things; show one at a time. Attendance first. */}
-      <div className="attendance-tabs" role="tablist" aria-label="Attendance page sections">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.key}
-            className="attendance-tab"
-            onClick={() => showTab(t.key)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <PageTabs
+        label="Attendance page sections"
+        tabs={tabs.map((t) => (t.key === "dtr" ? { ...t, count: dtrWaiting } : t))}
+        active={tab}
+        onSelect={showTab}
+      />
 
       {error && <div className="error-banner">{error}</div>}
       {!isHr && faceRecognitionEnabled && (
@@ -399,7 +401,7 @@ export default function Attendance() {
       {tab === "dtr" && (
         <ErrorBoundary label="DTR">
           <Suspense fallback={<div className="card"><div className="empty-state">Loading…</div></div>}>
-            <DtrSection />
+            <DtrSection onWaiting={(n) => setDtrWaiting(Number(n) || 0)} />
           </Suspense>
         </ErrorBoundary>
       )}

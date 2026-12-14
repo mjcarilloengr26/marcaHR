@@ -51,7 +51,17 @@ export default function Login() {
       // Branching on the returned user rather than the context: setUser has
       // been called but this render still closes over the previous value, so
       // reading `user` here would send the first sign-in to the wrong page.
-      navigate(data?.user?.role === "admin" ? "/snapshot" : "/");
+      // Back to the inventory link that sent them here, if that is how they
+      // arrived — only that exact shape of path, never anything else stored.
+      let back = null;
+      try {
+        back = sessionStorage.getItem("hr_app_after_login");
+        sessionStorage.removeItem("hr_app_after_login");
+      } catch {
+        /* storage blocked */
+      }
+      if (back && /^\/inventory-link\/[A-Za-z0-9_-]{20,64}$/.test(back)) navigate(back);
+      else navigate(data?.user?.role === "admin" ? "/snapshot" : "/");
     } catch (err) {
       setError(err.message);
     } finally {

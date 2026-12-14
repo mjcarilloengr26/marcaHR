@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, useLocation } from "react-router-dom";
+import { useAuth } from "./context/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Layout from "./components/Layout";
 import QuickGuide from "./components/QuickGuide";
@@ -45,11 +46,28 @@ const CostCenters = lazy(() => import("./pages/CostCenters"));
 const ExpenseCategories = lazy(() => import("./pages/ExpenseCategories"));
 const Projects = lazy(() => import("./pages/Projects"));
 const Gantt = lazy(() => import("./pages/Gantt"));
+const GanttLink = lazy(() => import("./pages/GanttLink"));
+const InventoryLink = lazy(() => import("./pages/InventoryLink"));
 const LocalizationSettings = lazy(() => import("./pages/LocalizationSettings"));
 const ReviewSchedule = lazy(() => import("./pages/ReviewSchedule"));
 
 // pageKey marks a route as eligible for a temporary access grant — it must
 // match a key in backend/src/services/pageAccess.js GRANTABLE_PAGES.
+// A signed-out employee opening an inventory link is sent to sign in; this
+// remembers the link so Login brings them back to it instead of the home page.
+function ReturnAfterSignIn({ children }) {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+  if (!loading && !user) {
+    try {
+      sessionStorage.setItem("hr_app_after_login", location.pathname);
+    } catch {
+      /* storage blocked — they land on the home page instead */
+    }
+  }
+  return children;
+}
+
 function Protected({ children, roles, pageKey }) {
   return (
     <ProtectedRoute roles={roles} pageKey={pageKey}>
@@ -80,6 +98,7 @@ export default function App() {
         <Route path="/board" element={<Protected><Board /></Protected>} />
         <Route path="/cash-advances" element={<Protected><CashAdvances /></Protected>} />
         <Route path="/expenses" element={<Protected pageKey="expenses"><Expenses /></Protected>} />
+        <Route path="/expenses/:section" element={<Protected pageKey="expenses"><Expenses /></Protected>} />
         <Route path="/snapshot" element={<Protected roles={["admin", "hr"]}><Snapshot /></Protected>} />
         <Route path="/sales" element={<Protected roles={["admin", "hr"]} pageKey="sales"><SalesDashboard /></Protected>} />
         <Route path="/deals" element={<Protected roles={["admin", "hr", "employee"]} pageKey="deals"><Deals /></Protected>} />
@@ -88,11 +107,17 @@ export default function App() {
         {/* The chart is open to everyone: it carries no money, and the people
             who keep a plan current are the ones the work is assigned to. */}
         <Route path="/gantt" element={<Protected><Gantt /></Protected>} />
+        <Route path="/gantt/:section" element={<Protected><Gantt /></Protected>} />
+        {/* No sign-in: a subcontractor drafting a schedule through a create link. */}
+        <Route path="/gantt-link/:token" element={<GanttLink />} />
         <Route path="/work-orders" element={<Protected pageKey="work-orders"><WorkOrders /></Protected>} />
         <Route path="/customers" element={<Protected roles={["admin", "hr"]} pageKey="customers"><Customers /></Protected>} />
         <Route path="/billing" element={<Protected roles={["admin", "hr"]} pageKey="billing"><Billing /></Protected>} />
         <Route path="/purchase-orders" element={<Protected roles={["admin", "hr"]} pageKey="purchase-orders"><PurchaseOrders /></Protected>} />
         <Route path="/inventory" element={<Protected roles={["admin", "hr"]} pageKey="inventory"><Inventory /></Protected>} />
+        <Route path="/inventory/:section" element={<Protected roles={["admin", "hr"]} pageKey="inventory"><Inventory /></Protected>} />
+        {/* Any signed-in employee holding the link; sign-in returns here. */}
+        <Route path="/inventory-link/:token" element={<ReturnAfterSignIn><Protected><InventoryLink /></Protected></ReturnAfterSignIn>} />
         <Route path="/users" element={<Protected roles={["admin"]}><Users /></Protected>} />
         <Route path="/events" element={<Protected roles={["admin"]}><Events /></Protected>} />
         <Route path="/terms-settings" element={<Protected roles={["admin"]}><TermsSettings /></Protected>} />

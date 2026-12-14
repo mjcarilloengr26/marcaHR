@@ -351,8 +351,12 @@ function AskBox({ role, onStart }) {
   const [error, setError] = useState("");
   const inputRef = useRef(null);
 
+  // Straight into the box on a computer. Not on a phone: focusing a text box
+  // there pops the keyboard over the card, and on an iPhone it zooms the whole
+  // page in — which then stays zoomed after the guide closes, so Snapshot and
+  // every other page looked wider than the screen.
   useEffect(() => {
-    inputRef.current?.focus();
+    if (window.matchMedia?.("(hover: hover) and (pointer: fine)").matches) inputRef.current?.focus();
   }, []);
 
   const ask = async () => {

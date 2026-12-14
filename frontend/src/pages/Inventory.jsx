@@ -1,5 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client";
+import PageTabs from "../components/PageTabs";
+import ErrorBoundary from "../components/ErrorBoundary";
+
+// Loaded only when the Links tab is opened.
+const InventoryLinks = lazy(() => import("../components/InventoryLinks"));
 import SuggestInput from "../components/SuggestInput";
 import { useAppSettings } from "../context/AppSettingsContext";
 import { readFileAsDataUrl } from "../utils/image";
@@ -39,6 +45,23 @@ const emptyForm = { sku: "", name: "", category: "", unit: "pcs", quantity_on_ha
 
 export default function Inventory() {
   const { money, moneyPrecise, moneyWhole, currencySymbol } = useAppSettings();
+  const navigate = useNavigate();
+  const { section } = useParams();
+  // Inventory links: admin and HR only (the server decides), with a badge for
+  // updates waiting on them.
+  const [links, setLinks] = useState({ canManage: false, waiting: 0, known: false });
+  useEffect(() => {
+    api
+      .get("/inventory-links/summary")
+      .then((r) => setLinks({ canManage: Boolean(r.canManage), waiting: Number(r.waiting) || 0, known: true }))
+      .catch(() => setLinks((l) => ({ ...l, known: true })));
+  }, []);
+  const setLinksWaiting = useCallback((n) => setLinks((l) => ({ ...l, waiting: Number(n) || 0 })), []);
+  const linksTab = section === "links" && links.canManage;
+  useEffect(() => {
+    if (!section) return;
+    if (section !== "links" || (links.known && !links.canManage)) navigate("/inventory", { replace: true });
+  }, [section, links.known, links.canManage, navigate]);
   const [items, setItems] = useState([]);
   const [locations, setLocations] = useState([]);
   const [summary, setSummary] = useState(null);
@@ -319,7 +342,7 @@ export default function Inventory() {
           <h1>Inventory</h1>
           <p className="subtitle">Stock levels, valuation, and movement history</p>
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
+        {!linksTab && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button className="btn btn-secondary" onClick={openThresholdForm}>
             Alarm threshold: {alarmThreshold ?? "…"}%
           </button>
@@ -334,8 +357,29 @@ export default function Inventory() {
             style={{ display: "none" }}
           />
           <button className="btn" onClick={openAdd}>+ Add item</button>
-        </div>
+        </div>}
       </div>
+
+      {links.canManage && (
+        <PageTabs
+          label="Inventory page sections"
+          tabs={[
+            { key: "items", label: "📦 Items" },
+            { key: "links", label: "🔗 Links", count: links.waiting },
+          ]}
+          active={linksTab ? "links" : "items"}
+          onSelect={(k) => navigate(k === "links" ? "/inventory/links" : "/inventory")}
+        />
+      )}
+
+      {linksTab ? (
+        <ErrorBoundary label="Inventory links">
+          <Suspense fallback={<div className="page-loading">Loading…</div>}>
+            <InventoryLinks onWaiting={setLinksWaiting} />
+          </Suspense>
+        </ErrorBoundary>
+      ) : (
+      <>
 
       {error && <div className="error-banner">{error}</div>}
 
@@ -780,6 +824,8 @@ export default function Inventory() {
             </div>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );

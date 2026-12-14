@@ -648,3 +648,6 @@ router.post("/import", requireAuth, requireRole("admin", "hr"), asyncHandler(asy
 }));
 
 module.exports = router;
+// For inventory links (inventoryLinks.routes.js): an approved count changes stock
+// through the same low-stock alarm as the Adjust action.
+module.exports.helpers = { notifyIfEnteredCritical, getAlarmThresholdPercent };

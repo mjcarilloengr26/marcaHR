@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import SuggestInput from "../components/SuggestInput";
 import { useAuth } from "../context/AuthContext";
@@ -11,6 +11,7 @@ import ResizableTh, { useColumnWidth } from "../components/ResizableTh";
 import DuplicateExpenses from "../components/DuplicateExpenses";
 import PhotoBackupCard from "../components/PhotoBackupCard";
 import PastRecords from "../components/PastRecords";
+import PageTabs from "../components/PageTabs";
 import { useClaimedLines } from "../hooks/useClaimedLines";
 import DecimalInput from "../components/DecimalInput";
 
@@ -107,6 +108,13 @@ export default function Expenses() {
   const isHr = user.role === "admin" || user.role === "hr";
   // Destroying a record is an administrator's act — see the delete routes.
   const isAdmin = user?.role === "admin";
+  const navigate = useNavigate();
+  const { section } = useParams();
+  // Only "settings" exists, and only for admin; any other address goes back
+  // to the reports so the address and the page always agree.
+  useEffect(() => {
+    if (section && !(section === "settings" && isAdmin)) navigate("/expenses", { replace: true });
+  }, [section, isAdmin]);
   const [reports, setReports] = useState([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -668,6 +676,10 @@ export default function Expenses() {
     </div>
   );
 
+  // Admin gets a Settings sub-page (/expenses/settings) for the receipts
+  // backup, same as Attendance; everyone else has only the reports.
+  const settingsTab = isAdmin && section === "settings";
+
   return (
     <div>
       <div className="page-header">
@@ -680,9 +692,25 @@ export default function Expenses() {
         </button>
       </div>
 
+      {isAdmin && (
+        <PageTabs
+          label="Expenses page sections"
+          tabs={[
+            { key: "reports", label: "🧾 Expenses" },
+            { key: "settings", label: "⚙️ Settings" },
+          ]}
+          active={settingsTab ? "settings" : "reports"}
+          onSelect={(key) => navigate(key === "settings" ? "/expenses/settings" : "/expenses")}
+        />
+      )}
+
       {error && <div className="error-banner">{error}</div>}
       {notice && <div className="success-banner">{notice}</div>}
 
+      {settingsTab && <PhotoBackupCard kind="receipts" />}
+
+      {!settingsTab && (
+      <>
       <div className="card">
         <input
           type="text"
@@ -732,7 +760,6 @@ export default function Expenses() {
           by side, which is not something an employee should be able to browse. */}
       {isHr && <DuplicateExpenses onChanged={load} />}
 
-      {isAdmin && <PhotoBackupCard kind="receipts" />}
 
       <PastRecords
         title="Closed reports"
@@ -741,6 +768,8 @@ export default function Expenses() {
       >
         {() => reportTable(closedReports, false)}
       </PastRecords>
+      </>
+      )}
 
       {showForm && (
         <div className="modal-backdrop" onClick={() => setShowForm(false)}>

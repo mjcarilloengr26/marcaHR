@@ -295,7 +295,9 @@ export function DtrProgress({ dtr, dots = true }) {
   );
 }
 
-export default function DtrSection() {
+// onWaiting(n): tells the page how many DTRs wait on this user, each time the
+// inbox loads (after every approve or reject too), for the DTRs tab badge.
+export default function DtrSection({ onWaiting }) {
   const [options, setOptions] = useState(null);
   const [error, setError] = useState("");
   const [viewing, setViewing] = useState(null);
@@ -324,7 +326,7 @@ export default function DtrSection() {
 
   return (
     <>
-      {options.reviewGroups.length > 0 && <DtrInboxCard options={options} refreshKey={inboxKey} onView={setViewing} />}
+      {options.reviewGroups.length > 0 && <DtrInboxCard options={options} refreshKey={inboxKey} onView={setViewing} onWaiting={onWaiting} />}
       {options.canSubmit && <MyDtrCard options={options} refreshKey={mineKey} onView={setViewing} onChanged={refreshBoth} />}
       {viewing && <DtrViewer id={viewing} onClose={() => setViewing(null)} onDecided={refreshBoth} />}
     </>
@@ -815,7 +817,7 @@ function MyDtrCard({ options, refreshKey, onView, onChanged }) {
   );
 }
 
-function DtrInboxCard({ options, refreshKey, onView }) {
+function DtrInboxCard({ options, refreshKey, onView, onWaiting }) {
   const { formatDateTime } = useAppSettings();
   const [status, setStatus] = useState("mine");
   const [period, setPeriod] = useState("");
@@ -831,6 +833,7 @@ function DtrInboxCard({ options, refreshKey, onView }) {
       .get(`/dtr/inbox?${q}`)
       .then((d) => {
         setData(d);
+        onWaiting?.(d.waiting);
         setError("");
       })
       .catch((err) => setError(err.message));

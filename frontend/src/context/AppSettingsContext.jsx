@@ -107,20 +107,20 @@ export function AppSettingsProvider({ children }) {
     // document, use money().
     const moneyWhole = (n) => fmtWhole.format(Number(n || 0));
 
-    // Short forms — ₱12.5K, ₱48.3M, ₱2.1B, ₱3.4T — from the browser's own
-    // compact notation, so the unit steps up correctly (999,950 is ₱1M, not
-    // ₱1000K), negatives keep their sign, and another currency or language
-    // gets its own symbol. The hand-rolled version this replaces stopped at M
-    // (a billion read as ₱1000.0M) and rounded thousands to whole numbers
-    // (₱1,500 read as ₱2k).
+    // Short forms — ₱12.50K, ₱48.30M, ₱2.10B, ₱3.40T — from the browser's own
+    // compact notation, so the unit steps up correctly (999,950 is ₱999.95K,
+    // 1,000,000 is ₱1.00M), negatives keep their sign, and another currency or
+    // language gets its own symbol. Always two decimals once shortened, so
+    // every short figure across the portal reads to the same precision.
+    const SHORT_DIGITS = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
     let fmtCompact;
     let numCompact;
     try {
-      fmtCompact = new Intl.NumberFormat(locale, { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 });
-      numCompact = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 });
+      fmtCompact = new Intl.NumberFormat(locale, { style: "currency", currency, notation: "compact", ...SHORT_DIGITS });
+      numCompact = new Intl.NumberFormat(locale, { notation: "compact", ...SHORT_DIGITS });
     } catch {
-      fmtCompact = new Intl.NumberFormat("en-US", { style: "currency", currency: "PHP", notation: "compact", maximumFractionDigits: 1 });
-      numCompact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+      fmtCompact = new Intl.NumberFormat("en-US", { style: "currency", currency: "PHP", notation: "compact", ...SHORT_DIGITS });
+      numCompact = new Intl.NumberFormat("en-US", { notation: "compact", ...SHORT_DIGITS });
     }
     const numPlain = new Intl.NumberFormat(locale);
 

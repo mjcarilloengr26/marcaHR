@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { useAppSettings } from "../context/AppSettingsContext";
-import StatTile from "../components/StatTile";
+import StatTile, { ExactFigures } from "../components/StatTile";
 import CardHead from "../components/CardHead";
 
 const MONTHS = ["", "January", "February", "March", "April", "May", "June",
@@ -233,6 +233,7 @@ export default function BusinessReview() {
   const thin = f && f.dataVolume.eventsThisPeriod < 15;
 
   return (
+    <ExactFigures>
     <div>
       <div className="page-header">
         <div>
@@ -430,5 +431,6 @@ export default function BusinessReview() {
         </div>
       )}
     </div>
+    </ExactFigures>
   );
 }

@@ -515,6 +515,41 @@ router.post(
   })
 );
 
+// Which DTRs a reviewer sees, and which of those wait on them now. Shared by
+// the inbox and the waiting count, so the badge and the list always agree.
+// Everything for an admin; otherwise DTRs whose route includes a group this
+// user is in, or "Manager" where they are the route's manager. Never their
+// own, nor ones they sent for someone else — those are under My DTR, and they
+// cannot approve them. "Actionable" = waiting at a step this user can act on
+// (an admin can act at any step).
+const INBOX_FROM = `FROM dtr_submissions s
+  LEFT JOIN dtr_steps cs ON cs.submission_id = s.id AND cs.step_no = s.current_step`;
+const INBOX_VISIBLE = `(?::boolean OR s.send_to && ?::text[] OR ('manager' = ANY(s.send_to) AND s.route_manager_id = ?))
+  AND COALESCE(s.employee_id, -1) <> ? AND COALESCE(s.submitted_by, -1) <> ?`;
+const INBOX_ACTIONABLE = `s.status = 'pending' AND (?::boolean OR (cs.step_key = 'manager' AND s.route_manager_id = ?)
+  OR (cs.step_key = 'final' AND cs.approver_groups && ?::text[]))`;
+const visibleParams = (ctx, user) => [ctx.all, ctx.groups, ctx.employeeId ?? -1, ctx.employeeId ?? -1, user.id];
+const actionableParams = (ctx) => [ctx.all, ctx.employeeId ?? -1, ctx.groups];
+
+async function waitingCount(ctx, user) {
+  const r = await db
+    .prepare(`SELECT COUNT(*)::int AS n ${INBOX_FROM} WHERE ${INBOX_VISIBLE} AND ${INBOX_ACTIONABLE}`)
+    .get(...visibleParams(ctx, user), ...actionableParams(ctx));
+  return r.n;
+}
+
+// For the DTRs tab badge: how many wait on this user. 0 for anyone who
+// approves nothing, rather than an error, so every page can ask.
+router.get(
+  "/waiting",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const ctx = await reviewerOf(req.user);
+    if (reviewLabels(ctx).length === 0) return res.json({ waiting: 0 });
+    res.json({ waiting: await waitingCount(ctx, req.user) });
+  })
+);
+
 router.get(
   "/inbox",
   requireAuth,
@@ -522,24 +557,14 @@ router.get(
     const ctx = await reviewerOf(req.user);
     const labels = reviewLabels(ctx);
     if (labels.length === 0) return res.status(403).json({ error: "DTRs are approved by the employee's manager, Admin, HR or Finance" });
-    const me = ctx.employeeId ?? -1;
-    // Everything for an admin; otherwise DTRs whose route includes a group
-    // this user is in, or "Manager" where they are the route's manager.
-    // Never their own, nor ones they sent for someone else — those are under
-    // My DTR, and they cannot approve them.
-    const visible = `(?::boolean OR s.send_to && ?::text[] OR ('manager' = ANY(s.send_to) AND s.route_manager_id = ?))
-      AND COALESCE(s.employee_id, -1) <> ? AND COALESCE(s.submitted_by, -1) <> ?`;
-    // Waiting at a step this user can act on (an admin can act at any step).
-    const actionable = `s.status = 'pending' AND (?::boolean OR (cs.step_key = 'manager' AND s.route_manager_id = ?)
-      OR (cs.step_key = 'final' AND cs.approver_groups && ?::text[]))`;
-    const base = `FROM dtr_submissions s
-      LEFT JOIN dtr_steps cs ON cs.submission_id = s.id AND cs.step_no = s.current_step`;
-    const params = [ctx.all, ctx.groups, me, me, req.user.id];
-    let where = visible;
+    const base = INBOX_FROM;
+    const actionable = INBOX_ACTIONABLE;
+    const params = visibleParams(ctx, req.user);
+    let where = INBOX_VISIBLE;
     const view = req.query.status || "mine";
     if (view === "mine") {
       where += ` AND ${actionable}`;
-      params.push(ctx.all, me, ctx.groups);
+      params.push(...actionableParams(ctx));
     } else if (["pending", "approved", "rejected"].includes(view)) {
       where += " AND s.status = ?";
       params.push(view);
@@ -558,14 +583,12 @@ router.get(
             ORDER BY ${order}`
         )
         .all(...params),
-      db
-        .prepare(`SELECT COUNT(*)::int AS n ${base} WHERE ${visible} AND ${actionable}`)
-        .get(ctx.all, ctx.groups, me, me, req.user.id, ctx.all, me, ctx.groups),
+      waitingCount(ctx, req.user),
     ]);
     const decorated = await decorate(rows);
     res.json({
       groups: labels,
-      waiting: waiting.n,
+      waiting,
       rows: decorated.map((r) => {
         const step = r.steps.find((st) => st.step_no === r.current_step);
         return { ...r, canAct: r.status === "pending" && canActOnStep(ctx, r, step) };
