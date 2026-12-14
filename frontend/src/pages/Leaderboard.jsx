@@ -379,7 +379,7 @@ function MyYear({ data }) {
     { key: "attendance", label: "Attendance", icon: "🕗" },
     { key: "manager", label: "Manager's assessment", icon: "👍" },
     { key: "extra", label: "Extended hours", icon: "💪" },
-  ];
+  ].filter((t) => !(staff && t.key === "extra")); // plain staff are not shown their extended-hours score
   return (
     <>
       <div className="card lb-me">

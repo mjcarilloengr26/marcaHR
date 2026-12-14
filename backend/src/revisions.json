@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-14T21:49:15.010Z",
-   "subject": "Holiday calendar moves to Attendance; employees see their own score only\n\n- Holidays: new Attendance > Holidays tab (/api/holidays) for everyone,\n  folded behind Show holidays; admin and HR get the add/remove/preset tools\n  there. Removed from the Leaderboard; /api/leaderboard/holidays and\n  /leaderboard/holidays still lead to it.\n- Worked on holidays and rest days: folded table on Standings for HR and\n  admin, and on Ratings & nominations for a manager's own people.\n- Plain employees: no Awards tab, weights, scoring note, criteria or\n  extended-hours detail; the API sends them only their own awards and no\n  award list, categories or criteria. Managers keep what they rate with.\n- Quick guide: holiday questions point to Attendance.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-14T21:54:38.007Z",
+   "subject": "Leaderboard: hide the extended-hours tile from plain employees\n\nManagers, HR and admin still see it; the overall score is unchanged.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "6065b92",
+   "date": "2026-12-15T05:49:15+08:00",
+   "subject": "Holiday calendar moves to Attendance; employees see their own score only"
   },
   {
    "commit": "a08b9bd",
