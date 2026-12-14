@@ -336,7 +336,7 @@ export default function Attendance() {
         <button type="button" className="btn btn-sm btn-secondary" onClick={() => jumpTo("dtr-section")}>
           📄 DTRs
         </button>
-        {isHr && (
+        {user.role === "admin" && (
           <button
             type="button"
             className="btn btn-sm btn-secondary"
