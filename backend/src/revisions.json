@@ -2,7 +2,12 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-14T10:26:23.439Z",
+   "date": "2026-12-14T12:36:44.552Z",
+   "subject": "Annual appraisal by role (35 role forms from the Excel templates and more), with due dates, hire-date review periods, employee certification, Excel export and ratings on profile/Overview; job descriptions per role with View Job Description on profile and Overview\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "d4774e9",
+   "date": "2026-12-14T18:26:25+08:00",
    "subject": "Inventory link photos for new items; update pop-up; Builds & Revisions page (admin); larger text with size picker; inventory list refresh after approvals"
   },
   {

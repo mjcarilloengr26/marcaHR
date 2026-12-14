@@ -6,18 +6,23 @@ import Funnel from "../components/Funnel";
 import ExpenseTrendChart from "../components/ExpenseTrendChart";
 import StatTile from "../components/StatTile";
 import CardHead from "../components/CardHead";
+import { MyAppraisalCard, fmtScore } from "../components/Appraisal";
+import { JobDescriptionButton } from "../components/JobDescription";
 
 export default function Dashboard() {
   const { money } = useAppSettings();
   const { user, employee } = useAuth();
   const [stats, setStats] = useState(null);
   const [error, setError] = useState("");
+  // The annual appraisal rating, shared by the tile and the card below it.
+  const [apr, setApr] = useState(undefined);
 
   useEffect(() => {
     api
       .get("/dashboard/stats")
       .then(setStats)
       .catch((err) => setError(err.message));
+    api.get("/appraisals/my-rating").then(setApr).catch(() => setApr(null));
   }, []);
 
   if (error) return <div className="error-banner">{error}</div>;
@@ -30,9 +35,11 @@ export default function Dashboard() {
           <h1>Welcome{employee ? `, ${employee.first_name}` : ""}</h1>
           <p className="subtitle">Here's what's happening today.</p>
         </div>
+        {user.employee_id && <JobDescriptionButton mine />}
       </div>
 
       {user.role === "employee" ? (
+        <div className="stack">
         <div className="grid grid-3 tiles">
           <StatTile icon="calendar" tone="amber" value={stats.pendingLeave} label="Pending leave requests" />
           <StatTile
@@ -44,12 +51,15 @@ export default function Dashboard() {
           <StatTile
             icon="star"
             tone="violet"
-            value={stats.latestReview ? `${stats.latestReview.rating}/5` : "—"}
-            label="Latest performance rating"
+            value={apr?.latest ? `${fmtScore(apr.latest.final_score)}/5` : stats.latestReview ? `${stats.latestReview.rating}/5` : "—"}
+            label={apr?.latest ? `Performance rating · ${apr.latest.rating_band}` : "Latest performance rating"}
           />
+        </div>
+        <MyAppraisalCard data={apr} />
         </div>
       ) : (
         <div className="stack">
+          <MyAppraisalCard data={apr} />
           <div className="grid grid-4 tiles">
             <StatTile icon="users" tone="blue" value={stats.totalEmployees} label="Active employees" />
             <StatTile icon="building" tone="violet" value={stats.totalDepartments} label="Departments" />

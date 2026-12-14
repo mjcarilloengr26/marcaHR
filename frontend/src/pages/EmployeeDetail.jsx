@@ -5,6 +5,8 @@ import { useAppSettings } from "../context/AppSettingsContext";
 import { compressImageFile } from "../utils/image";
 import DecimalInput from "../components/DecimalInput";
 import CardHead from "../components/CardHead";
+import { EmployeeRatingsCard } from "../components/Appraisal";
+import { JobDescriptionButton } from "../components/JobDescription";
 
 // Matches the register: only "active" means the company's property is still out.
 const ASSET_STATUS_BADGE = { active: "active", returned: "approved", replaced: "draft" };
@@ -127,7 +129,8 @@ export default function EmployeeDetail() {
             <p className="subtitle">{employee.position || "—"} · {employee.department_name || "No department"}</p>
           </div>
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {!editing && <JobDescriptionButton employeeId={id} />}
           {!editing && (
             <button className="btn btn-secondary" onClick={() => setEditing(true)}>
               Edit
@@ -287,6 +290,8 @@ export default function EmployeeDetail() {
           </div>
         </form>
       )}
+
+      {!editing && <EmployeeRatingsCard employeeId={id} />}
 
       {!editing && (
         <div className="card">

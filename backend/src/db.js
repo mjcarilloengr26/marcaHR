@@ -2207,7 +2207,115 @@ function runMigrations() {
       .then(() => ensureUserTermsAcceptance())
       .then(() => ensureCustomerLinks())
       .then(() => ensureLoginNotice())
+      .then(() => ensureAppraisals())
       .then(() => backfillPaidInvoiceReceipts());
+}
+
+// Annual appraisals — see routes/appraisals.routes.js for the flow and
+// services/appraisalForms.js for the forms and the scoring.
+//
+// appraisal_forms holds one rating sheet per role (sections and criteria as
+// JSON, weights in percent). The defaults are inserted only while the table is
+// empty, so a form HR renames or deletes never comes back on the next boot.
+//
+// appraisals keeps its own copy of the form (form_snapshot) taken when it is
+// started, so changing a form never alters an appraisal under way or done.
+// Ratings are JSON maps of ref → 1..5. One appraisal per employee per year.
+async function ensureAppraisals() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS appraisal_forms (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE,
+      subtitle TEXT,
+      job_titles TEXT NOT NULL DEFAULT '[]',
+      sections TEXT NOT NULL,
+      active BOOLEAN NOT NULL DEFAULT true,
+      position INTEGER NOT NULL DEFAULT 0,
+      updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      updated_at TEXT,
+      created_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+    )`);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS appraisals (
+      id SERIAL PRIMARY KEY,
+      employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+      year INTEGER NOT NULL,
+      period_start TEXT,
+      period_end TEXT,
+      form_id INTEGER REFERENCES appraisal_forms(id) ON DELETE SET NULL,
+      form_snapshot TEXT NOT NULL,
+      job_title TEXT,
+      department TEXT,
+      evaluator_id INTEGER REFERENCES employees(id) ON DELETE SET NULL,
+      status TEXT NOT NULL DEFAULT 'self' CHECK (status IN ('self','evaluator','signoff','completed')),
+      self_ratings TEXT NOT NULL DEFAULT '{}',
+      manager_ratings TEXT NOT NULL DEFAULT '{}',
+      self_notes TEXT,
+      achievements TEXT,
+      growth TEXT,
+      action_plan TEXT,
+      employee_comment TEXT,
+      self_score NUMERIC(4,2),
+      final_score NUMERIC(4,2),
+      rating_band TEXT,
+      returned_note TEXT,
+      returned_at TEXT,
+      returned_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      started_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      started_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),
+      self_submitted_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      self_submitted_at TEXT,
+      self_skipped BOOLEAN NOT NULL DEFAULT false,
+      evaluated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      evaluated_at TEXT,
+      signed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      signed_at TEXT,
+      updated_at TEXT,
+      UNIQUE (employee_id, year)
+    )`);
+  // When the whole appraisal should be finished (signed off). Optional.
+  await pool.query("ALTER TABLE appraisals ADD COLUMN IF NOT EXISTS due_date TEXT");
+  // The employee's certification, word for word, as they agreed to it when sending.
+  await pool.query("ALTER TABLE appraisals ADD COLUMN IF NOT EXISTS self_certification TEXT");
+  // Job descriptions: one per role (on its form), plus duties HR writes for one person.
+  await pool.query("ALTER TABLE appraisal_forms ADD COLUMN IF NOT EXISTS job_description TEXT");
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS employee_job_notes (
+      id SERIAL PRIMARY KEY,
+      employee_id INTEGER NOT NULL UNIQUE REFERENCES employees(id) ON DELETE CASCADE,
+      duties TEXT,
+      updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      updated_at TEXT
+    )`);
+  // prepare().run() returns the new row's id, so every table needs one.
+  await pool.query("ALTER TABLE employee_job_notes ADD COLUMN IF NOT EXISTS id SERIAL");
+  await pool.query("CREATE INDEX IF NOT EXISTS idx_appraisals_year ON appraisals (year)");
+  await pool.query("CREATE INDEX IF NOT EXISTS idx_appraisals_evaluator ON appraisals (evaluator_id)");
+  // Built-in role forms. Each is added once, ever: the names already added are
+  // remembered, so a role HR deletes stays deleted, while a role added to the
+  // defaults in a later version still reaches an existing database.
+  await pool.query("CREATE TABLE IF NOT EXISTS appraisal_form_seeds (id SERIAL PRIMARY KEY, name TEXT NOT NULL UNIQUE, seeded_at TEXT)");
+  {
+    const { DEFAULT_FORMS } = require("./services/appraisalForms");
+    const seeded = new Set((await pool.query("SELECT name FROM appraisal_form_seeds")).rows.map((r) => r.name));
+    const { rows: top } = await pool.query("SELECT COALESCE(MAX(position), 0)::int AS p FROM appraisal_forms");
+    let next = top[0].p;
+    for (const [i, form] of DEFAULT_FORMS.entries()) {
+      if (seeded.has(form.name)) continue;
+      // A form of that name already there (a database from before this list) counts as added.
+      await pool.query(
+        "INSERT INTO appraisal_forms (name, subtitle, job_titles, sections, position) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (name) DO NOTHING",
+        [form.name, form.subtitle, JSON.stringify(form.job_titles), JSON.stringify(form.sections), top[0].p === 0 ? i + 1 : ++next]
+      );
+      await pool.query("INSERT INTO appraisal_form_seeds (name, seeded_at) VALUES ($1, $2) ON CONFLICT (name) DO NOTHING", [form.name, new Date().toISOString()]);
+    }
+  }
+  // Fill in the default job description of a role only while it has none
+  // (NULL). One HR cleared on purpose is stored as "{}", so it stays clear.
+  const { DEFAULT_JOB_DESCRIPTIONS } = require("./services/jobDescriptions");
+  for (const [name, jd] of Object.entries(DEFAULT_JOB_DESCRIPTIONS)) {
+    await pool.query("UPDATE appraisal_forms SET job_description = $1 WHERE name = $2 AND job_description IS NULL", [JSON.stringify(jd), name]);
+  }
 }
 
 // Statements marked paid before payments were recorded have no payments

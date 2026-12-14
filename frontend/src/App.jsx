@@ -37,6 +37,8 @@ const Reports = lazy(() => import("./pages/Reports"));
 const BusinessReview = lazy(() => import("./pages/BusinessReview"));
 const Events = lazy(() => import("./pages/Events"));
 const Revisions = lazy(() => import("./pages/Revisions"));
+const Appraisals = lazy(() => import("./pages/Appraisals"));
+const Appraisal = lazy(() => import("./pages/Appraisal"));
 import UpdatePrompt from "./components/UpdatePrompt";
 const TermsSettings = lazy(() => import("./pages/TermsSettings"));
 const SecuritySettings = lazy(() => import("./pages/SecuritySettings"));
@@ -98,6 +100,9 @@ export default function App() {
         <Route path="/attendance/:section" element={<Protected><Attendance /></Protected>} />
         <Route path="/payroll" element={<Protected><Payroll /></Protected>} />
         <Route path="/performance" element={<Protected><Performance /></Protected>} />
+        <Route path="/appraisals" element={<Protected><Appraisals /></Protected>} />
+        <Route path="/appraisals/forms" element={<Protected roles={["admin", "hr"]}><Appraisals /></Protected>} />
+        <Route path="/appraisals/:id" element={<Protected><Appraisal /></Protected>} />
         <Route path="/assets" element={<Protected><Assets /></Protected>} />
         <Route path="/board" element={<Protected><Board /></Protected>} />
         <Route path="/cash-advances" element={<Protected><CashAdvances /></Protected>} />
