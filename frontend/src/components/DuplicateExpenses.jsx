@@ -124,15 +124,15 @@ export default function DuplicateExpenses({ onChanged }) {
           >
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <span className={`badge ${tone.cls}`}>{tone.word}</span>
-              <strong style={{ fontSize: 13 }}>{c.label}</strong>
+              <strong style={{ fontSize: "calc(13px * var(--font-scale))" }}>{c.label}</strong>
               <span style={{ flex: 1 }} />
               {c.exposure > 0 && (
-                <span className="subtitle" style={{ margin: 0, fontSize: 12 }}>
+                <span className="subtitle" style={{ margin: 0, fontSize: "calc(12px * var(--font-scale))" }}>
                   {money(c.exposure)} would be paid twice
                 </span>
               )}
             </div>
-            <p className="subtitle" style={{ margin: "4px 0 8px", fontSize: 12 }}>{c.detail}</p>
+            <p className="subtitle" style={{ margin: "4px 0 8px", fontSize: "calc(12px * var(--font-scale))" }}>{c.detail}</p>
 
             <div className="table-scroll">
               <table>
@@ -169,7 +169,7 @@ export default function DuplicateExpenses({ onChanged }) {
                             first thing a reviewer needs: a reimbursed line
                             beside a submitted one is money about to go out
                             a second time. */}
-                        <div className="subtitle" style={{ fontSize: 11, margin: 0 }}>
+                        <div className="subtitle" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", margin: 0 }}>
                           {i.status}
                           {i.has_receipt ? " · receipt attached" : " · no receipt"}
                         </div>
@@ -186,7 +186,7 @@ export default function DuplicateExpenses({ onChanged }) {
                 and a draft, and you need both open to tell which is which. */}
             {!done && (
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 8 }}>
-                <span className="subtitle" style={{ margin: 0, fontSize: 12 }}>Open</span>
+                <span className="subtitle" style={{ margin: 0, fontSize: "calc(12px * var(--font-scale))" }}>Open</span>
                 {[...new Map(c.items.map((i) => [i.report_id, i])).values()].map((i) => (
                   <Link
                     key={i.report_id}
@@ -207,7 +207,7 @@ export default function DuplicateExpenses({ onChanged }) {
                 <span className={`badge ${c.review.verdict === "confirmed" ? "badge-rejected" : "badge-approved"}`}>
                   {c.review.verdict === "confirmed" ? "Confirmed duplicate" : "Not a duplicate"}
                 </span>
-                <span className="subtitle" style={{ margin: 0, fontSize: 12 }}>
+                <span className="subtitle" style={{ margin: 0, fontSize: "calc(12px * var(--font-scale))" }}>
                   {c.review.note ? `“${c.review.note}” — ` : ""}
                   {c.review.decided_at}
                 </span>
@@ -247,7 +247,7 @@ export default function DuplicateExpenses({ onChanged }) {
                 >
                   Confirm duplicate
                 </button>
-                <span className="subtitle" style={{ margin: 0, fontSize: 11 }}>
+                <span className="subtitle" style={{ margin: 0, fontSize: "max(12px, calc(11px * var(--font-scale)))" }}>
                   {c.asked
                     ? `Asked ${c.asked.to} on ${c.asked.at}${c.asked.by ? ` by ${c.asked.by}` : ""} — waiting on a reply.`
                     : "Confirming records the finding — reject the report itself on its own row."}
@@ -265,9 +265,9 @@ export default function DuplicateExpenses({ onChanged }) {
         className="link-btn"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", fontSize: 14 }}
+        style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", fontSize: "calc(14px * var(--font-scale))" }}
       >
-        <span aria-hidden="true" style={{ fontSize: 11, width: 10 }}>{open ? "▼" : "▶"}</span>
+        <span aria-hidden="true" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", width: 10 }}>{open ? "▼" : "▶"}</span>
         <strong>Possible duplicate receipts</strong>
         {data.open_count > 0 ? (
           <span className="badge badge-pending">{data.open_count} to review</span>
@@ -276,14 +276,14 @@ export default function DuplicateExpenses({ onChanged }) {
         )}
         {waiting > 0 && <span className="badge badge-draft">{waiting} awaiting a reply</span>}
         {data.exposure > 0 && (
-          <span className="subtitle" style={{ margin: 0, fontSize: 12 }}>
+          <span className="subtitle" style={{ margin: 0, fontSize: "calc(12px * var(--font-scale))" }}>
             {money(data.exposure)} at stake
           </span>
         )}
       </button>
 
       {!open && (
-        <p className="subtitle" style={{ margin: "6px 0 0", fontSize: 12, paddingLeft: 18 }}>
+        <p className="subtitle" style={{ margin: "6px 0 0", fontSize: "calc(12px * var(--font-scale))", paddingLeft: 18 }}>
           Lines that may be the same receipt claimed twice. Nothing is blocked — these are for someone to judge.
         </p>
       )}
@@ -311,9 +311,9 @@ export default function DuplicateExpenses({ onChanged }) {
                 className="link-btn"
                 aria-expanded={showReviewed}
                 onClick={() => setShowReviewed((v) => !v)}
-                style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}
+                style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "calc(13px * var(--font-scale))" }}
               >
-                <span aria-hidden="true" style={{ fontSize: 10, width: 9 }}>{showReviewed ? "▼" : "▶"}</span>
+                <span aria-hidden="true" style={{ fontSize: "max(12px, calc(10px * var(--font-scale)))", width: 9 }}>{showReviewed ? "▼" : "▶"}</span>
                 Already reviewed
                 <span className="badge badge-draft">{reviewedClusters.length}</span>
               </button>

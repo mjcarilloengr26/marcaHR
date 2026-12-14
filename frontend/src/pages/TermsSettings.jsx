@@ -131,7 +131,7 @@ export default function TermsSettings() {
                 rows={18}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
-                style={{ fontFamily: "inherit", fontSize: 13, lineHeight: 1.6, resize: "vertical" }}
+                style={{ fontFamily: "inherit", fontSize: "calc(13px * var(--font-scale))", lineHeight: 1.6, resize: "vertical" }}
                 required
               />
             </div>

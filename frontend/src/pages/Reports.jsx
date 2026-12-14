@@ -375,7 +375,7 @@ export default function Reports() {
           <div className="form-inline" style={{ marginBottom: 16 }}>
             <div className="form-row">
               <label>&nbsp;</label>
-              <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer" }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "calc(13px * var(--font-scale))", cursor: "pointer" }}>
                 <input
                   type="checkbox"
                   checked={projectsIncludeClosed}
@@ -403,7 +403,7 @@ export default function Reports() {
           <div className="form-inline" style={{ marginBottom: 16 }}>
             <div className="form-row">
               <label>&nbsp;</label>
-              <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer" }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "calc(13px * var(--font-scale))", cursor: "pointer" }}>
                 <input
                   type="checkbox"
                   checked={spendIncludeClosed}

@@ -44,7 +44,7 @@ function Narrative({ text }) {
     if (line.startsWith("## ")) {
       flush();
       blocks.push(
-        <h3 key={`h-${blocks.length}`} style={{ fontSize: 15, margin: "22px 0 8px" }}>
+        <h3 key={`h-${blocks.length}`} style={{ fontSize: "calc(15px * var(--font-scale))", margin: "22px 0 8px" }}>
           {line.slice(3)}
         </h3>
       );
@@ -79,7 +79,7 @@ function Figure({ icon, tone, label, value, previous, money, suffix = "" }) {
 
   return (
     <StatTile icon={icon} tone={tone} value={fmt(value)} label={label}>
-      <div className="subtitle" style={{ fontSize: 11, margin: "2px 0 0" }}>
+      <div className="subtitle" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", margin: "2px 0 0" }}>
         was {fmt(previous)}
         {delta !== null && (
           <span style={{ color: up ? "var(--success)" : "var(--danger)", marginLeft: 6 }}>
@@ -323,7 +323,7 @@ export default function BusinessReview() {
                   borderRadius: 8,
                   background: "var(--badge-pending-bg)",
                   color: "var(--warning)",
-                  fontSize: 13,
+                  fontSize: "calc(13px * var(--font-scale))",
                 }}
               >
                 Only {f.dataVolume.eventsThisPeriod} events were recorded in this period. Treat anything
@@ -351,7 +351,7 @@ export default function BusinessReview() {
                 previous={prev.procurement.purchaseValue} money={money} />
             </div>
 
-            <h3 style={{ fontSize: 14, margin: "20px 0 8px" }}>Where things stand today</h3>
+            <h3 style={{ fontSize: "calc(14px * var(--font-scale))", margin: "20px 0 8px" }}>Where things stand today</h3>
             <div className="table-scroll">
               <table className="sticky-head">
                 <tbody>
@@ -372,7 +372,7 @@ export default function BusinessReview() {
             {review.narrative ? (
               <>
                 <Narrative text={review.narrative} />
-                <p className="subtitle" style={{ fontSize: 12, marginTop: 18 }}>
+                <p className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", marginTop: 18 }}>
                   Written {review.generatedAt} by {review.model}
                   {review.usage.inputTokens
                     ? ` · ${review.usage.inputTokens} in / ${review.usage.outputTokens} out`

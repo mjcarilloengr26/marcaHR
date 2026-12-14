@@ -432,7 +432,7 @@ export default function Gantt() {
           </div>
           <div className="form-row">
             <label>&nbsp;</label>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer" }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "calc(13px * var(--font-scale))", cursor: "pointer" }}>
               <input
                 type="checkbox"
                 checked={showClosed}
@@ -500,7 +500,7 @@ export default function Gantt() {
             </div>
           )}
           {assignMode && (
-            <p className="subtitle" style={{ margin: "10px 0 0", fontSize: 12 }}>
+            <p className="subtitle" style={{ margin: "10px 0 0", fontSize: "calc(12px * var(--font-scale))" }}>
               Tick the tasks in the chart below. The filter above decides what is on offer, so narrowing to one
               project first is usually quicker than scrolling. Choosing nobody clears the assignment instead.
             </p>
@@ -641,7 +641,7 @@ export default function Gantt() {
                     }}
                     disabled={!canEditSchedule || form.is_milestone}
                   />
-                  <span className="subtitle" style={{ fontSize: 12 }}>
+                  <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))" }}>
                     {form.is_milestone
                       ? "a single date"
                       : `working days · ${data.workingWeek?.label || "every day"}`}
@@ -660,7 +660,7 @@ export default function Gantt() {
                     value={form.billable_amount}
                     onChange={(e) => setForm({ ...form, billable_amount: e.target.value })}
                   />
-                  <span className="subtitle" style={{ fontSize: 12 }}>
+                  <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))" }}>
                     {Number(form.billable_amount) > 0
                       ? "Reaching 100% raises a draft statement for this amount, once. It is not sent until somebody approves it."
                       : "Set an amount to make this a payment point. Leave blank for ordinary work."}
@@ -669,7 +669,7 @@ export default function Gantt() {
               )}
 
               {editingTask?.updated_at && (
-                <p className="subtitle" style={{ margin: "0 0 12px", fontSize: 12 }}>
+                <p className="subtitle" style={{ margin: "0 0 12px", fontSize: "calc(12px * var(--font-scale))" }}>
                   Last changed {editingTask.updated_at}
                   {editingTask.updated_by_name ? ` by ${editingTask.updated_by_name}` : " by the schedule shifting"}.
                 </p>
@@ -688,7 +688,7 @@ export default function Gantt() {
                     disabled={!canEditProgress}
                   />
                   {!canEditProgress && (
-                    <span className="subtitle" style={{ fontSize: 12 }}>
+                    <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))" }}>
                       {editingTask?.assignee_name
                         ? `Only ${editingTask.assignee_name} or an administrator can move this.`
                         : "Nobody is assigned to this task yet, so only an administrator can move it."}
@@ -708,7 +708,7 @@ export default function Gantt() {
                       ))}
                     </select>
                   ) : (
-                    <div style={{ padding: "8px 0", fontSize: 14 }}>
+                    <div style={{ padding: "8px 0", fontSize: "calc(14px * var(--font-scale))" }}>
                       {editingTask?.assignee_name || "Nobody yet"}
                     </div>
                   )}
@@ -720,7 +720,7 @@ export default function Gantt() {
                   <div className="form-row" style={{ gridColumn: "1 / -1" }}>
                     <label>Waits for</label>
                     {predecessorOptions.length === 0 ? (
-                      <span className="subtitle" style={{ fontSize: 12, margin: 0 }}>
+                      <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>
                         Nothing else is scheduled on this project yet.
                       </span>
                     ) : (
@@ -774,7 +774,7 @@ export default function Gantt() {
                             );
                           })}
                         </div>
-                        <span className="subtitle" style={{ fontSize: 12 }}>
+                        <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))" }}>
                           This starts the day after the last of these finishes, plus any lag. Work downstream
                           shifts out of the way on its own — nothing is ever pulled earlier.
                         </span>
@@ -793,7 +793,7 @@ export default function Gantt() {
                   </div>
                   <div className="form-row">
                     <label>&nbsp;</label>
-                    <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer" }}>
+                    <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "calc(13px * var(--font-scale))", cursor: "pointer" }}>
                       <input
                         type="checkbox"
                         checked={form.is_milestone}

@@ -195,7 +195,7 @@ function YtdComparison({ thisYear, lastYear }) {
   const change = ((thisYear - lastYear) / lastYear) * 100;
   const up = change >= 0;
   return (
-    <div style={{ marginTop: 6, fontSize: 13 }}>
+    <div style={{ marginTop: 6, fontSize: "calc(13px * var(--font-scale))" }}>
       <span style={{ color: up ? "var(--success)" : "var(--danger)", fontWeight: 600 }}>
         {up ? "▲" : "▼"} {Math.abs(change).toFixed(1)}%
       </span>{" "}
@@ -230,7 +230,7 @@ function PipelineAging({ aging, money, moneyWhole, isHr, thresholdDraft, setThre
         {isHr && (
           <div className="form-inline" style={{ gap: 8 }}>
             <div className="form-row" style={{ marginBottom: 0 }}>
-              <label style={{ fontSize: 12 }}>Stale after (days)</label>
+              <label style={{ fontSize: "calc(12px * var(--font-scale))" }}>Stale after (days)</label>
               <input
                 type="number"
                 min="1"
@@ -305,10 +305,10 @@ function PipelineAging({ aging, money, moneyWhole, isHr, thresholdDraft, setThre
         </div>
       ) : (
         <>
-          <h2 style={{ fontSize: 15 }}>
+          <h2 style={{ fontSize: "calc(15px * var(--font-scale))" }}>
             Needs attention
             {staleCount > worst.length && (
-              <span className="subtitle" style={{ fontSize: 12, fontWeight: 400 }}>
+              <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", fontWeight: 400 }}>
                 {" "}— worst {worst.length} of {staleCount}
               </span>
             )}
@@ -561,7 +561,7 @@ export default function SalesDashboard() {
           and the pipeline funnels — so reading it meant crossing subjects
           twice. Everything about winning work comes first, everything about
           spending after, with a heading so the break is visible. */}
-      <h2 style={{ margin: "26px 0 2px", fontSize: 18 }}>Sales performance</h2>
+      <h2 style={{ margin: "26px 0 2px", fontSize: "calc(18px * var(--font-scale))" }}>Sales performance</h2>
       <p className="subtitle" style={{ marginBottom: 14 }}>Pipeline, fulfilment and how each rep is tracking.</p>
 
       {revenueTrend && <RevenueTrendChart thisYear={revenueTrend.thisYear} lastYear={revenueTrend.lastYear} months={revenueTrend.months} />}
@@ -693,7 +693,7 @@ export default function SalesDashboard() {
         ))}
       </div>
 
-      <h2 style={{ margin: "30px 0 2px", fontSize: 18 }}>Money and spending</h2>
+      <h2 style={{ margin: "30px 0 2px", fontSize: "calc(18px * var(--font-scale))" }}>Money and spending</h2>
       <p className="subtitle" style={{ marginBottom: 14 }}>
         What the work earned after costs, where the money went, and how each cost center is
         tracking against its allocation.
@@ -752,7 +752,7 @@ export default function SalesDashboard() {
                 holding most of it is. */}
             {inventory.topByValue.length > 0 && (
               <>
-                <h3 style={{ margin: "0 0 8px", fontSize: 14 }}>Where the money is sitting</h3>
+                <h3 style={{ margin: "0 0 8px", fontSize: "calc(14px * var(--font-scale))" }}>Where the money is sitting</h3>
                 <div className="table-scroll">
                   <table>
                     <thead>
@@ -943,7 +943,7 @@ export default function SalesDashboard() {
                       entirely, and it is cumulative for the period rather than
                       a picture of what is open right now. */}
                   {expensesReport.totals.advanceFromOlderReports > 0 && (
-                    <div className="subtitle" style={{ fontSize: 11, margin: "4px 0 0" }}>
+                    <div className="subtitle" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", margin: "4px 0 0" }}>
                       {moneyWhole(expensesReport.totals.advanceFromRegister)} from the advance register ·{" "}
                       {moneyWhole(expensesReport.totals.advanceFromOlderReports)} on reports raised before advances
                       were separate
@@ -963,7 +963,7 @@ export default function SalesDashboard() {
                   label="Still due to company"
                   alert={expensesReport.totals.balance >= 0 ? "success" : "danger"}
                 >
-                  <div className="subtitle" style={{ fontSize: 11, margin: "4px 0 0" }}>
+                  <div className="subtitle" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", margin: "4px 0 0" }}>
                     Unspent on advances that are still open. A reimbursed report is settled and counts nothing here.
                   </div>
                 </StatTile>
@@ -1015,7 +1015,7 @@ export default function SalesDashboard() {
                 return (
                   <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
                     <div>
-                      <h3 style={{ margin: "0 0 12px", fontSize: 14 }}>By Expenses Type</h3>
+                      <h3 style={{ margin: "0 0 12px", fontSize: "calc(14px * var(--font-scale))" }}>By Expenses Type</h3>
                       {/* Both expense sections use identical column sizing so the two
                           bar charts match and line up. The pie column is pinned to a
                           fixed basis rather than allowed to grow — letting it grow
@@ -1048,7 +1048,7 @@ export default function SalesDashboard() {
                       // year-on-year comparison on the card.
                       const block = (heading, rows, barColor, prevBarColor) => (
                         <div key={heading} style={{ marginTop: 20 }}>
-                          <h4 style={{ margin: "0 0 10px", fontSize: 13, fontWeight: 600 }}>{heading}</h4>
+                          <h4 style={{ margin: "0 0 10px", fontSize: "calc(13px * var(--font-scale))", fontWeight: 600 }}>{heading}</h4>
                           <div style={{ display: "flex", gap: 24, flexWrap: "wrap", alignItems: "flex-start" }}>
                             <div style={{ flex: "0 1 460px", minWidth: 0 }}>
                               <PieChart data={rows.map((r) => ({ label: r.label, value: r.current, color: sharedColor(r.label) }))} />
@@ -1067,15 +1067,15 @@ export default function SalesDashboard() {
                       );
                       return (
                         <div key={section.type}>
-                          <h3 style={{ margin: "0 0 2px", fontSize: 14 }}>
+                          <h3 style={{ margin: "0 0 2px", fontSize: "calc(14px * var(--font-scale))" }}>
                             {section.type} — {moneyWhole(section.total)}
                             {expensesReport.totals.totalExpenses > 0 && (
-                              <span className="subtitle" style={{ fontSize: 12, fontWeight: 400, marginLeft: 8 }}>
+                              <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", fontWeight: 400, marginLeft: 8 }}>
                                 {Math.round((section.total / expensesReport.totals.totalExpenses) * 100)}% of all spend
                               </span>
                             )}
                           </h3>
-                          <p className="subtitle" style={{ margin: 0, fontSize: 12 }}>
+                          <p className="subtitle" style={{ margin: 0, fontSize: "calc(12px * var(--font-scale))" }}>
                             What the money actually bought, taken from the line items.
                           </p>
                           {/* There used to be a second pie and bar here, "by

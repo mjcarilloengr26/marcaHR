@@ -98,7 +98,7 @@ export default function LocalizationSettings() {
                     <option key={t.code} value={t.code}>{t.label}</option>
                   ))}
                 </select>
-                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: 12 }}>
+                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: "calc(12px * var(--font-scale))" }}>
                   Decides what counts as "today" for attendance, and the zone every date and time on screen is
                   shown in. Set it to where the staff actually work, not where the server runs.
                 </p>
@@ -113,7 +113,7 @@ export default function LocalizationSettings() {
                     <option key={w.code} value={w.code}>{w.label}</option>
                   ))}
                 </select>
-                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: 12 }}>
+                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: "calc(12px * var(--font-scale))" }}>
                   Which days a Gantt task may run on. A ten-day task on a Monday-to-Friday week finishes two
                   calendar weeks after it starts. Payroll and attendance are not affected — they keep their own
                   rules. Changing this does not move work already scheduled; it applies to plans from here on.
@@ -144,9 +144,9 @@ export default function LocalizationSettings() {
           </form>
 
           <div style={{ marginTop: 20, paddingTop: 16, borderTop: "1px solid var(--border)" }}>
-            <h2 style={{ marginTop: 0, fontSize: 15 }}>Preview</h2>
+            <h2 style={{ marginTop: 0, fontSize: "calc(15px * var(--font-scale))" }}>Preview</h2>
             <p className="subtitle" style={{ margin: "0 0 8px" }}>How amounts look with the currently saved setting:</p>
-            <div style={{ display: "flex", gap: 20, flexWrap: "wrap", fontSize: 15 }}>
+            <div style={{ display: "flex", gap: 20, flexWrap: "wrap", fontSize: "calc(15px * var(--font-scale))" }}>
               <span>{money(1250)}</span>
               <span>{money(48360)}</span>
               <span>{money(756700)}</span>

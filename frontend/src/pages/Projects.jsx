@@ -244,7 +244,7 @@ export default function Projects() {
           <>
             {closed.length > 0 && (
               <div style={{ marginBottom: 10 }}>
-                <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer" }}>
+                <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "calc(13px * var(--font-scale))", cursor: "pointer" }}>
                   <input
                     type="checkbox"
                     checked={showClosed}
@@ -279,7 +279,7 @@ export default function Projects() {
                     <tr key={p.id} className={p.overSpend ? "row-selected" : undefined}>
                       <td>
                         <strong className="col-nowrap">{p.code}</strong>
-                        <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>{p.name}</div>
+                        <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>{p.name}</div>
                       </td>
                       <td>{p.client_name || "—"}</td>
                       <td>
@@ -287,7 +287,7 @@ export default function Projects() {
                       </td>
                       <td className="col-nowrap">
                         {p.start_date || "—"}
-                        <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>
+                        <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>
                           to {p.actual_end_date || p.target_end_date || "—"}
                           {p.actual_end_date && p.target_end_date && p.actual_end_date > p.target_end_date
                             ? ` (target ${p.target_end_date})`
@@ -304,7 +304,7 @@ export default function Projects() {
                         {p.orders.count > 0 && (
                           <div
                             className="subtitle"
-                            style={{ fontSize: 12, margin: 0, color: p.orders.differsFromContract ? "var(--warning)" : undefined }}
+                            style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0, color: p.orders.differsFromContract ? "var(--warning)" : undefined }}
                           >
                             {money(p.orders.value)} ordered · {p.orders.count} order{p.orders.count === 1 ? "" : "s"}
                           </div>
@@ -312,7 +312,7 @@ export default function Projects() {
                       </td>
                       <td className="col-nowrap">
                         {money(p.spend.total)}
-                        <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>
+                        <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>
                           {money(p.spend.expenses)} expenses · {money(p.spend.procurement)} purchasing
                           {p.spend.materials ? ` · ${money(p.spend.materials)} materials` : ""}
                         </div>
@@ -322,13 +322,13 @@ export default function Projects() {
                             one, which reads as break-even. */}
                         {p.contract_value > 0 ? money(p.margin) : "—"}
                         {p.marginPercent !== null && (
-                          <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>{p.marginPercent}%</div>
+                          <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>{p.marginPercent}%</div>
                         )}
                       </td>
                       <td className="col-nowrap">
                         {money(p.billing.invoiced)}
                         {p.billing.draftInvoices > 0 && (
-                          <div className="subtitle" style={{ fontSize: 12, margin: 0, color: "var(--danger)" }}>
+                          <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0, color: "var(--danger)" }}>
                             {p.billing.draftInvoices} never sent
                           </div>
                         )}
@@ -339,7 +339,7 @@ export default function Projects() {
                         ) : (
                           <>
                             {p.progressPercent}%
-                            <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>
+                            <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>
                               {p.tasks.done}/{p.tasks.total} tasks
                             </div>
                           </>
@@ -348,7 +348,7 @@ export default function Projects() {
                       <td style={{ color: TONE[p.schedule.tone] }}>
                         {p.schedule.label}
                         {p.planOverrunsTarget && (
-                          <div className="subtitle" style={{ fontSize: 12, margin: 0, color: "var(--warning)" }}>
+                          <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0, color: "var(--warning)" }}>
                             plan runs past target
                           </div>
                         )}
@@ -398,7 +398,7 @@ export default function Projects() {
                       </option>
                     ))}
                   </select>
-                  <span className="subtitle" style={{ fontSize: 12 }}>
+                  <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))" }}>
                     Fills the name, client and contract value, and books that order to the project so
                     billing it lands here. Anything you have already typed is left alone.
                   </span>

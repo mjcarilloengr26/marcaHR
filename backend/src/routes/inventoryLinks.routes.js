@@ -27,6 +27,19 @@ const LIFETIMES = [1, 3, 7, 14, 30, 60, 90];
 const TOKEN_SHAPE = /^[A-Za-z0-9_-]{20,64}$/;
 const MAX_ITEMS = 500;
 const MAX_NEW = 100;
+// Photos of new items: JPEG only (the phone converts and shrinks them before
+// sending), checked by their first bytes, not by what they claim to be.
+const MAX_PHOTO_BYTES = 600_000;
+const MAX_PHOTOS_EACH = 3;
+const MAX_PHOTO_TOTAL = 4_500_000; // about 6 MB once base64 — under the 8 MB request limit
+function readPhoto(value) {
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(value || ""));
+  if (!m) return null;
+  const buf = Buffer.from(m[1], "base64");
+  if (buf.length < 100 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) return null;
+  return { data: value, bytes: buf.length };
+}
+
 const DEAD = "This link no longer works. Ask the person who sent it to you for a new one.";
 
 const nowStamp = (ms = Date.now()) => new Date(ms).toISOString().slice(0, 19).replace("T", " ");
@@ -76,6 +89,20 @@ async function usableLink(token, user) {
     return { status: 403, error: "This link was sent to someone else. Ask the person who sent it for your own." };
   }
   return { link };
+}
+
+// The photos waiting with a submission, put back on its new items.
+async function withPhotos(submission) {
+  if (!submission) return submission;
+  const rows = await db
+    .prepare("SELECT item_key, image_data FROM inventory_link_photos WHERE submission_id = ? ORDER BY item_key, position, id")
+    .all(submission.id);
+  const byKey = new Map();
+  for (const r of rows) byKey.set(r.item_key, [...(byKey.get(r.item_key) || []), r.image_data]);
+  return {
+    ...submission,
+    data: { ...submission.data, new_items: (submission.data.new_items || []).map((n) => ({ ...n, photos: byKey.get(n.key) || [] })) },
+  };
 }
 
 const openSubmission = (linkId, userId) =>
@@ -141,6 +168,7 @@ async function checkProposal(body, link) {
   }
 
   const added = [];
+  const photos = [];
   const rawNew = Array.isArray(body?.new_items) ? body.new_items : [];
   if (rawNew.length && !link.allow_new) return { error: "This link does not take new items" };
   if (rawNew.length > MAX_NEW) return { error: `Up to ${MAX_NEW} new items at a time` };
@@ -160,6 +188,14 @@ async function checkProposal(body, link) {
     if (loc !== null && !locIds.has(loc)) return fail("That location does not exist");
     const notes = textField(raw?.notes, "Notes", { max: 1000 });
     if (notes.error) return fail(notes.error);
+    const rawPhotos = Array.isArray(raw?.photos) ? raw.photos : [];
+    if (rawPhotos.length > MAX_PHOTOS_EACH) return fail(`Up to ${MAX_PHOTOS_EACH} photos per item`);
+    for (const [p, value] of rawPhotos.entries()) {
+      const photo = readPhoto(value);
+      if (!photo) return fail(`Photo ${p + 1} is not a picture this page can take — choose it again`);
+      if (photo.bytes > MAX_PHOTO_BYTES) return fail(`Photo ${p + 1} is too large — choose it again`);
+      photos.push({ key: `a${i + 1}`, position: p + 1, ...photo });
+    }
     added.push({
       key: `a${i + 1}`,
       name: name.value,
@@ -169,13 +205,17 @@ async function checkProposal(body, link) {
       quantity: qty.value ?? 0,
       location_id: loc,
       notes: notes.value,
+      photo_count: rawPhotos.length,
     });
+  }
+  if (photos.reduce((n, p) => n + p.bytes, 0) > MAX_PHOTO_TOTAL) {
+    return { error: "The photos together are too large — send fewer, or send the rest next time" };
   }
 
   if (!lines.length && !added.length) return { error: "Nothing has changed yet — correct an item or add a new one" };
   const comment = textField(body?.comment, "The comment", { max: 1000 });
   if (comment.error) return comment;
-  return { data: { lines, new_items: added, comment: comment.value } };
+  return { data: { lines, new_items: added, comment: comment.value }, photos };
 }
 
 // ---------------------------------------------------------------------------
@@ -191,7 +231,7 @@ router.get(
     const [items, locations, open, approved] = await Promise.all([
       linkItems(link.item_ids || []),
       locationsList(),
-      openSubmission(link.id, req.user.id),
+      openSubmission(link.id, req.user.id).then(withPhotos),
       lastApproved(link.id, req.user.id),
     ]);
     res.json({
@@ -219,6 +259,8 @@ router.put(
     if (checked.error) return res.status(400).json({ error: checked.error });
 
     const json = JSON.stringify(checked.data);
+    // One transaction, so the saved proposal and its photos never disagree.
+    await db.transaction(async () => {
     const open = await openSubmission(link.id, req.user.id);
     if (open) {
       await db
@@ -233,11 +275,20 @@ router.put(
         .prepare("INSERT INTO inventory_link_submissions (link_id, submitted_by, data, submitted_at) VALUES (?, ?, ?::jsonb, ?)")
         .run(link.id, req.user.id, json, nowStamp());
     }
-    const saved = await openSubmission(link.id, req.user.id);
+    const current = await openSubmission(link.id, req.user.id);
+    // Sent again in full each time, so what is stored is exactly what they see.
+    await db.prepare("DELETE FROM inventory_link_photos WHERE submission_id = ?").run(current.id);
+    for (const p of checked.photos) {
+      await db
+        .prepare("INSERT INTO inventory_link_photos (submission_id, item_key, position, image_data, bytes) VALUES (?, ?, ?, ?, ?)")
+        .run(current.id, p.key, p.position, p.data, p.bytes);
+    }
+    })();
+    const saved = await withPhotos(await openSubmission(link.id, req.user.id));
     await logRequestEvent(req, "inventory_link_submit", {
       entityType: "inventory_link",
       entityId: link.id,
-      details: { submission: saved.id, revision: saved.revision, lines: checked.data.lines.length, new_items: checked.data.new_items.length },
+      details: { submission: saved.id, revision: saved.revision, lines: checked.data.lines.length, new_items: checked.data.new_items.length, photos: checked.photos.length },
     });
     res.json({ status: saved.status, revision: saved.revision, submitted_at: saved.submitted_at, review_note: saved.review_note, data: saved.data });
   })
@@ -405,7 +456,7 @@ router.get(
     if (!sub) return res.status(404).json({ error: "Not found" });
     const ids = (sub.data.lines || []).map((l) => l.item_id);
     const [items, locations] = await Promise.all([linkItems(ids), locationsList()]);
-    res.json({ submission: sub, items, locations });
+    res.json({ submission: await withPhotos(sub), items, locations });
   })
 );
 
@@ -516,6 +567,13 @@ router.post(
             )
             .run(finalSku.get(n.key), n.name, n.category, n.unit, n.location_id, n.notes ? `${n.notes}\nAdded by ${who} via link "${sub.link_label}".` : `Added by ${who} via link "${sub.link_label}".`, n.quantity);
           createdIds.push(info.lastInsertRowid);
+          await db
+            .prepare(
+              `INSERT INTO inventory_item_photos (item_id, image_data, bytes, added_by, source)
+               SELECT ?, image_data, bytes, ?, ? FROM inventory_link_photos
+               WHERE submission_id = ? AND item_key = ? ORDER BY position, id`
+            )
+            .run(info.lastInsertRowid, sub.submitted_by_employee || null, `Inventory link "${sub.link_label}"`, sub.id, n.key);
           if (n.quantity > 0) {
             await db
               .prepare(

@@ -262,7 +262,7 @@ export default function InvoiceReceipts({ invoice, onSettled }) {
                             <button
                               type="button"
                               className="link-button"
-                              style={{ marginLeft: 8, fontSize: 12 }}
+                              style={{ marginLeft: 8, fontSize: "calc(12px * var(--font-scale))" }}
                               onClick={() => setEditingDate({ id: r.id, value: r.received_on })}
                               title="Correct the date this payment was received"
                             >
@@ -342,7 +342,7 @@ export default function InvoiceReceipts({ invoice, onSettled }) {
           </div>
 
           {rate > 0 && (
-            <p className="subtitle" style={{ margin: "8px 0 0", fontSize: 12 }}>
+            <p className="subtitle" style={{ margin: "8px 0 0", fontSize: "calc(12px * var(--font-scale))" }}>
               {money(outstanding)} outstanding
               {vatPct > 0 ? ` ÷ ${1 + vatPct / 100} (less ${vatPct}% VAT) = ${money(base)} tax base` : " (no VAT on this statement) is the tax base"}
               {" "}× {rate}% = <strong>{money(autoWithheld)}</strong> withheld
@@ -388,7 +388,7 @@ export default function InvoiceReceipts({ invoice, onSettled }) {
           {/* What this will do, said before it is done. A short payment is not
               an error — the rest simply stays outstanding — but it should never
               be a surprise. */}
-          <p style={{ margin: "10px 0", fontSize: 13 }}>
+          <p style={{ margin: "10px 0", fontSize: "calc(13px * var(--font-scale))" }}>
             {tooMuch ? (
               <span style={{ color: "var(--danger)" }}>
                 That is {money(settles)} — more than the {money(outstanding)} outstanding.
@@ -418,7 +418,7 @@ export default function InvoiceReceipts({ invoice, onSettled }) {
               is what it was then. The first payment moves a draft to sent, so
               once any exist this note is no longer true. */}
           {invoice.status === "draft" && data.receipts.length === 0 && (
-            <p className="subtitle" style={{ fontSize: 12, margin: "8px 0 0" }}>
+            <p className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: "8px 0 0" }}>
               This statement is still a draft. Recording a payment moves it to sent — money arriving means it was billed.
             </p>
           )}

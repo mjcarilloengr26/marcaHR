@@ -390,7 +390,7 @@ export default function Payroll() {
                 <option value={1}>1st half (1–15)</option>
                 <option value={2}>2nd half (16–end)</option>
               </select>
-              <p className="subtitle" style={{ margin: "4px 0 0", fontSize: 12 }}>
+              <p className="subtitle" style={{ margin: "4px 0 0", fontSize: "calc(12px * var(--font-scale))" }}>
                 Applies to staff paid each cut-off. Anyone on a monthly schedule is generated
                 for the whole month whichever you pick.
               </p>
@@ -460,7 +460,7 @@ export default function Payroll() {
                     period. Editing it here would desync the payroll from the
                     employee record and quietly break the formula. */}
                 <DecimalInput value={editForm.base_salary} onChange={() => {}} readOnly disabled />
-                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: 12 }}>
+                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: "calc(12px * var(--font-scale))" }}>
                   Set by the employee's base salary and pay schedule. Change it on the employee's page.
                 </p>
               </div>
@@ -587,7 +587,7 @@ export default function Payroll() {
                   <option value="semi_monthly">Semi-monthly (1st–15th, 16th–end)</option>
                   <option value="monthly">Monthly (whole month)</option>
                 </select>
-                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: 12 }}>
+                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: "calc(12px * var(--font-scale))" }}>
                   How much of an employee's monthly base salary one payroll run pays out — half of it, or all of it.
                 </p>
               </div>
@@ -600,7 +600,7 @@ export default function Payroll() {
                   <option value="fixed">Fixed salary, less absences</option>
                   <option value="worked_days">Pay only for days worked</option>
                 </select>
-                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: 12 }}>
+                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: "calc(12px * var(--font-scale))" }}>
                   {settingsForm.attendance_basis === "worked_days"
                     ? "Attendance must be recorded, or base pay comes out as zero."
                     : "Salaried staff are paid in full unless an absence is recorded against them."}

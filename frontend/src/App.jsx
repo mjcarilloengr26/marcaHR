@@ -36,6 +36,8 @@ const Users = lazy(() => import("./pages/Users"));
 const Reports = lazy(() => import("./pages/Reports"));
 const BusinessReview = lazy(() => import("./pages/BusinessReview"));
 const Events = lazy(() => import("./pages/Events"));
+const Revisions = lazy(() => import("./pages/Revisions"));
+import UpdatePrompt from "./components/UpdatePrompt";
 const TermsSettings = lazy(() => import("./pages/TermsSettings"));
 const SecuritySettings = lazy(() => import("./pages/SecuritySettings"));
 const BrandingSettings = lazy(() => import("./pages/BrandingSettings"));
@@ -82,6 +84,8 @@ export default function App() {
       {/* Outside the routes, and outside Layout, because the first tour runs on
           the sign-in page — which has no sidebar and no Layout around it. */}
       <QuickGuide />
+      {/* Every page, signed in or not: a portal left open learns of a newer release. */}
+      <UpdatePrompt />
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/" element={<Protected><Dashboard /></Protected>} />
@@ -120,6 +124,7 @@ export default function App() {
         <Route path="/inventory-link/:token" element={<ReturnAfterSignIn><Protected><InventoryLink /></Protected></ReturnAfterSignIn>} />
         <Route path="/users" element={<Protected roles={["admin"]}><Users /></Protected>} />
         <Route path="/events" element={<Protected roles={["admin"]}><Events /></Protected>} />
+        <Route path="/revisions" element={<Protected roles={["admin"]}><Revisions /></Protected>} />
         <Route path="/terms-settings" element={<Protected roles={["admin"]}><TermsSettings /></Protected>} />
         <Route path="/security-settings" element={<Protected roles={["admin"]}><SecuritySettings /></Protected>} />
         <Route path="/branding-settings" element={<Protected roles={["admin"]}><BrandingSettings /></Protected>} />

@@ -203,7 +203,7 @@ export default function BrandingSettings() {
                 {logoData ? (
                   <img src={logoData} alt="Current logo" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
                 ) : (
-                  <span className="brand-mark" style={{ width: 44, height: 44, fontSize: 20 }}>M</span>
+                  <span className="brand-mark" style={{ width: 44, height: 44, fontSize: "calc(20px * var(--font-scale))" }}>M</span>
                 )}
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
@@ -268,7 +268,7 @@ export default function BrandingSettings() {
             placeholder={companyName || "Same as the application name"}
             onChange={(e) => setCompany({ ...company, invoice_company_name: e.target.value })}
           />
-          <span className="subtitle" style={{ fontSize: 12, display: "block" }}>
+          <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", display: "block" }}>
             Printed at the top of every Statement of Account and used to sign the emails that carry them. Leave blank to reuse the
             application name above.
           </span>
@@ -292,7 +292,7 @@ export default function BrandingSettings() {
               {invoiceLogo ? (
                 <img src={invoiceLogo} alt="Invoice logo" style={{ maxWidth: "100%", maxHeight: "100%" }} />
               ) : (
-                <span className="subtitle" style={{ fontSize: 11, margin: 0, textAlign: "center" }}>
+                <span className="subtitle" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", margin: 0, textAlign: "center" }}>
                   using the
                   <br />
                   app logo
@@ -345,7 +345,7 @@ export default function BrandingSettings() {
               </button>
             )}
           </div>
-          <span className="subtitle" style={{ fontSize: 12, display: "block" }}>
+          <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", display: "block" }}>
             PNG, JPG or SVG. Appears on the Statement of Account PDF only, which cannot draw a vector — so it is
             saved as a picture, and the Print size is the one to pick for it. Falls back to the application logo when
             none is set.
@@ -410,7 +410,7 @@ export default function BrandingSettings() {
             placeholder="Bank / account name / account number"
             onChange={(e) => setCompany({ ...company, payment_instructions: e.target.value })}
           />
-          <span className="subtitle" style={{ fontSize: 12 }}>
+          <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))" }}>
             Printed on every statement so local customers know where to pay.
           </span>
         </div>
@@ -433,7 +433,7 @@ export default function BrandingSettings() {
             style={{ textTransform: "uppercase", maxWidth: 220 }}
             onChange={(e) => setCompany({ ...company, swift_code: e.target.value.toUpperCase() })}
           />
-          <span className="subtitle" style={{ fontSize: 12, display: "block" }}>
+          <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", display: "block" }}>
             Eight or eleven characters. Printed with the dollar account so an overseas client&apos;s bank can route the
             transfer.
           </span>
@@ -467,7 +467,7 @@ export default function BrandingSettings() {
             style={{ fontFamily: "inherit", lineHeight: 1.5 }}
             onChange={(e) => setCompany({ ...company, invoice_email_body: e.target.value })}
           />
-          <span className="subtitle" style={{ fontSize: 12, display: "block" }}>
+          <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", display: "block" }}>
             The covering note the statement PDF is attached to. Leave either field blank to use the standard wording shown
             in grey.
           </span>
@@ -475,7 +475,7 @@ export default function BrandingSettings() {
 
         {emailDefaults?.placeholders && (
           <div className="form-row">
-            <span className="subtitle" style={{ fontSize: 12, display: "block", marginBottom: 6 }}>
+            <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", display: "block", marginBottom: 6 }}>
               These are replaced when the email is sent:
             </span>
             <div className="table-wrap"><table className="sticky-head">

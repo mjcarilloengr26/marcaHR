@@ -548,12 +548,12 @@ function MyDtrCard({ options, refreshKey, onView, onChanged }) {
               <td>
                 {m.mine ? "You" : m.employee_name}
                 {!m.mine && (
-                  <span className="subtitle" style={{ display: "block", fontSize: 12, margin: 0 }}>
+                  <span className="subtitle" style={{ display: "block", fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>
                     {m.is_outside ? m.department_name : m.submitted_by_self ? "Sent by them" : `Sent by ${m.submitted_by_name}`}
                   </span>
                 )}
                 {m.mine && !m.submitted_by_self && m.submitted_by_name && (
-                  <span className="subtitle" style={{ display: "block", fontSize: 12, margin: 0 }}>
+                  <span className="subtitle" style={{ display: "block", fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>
                     Sent by {m.submitted_by_name}
                   </span>
                 )}
@@ -705,7 +705,7 @@ function MyDtrCard({ options, refreshKey, onView, onChanged }) {
               </span>
             </label>
             <div className="dtr-send-to-finals">
-              <span className="subtitle" style={{ margin: 0, fontSize: 12 }}>
+              <span className="subtitle" style={{ margin: 0, fontSize: "calc(12px * var(--font-scale))" }}>
                 {managerOk && sendTo.includes("manager") ? "Then the final approval, by any one of:" : "Approval by any one of:"}
               </span>
               {FINAL_GROUPS.map((key) => {
@@ -728,7 +728,7 @@ function MyDtrCard({ options, refreshKey, onView, onChanged }) {
                 );
               })}
             </div>
-            {previewRoute.length === 0 && <p style={{ color: "var(--danger)", fontSize: 13, margin: "8px 0 0" }}>Tick at least one approver.</p>}
+            {previewRoute.length === 0 && <p style={{ color: "var(--danger)", fontSize: "calc(13px * var(--font-scale))", margin: "8px 0 0" }}>Tick at least one approver.</p>}
           </fieldset>
 
           <div className="dtr-pages">
@@ -765,7 +765,7 @@ function MyDtrCard({ options, refreshKey, onView, onChanged }) {
             )}
           </div>
           {pages.length > 0 && (
-            <p className="subtitle" style={{ margin: "6px 0 0", fontSize: 12 }}>
+            <p className="subtitle" style={{ margin: "6px 0 0", fontSize: "calc(12px * var(--font-scale))" }}>
               {pages.length} page{pages.length === 1 ? "" : "s"} · {sizeLabel(totalOriginal)} made smaller to {sizeLabel(totalBytes)}
             </p>
           )}
@@ -782,14 +782,14 @@ function MyDtrCard({ options, refreshKey, onView, onChanged }) {
 
       {mine.length > 0 && (
         <>
-          <h3 style={{ margin: "20px 0 8px", fontSize: 14 }}>
+          <h3 style={{ margin: "20px 0 8px", fontSize: "calc(14px * var(--font-scale))" }}>
             Sent DTRs{" "}
-            <span className="subtitle" style={{ fontWeight: 400, fontSize: 12 }}>· in progress</span>
+            <span className="subtitle" style={{ fontWeight: 400, fontSize: "calc(12px * var(--font-scale))" }}>· in progress</span>
           </h3>
           {liveRows.length > 0 ? (
             sentTable(liveRows)
           ) : (
-            <p className="subtitle" style={{ fontSize: 13 }}>Nothing waiting — your approved DTRs are under Approved DTRs below.</p>
+            <p className="subtitle" style={{ fontSize: "calc(13px * var(--font-scale))" }}>Nothing waiting — your approved DTRs are under Approved DTRs below.</p>
           )}
         </>
       )}
@@ -868,7 +868,7 @@ function DtrInboxCard({ options, refreshKey, onView, onWaiting }) {
               <td>
                 {r.employee_name}
                 {r.department_name && (
-                  <span className="subtitle" style={{ display: "block", fontSize: 12, margin: 0 }}>
+                  <span className="subtitle" style={{ display: "block", fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>
                     {r.department_name}
                   </span>
                 )}
@@ -1028,7 +1028,7 @@ function DtrViewer({ id, onClose, onDecided }) {
               {dtr.original_bytes ? ` (from ${sizeLabel(dtr.original_bytes)})` : ""}
             </p>
             {(dtr.is_outside || !dtr.submitted_by_self) && (
-              <p className="subtitle" style={{ margin: "0 0 8px", fontSize: 13 }}>
+              <p className="subtitle" style={{ margin: "0 0 8px", fontSize: "calc(13px * var(--font-scale))" }}>
                 {dtr.is_outside ? `${dtr.department_name}. ` : ""}
                 {dtr.submitted_by_name ? `Sent by ${dtr.submitted_by_name}.` : ""}
               </p>

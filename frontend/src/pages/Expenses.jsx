@@ -47,7 +47,7 @@ function BalanceCell({ report, money }) {
   return (
     <>
       <span className="col-nowrap">{amount}</span>
-      <div className="subtitle" style={{ fontSize: 11, margin: 0 }}>{note}</div>
+      <div className="subtitle" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", margin: 0 }}>{note}</div>
     </>
   );
 }
@@ -82,7 +82,7 @@ const blankLine = () => ({
 function ClaimedAlready({ match, money }) {
   if (!match) return null;
   return (
-    <p className="subtitle" style={{ margin: "4px 0 0", fontSize: 12, color: "var(--warning)" }}>
+    <p className="subtitle" style={{ margin: "4px 0 0", fontSize: "calc(12px * var(--font-scale))", color: "var(--warning)" }}>
       Already claimed — {money(match.amount)} on {match.expense_date} is on “{match.title}” (#{match.report_id},{" "}
       {match.status}). File it again only if this really is a second one.
     </p>
@@ -622,7 +622,7 @@ export default function Expenses() {
                         is enough to do that. */}
                     <div
                       className="subtitle clamp-2"
-                      style={{ fontSize: 12, margin: 0 }}
+                      style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}
                       title={r.project_name || ""}
                     >
                       {r.project_name}
@@ -637,7 +637,7 @@ export default function Expenses() {
                 {r.advance_reference ? (
                   <>
                     {money(r.advance_amount)}
-                    <div className="subtitle col-nowrap" style={{ fontSize: 11, margin: 0 }}>from {r.advance_reference}</div>
+                    <div className="subtitle col-nowrap" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", margin: 0 }}>from {r.advance_reference}</div>
                   </>
                 ) : (
                   money(r.cash_advance_amount)
@@ -813,7 +813,7 @@ export default function Expenses() {
                     </option>
                   ))}
                 </select>
-                <div className="subtitle" style={{ fontSize: 12, marginTop: 4 }}>
+                <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", marginTop: 4 }}>
                   {openAdvances.length === 0
                     ? "No approved advance available — this will be filed as a reimbursement."
                     : "Leave as None to claim money back rather than account for an advance."}
@@ -838,7 +838,7 @@ export default function Expenses() {
                     </option>
                   ))}
                 </select>
-                <div className="subtitle" style={{ fontSize: 12, marginTop: 4 }}>
+                <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", marginTop: 4 }}>
                   {costCenters.length === 0
                     ? "No cost centers set up yet — an admin adds them under Administration."
                     : "Required. Set up by an admin — ask for a new one rather than filing under the nearest match."}
@@ -857,13 +857,13 @@ export default function Expenses() {
                     <option key={pr.id} value={pr.id}>{pr.code} — {pr.name}</option>
                   ))}
                 </select>
-                <div className="subtitle" style={{ fontSize: 12, marginTop: 4 }}>
+                <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", marginTop: 4 }}>
                   Naming the job here is what lets the Projects screen say what it cost. Leave it blank
                   for overheads that belong to no particular job.
                 </div>
               </div>
             )}
-            <h2 style={{ fontSize: 15, marginTop: 18, marginBottom: 2 }}>Expenses</h2>
+            <h2 style={{ fontSize: "calc(15px * var(--font-scale))", marginTop: 18, marginBottom: 2 }}>Expenses</h2>
             <p className="subtitle" style={{ margin: "0 0 10px" }}>
               At least one line. The report's title comes from these categories, so it is never asked for twice.
             </p>
@@ -871,7 +871,7 @@ export default function Expenses() {
             {lines.map((l, i) => (
               <div key={l.key} className="card" style={{ marginBottom: 10, padding: 14 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                  <strong style={{ fontSize: 13 }}>Line {i + 1}</strong>
+                  <strong style={{ fontSize: "calc(13px * var(--font-scale))" }}>Line {i + 1}</strong>
                   <button
                     type="button"
                     className="btn btn-sm btn-danger"
@@ -914,7 +914,7 @@ export default function Expenses() {
                         new category, and the chart grew a slice per phrase.
                         What it was goes in Description, immediately below. */}
                     {l.category === "Others" && (
-                      <p className="subtitle" style={{ margin: "6px 0 0", fontSize: 11 }}>
+                      <p className="subtitle" style={{ margin: "6px 0 0", fontSize: "max(12px, calc(11px * var(--font-scale)))" }}>
                         Say what it was in the description below.
                       </p>
                     )}
@@ -996,7 +996,7 @@ export default function Expenses() {
                 </div>
 
                 <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 8, flexWrap: "wrap" }}>
-                  <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer" }}>
+                  <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "calc(13px * var(--font-scale))", cursor: "pointer" }}>
                     <input
                       type="checkbox"
                       checked={l.no_receipt}
@@ -1029,7 +1029,7 @@ export default function Expenses() {
                 + Add line
               </button>
               <div style={{ textAlign: "right" }}>
-                <div style={{ fontSize: 20, fontWeight: 700 }}>{money(lineTotal)}</div>
+                <div style={{ fontSize: "calc(20px * var(--font-scale))", fontWeight: 700 }}>{money(lineTotal)}</div>
                 {/* The reckoning shown while it is still being typed, which the
                     two-modal flow could not do: the lines did not exist yet.
                     Measured against what is *left* on the advance, not its
@@ -1040,7 +1040,7 @@ export default function Expenses() {
                   className="subtitle"
                   style={{
                     margin: 0,
-                    fontSize: 12,
+                    fontSize: "calc(12px * var(--font-scale))",
                     color: selectedAdvance && lineTotal > advanceLeft && otherAdvances.length > 0 ? "var(--danger)" : undefined,
                   }}
                 >
@@ -1411,17 +1411,17 @@ function ReportDetail({ id, isHr, flaggedItems = [], options = { types: [], titl
                   {report.advance_reference ? (
                     <>
                       {money(report.advance_amount)}
-                      <span className="subtitle" style={{ margin: 0, fontSize: 12 }}> · {report.advance_reference}</span>
+                      <span className="subtitle" style={{ margin: 0, fontSize: "calc(12px * var(--font-scale))" }}> · {report.advance_reference}</span>
                     </>
                   ) : (
                     <>
                       {money(report.cash_advance_amount)}
-                      <span className="subtitle" style={{ margin: 0, fontSize: 12 }}> · not linked to an advance</span>
+                      <span className="subtitle" style={{ margin: 0, fontSize: "calc(12px * var(--font-scale))" }}> · not linked to an advance</span>
                     </>
                   )}
                 </div>
                 {isAdmin && report.status !== "rejected" && !linking && (
-                  <button type="button" className="link-button" style={{ fontSize: 13 }} onClick={startLinking}>
+                  <button type="button" className="link-button" style={{ fontSize: "calc(13px * var(--font-scale))" }} onClick={startLinking}>
                     {report.advance_reference ? "Change cash advance" : "Link to cash advance"}
                   </button>
                 )}
@@ -1455,7 +1455,7 @@ function ReportDetail({ id, isHr, flaggedItems = [], options = { types: [], titl
                       ))}
                     </select>
                   )}
-                  <div className="subtitle" style={{ fontSize: 12, marginTop: 4 }}>
+                  <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", marginTop: 4 }}>
                     {linkAdvances && linkAdvances.length === 0
                       ? `${report.employee?.first_name || "This employee"} has no open advance to link to.`
                       : `Only ${report.employee?.first_name || "this employee"}'s open advances are listed. The change is recorded in the audit log.`}
@@ -1529,7 +1529,7 @@ function ReportDetail({ id, isHr, flaggedItems = [], options = { types: [], titl
                     <td title={[it.supplier_address, it.supplier_tin && `TIN ${it.supplier_tin}`].filter(Boolean).join(" · ")}>
                       {it.supplier_name || "—"}
                       {it.supplier_tin && (
-                        <div className="subtitle" style={{ fontSize: 11 }}>TIN {it.supplier_tin}</div>
+                        <div className="subtitle" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))" }}>TIN {it.supplier_tin}</div>
                       )}
                     </td>
                     <td>

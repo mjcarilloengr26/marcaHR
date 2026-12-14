@@ -115,7 +115,7 @@ export default function ExpenseCategories() {
               <td>
                 {r.name}
                 {r.is_system && (
-                  <div className="subtitle" style={{ fontSize: 11, margin: 0 }}>
+                  <div className="subtitle" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", margin: 0 }}>
                     built in — the catch-all, and cannot be removed
                   </div>
                 )}
@@ -194,7 +194,7 @@ export default function ExpenseCategories() {
             {saving ? "Adding…" : "Add category"}
           </button>
         </form>
-        <p className="subtitle" style={{ fontSize: 12, margin: "8px 0 0" }}>
+        <p className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: "8px 0 0" }}>
           Check it is not already here under another wording first. "Fuel Expenses" beside "Fuel" splits the same spend
           down two columns, and no chart can tell they are the same thing.
         </p>

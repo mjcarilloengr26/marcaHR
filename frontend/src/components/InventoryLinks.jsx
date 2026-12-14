@@ -341,6 +341,7 @@ function ReviewDialog({ id, onClose, onDone }) {
   const [skus, setSkus] = useState({});
   const [returning, setReturning] = useState(false);
   const [note, setNote] = useState("");
+  const [big, setBig] = useState(null);
 
   useEffect(() => {
     api
@@ -444,6 +445,7 @@ function ReviewDialog({ id, onClose, onDone }) {
                         <th>Quantity</th>
                         <th>Category</th>
                         <th>Location</th>
+                        <th>Photos</th>
                         <th>Notes</th>
                       </tr>
                     </thead>
@@ -464,6 +466,16 @@ function ReviewDialog({ id, onClose, onDone }) {
                             <td>{n.quantity} {n.unit}</td>
                             <td>{n.category || "—"}</td>
                             <td>{locName(n.location_id)}</td>
+                            <td>
+                              <div className="il-photos il-photos-small">
+                                {(n.photos || []).map((p, pi) => (
+                                  <button key={pi} type="button" className="il-photo-view" onClick={() => setBig(p)} aria-label={`Photo ${pi + 1} of ${n.name}`}>
+                                    <img src={p} alt="" />
+                                  </button>
+                                ))}
+                                {!(n.photos || []).length && "—"}
+                              </div>
+                            </td>
                             <td>{n.notes || ""}</td>
                           </tr>
                         );
@@ -471,7 +483,13 @@ function ReviewDialog({ id, onClose, onDone }) {
                     </tbody>
                   </table>
                 </div>
-                {pending && <p className="subtitle" style={{ margin: "4px 0 0" }}>New items start with no cost, price or reorder level — set those on the Inventory page after approving.</p>}
+                {pending && <p className="subtitle" style={{ margin: "4px 0 0" }}>New items start with no cost, price or reorder level — set those on the Inventory page after approving. Their photos go with them.</p>}
+                {big && (
+                  <div className="il-lightbox-inline">
+                    <img src={big} alt="New item" />
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setBig(null)}>Close photo</button>
+                  </div>
+                )}
               </>
             )}
 

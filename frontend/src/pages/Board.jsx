@@ -427,7 +427,7 @@ export default function Board() {
             {viewingCard.description ? (
               // pre-wrap so the line breaks the author typed survive — these
               // descriptions are often step lists rather than prose.
-              <div style={{ whiteSpace: "pre-wrap", fontSize: 14, lineHeight: 1.6 }}>{viewingCard.description}</div>
+              <div style={{ whiteSpace: "pre-wrap", fontSize: "calc(14px * var(--font-scale))", lineHeight: 1.6 }}>{viewingCard.description}</div>
             ) : (
               <div className="empty-state" style={{ padding: 12 }}>This card has no description.</div>
             )}

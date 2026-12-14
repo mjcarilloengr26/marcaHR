@@ -159,7 +159,7 @@ export default function Orders() {
                   {o.project_code ? (
                     <>
                       <Link to="/projects" className="location-link">{o.project_code}</Link>
-                      <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>{o.project_name}</div>
+                      <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>{o.project_name}</div>
                     </>
                   ) : (
                     <span className="subtitle" style={{ margin: 0 }}>Not linked</span>
@@ -180,7 +180,7 @@ export default function Orders() {
                     <>
                       {o.status_changed_by_name}
                       {o.status_changed_at && (
-                        <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>
+                        <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>
                           {o.status_changed_at.slice(0, 10)} · {o.status}
                         </div>
                       )}
@@ -250,7 +250,7 @@ export default function Orders() {
                       <option key={pr.id} value={pr.id}>{pr.code} — {pr.name}</option>
                     ))}
                   </select>
-                  <span className="subtitle" style={{ fontSize: 12 }}>
+                  <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))" }}>
                     Billing this order copies the project onto the invoice it raises.
                   </span>
                 </div>

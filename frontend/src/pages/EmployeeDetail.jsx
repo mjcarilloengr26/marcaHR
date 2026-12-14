@@ -114,7 +114,7 @@ export default function EmployeeDetail() {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontSize: 20,
+                fontSize: "calc(20px * var(--font-scale))",
                 color: "var(--text-muted)",
               }}
             >
@@ -153,7 +153,7 @@ export default function EmployeeDetail() {
               <strong>Base salary</strong>
               <div>
                 {money(employee.base_salary)}{" "}
-                <span className="subtitle" style={{ fontSize: 12 }}>
+                <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))" }}>
                   {employee.salary_basis === "semi_monthly" ? "per cut-off, paid twice a month" : "per month, paid once a month"}
                 </span>
               </div>
@@ -254,7 +254,7 @@ export default function EmployeeDetail() {
             <div className="form-row">
               <label>Hire date</label>
               <input type="date" value={form.hire_date || ""} onChange={handleChange("hire_date")} />
-              <span className="subtitle" style={{ fontSize: 12, display: "block" }}>
+              <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", display: "block" }}>
                 Attendance and payroll are only meaningful from this date onwards.
               </span>
             </div>
@@ -268,7 +268,7 @@ export default function EmployeeDetail() {
                 <option value="monthly">Monthly — paid once a month</option>
                 <option value="semi_monthly">Bi-monthly — paid each cut-off</option>
               </select>
-              <p className="subtitle" style={{ margin: "4px 0 0", fontSize: 12 }}>
+              <p className="subtitle" style={{ margin: "4px 0 0", fontSize: "calc(12px * var(--font-scale))" }}>
                 Base salary is the amount for one of these periods. Changing this recalculates their unpaid draft payroll.
               </p>
             </div>

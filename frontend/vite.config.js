@@ -13,12 +13,26 @@ function buildId() {
   }
 }
 
+const BUILD_ID = buildId();
+const BUILD_TIME = new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC";
+
+// /version.json next to the page files: a portal left open checks it to learn
+// that a newer build has been released (UpdatePrompt). Only the build code and
+// time — it is public, like every other file of the site.
+const versionFile = {
+  name: "version-file",
+  apply: "build",
+  generateBundle() {
+    this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ build: BUILD_ID, built_at: BUILD_TIME }) });
+  },
+};
+
 export default defineConfig({
   define: {
-    __BUILD_ID__: JSON.stringify(buildId()),
-    __BUILD_TIME__: JSON.stringify(new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC"),
+    __BUILD_ID__: JSON.stringify(BUILD_ID),
+    __BUILD_TIME__: JSON.stringify(BUILD_TIME),
   },
-  plugins: [react()],
+  plugins: [react(), versionFile],
   server: {
     // Honours the port the harness assigns via PORT, falling back to Vite's
     // usual one for a plain `npm run dev`. Hardcoding it meant two projects

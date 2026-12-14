@@ -7,11 +7,15 @@ import { ThemeProvider } from "./context/ThemeContext.jsx";
 import { AppSettingsProvider } from "./context/AppSettingsContext.jsx";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import "./index.css";
+import { applyTextSize, readTextSize } from "./components/TextSizePicker";
 
 // Which build this page is actually running. Read it from the console, or as
 // window.__BUILD__ — the quickest way to tell a code problem from a stale tab.
 window.__BUILD__ = { id: __BUILD_ID__, built: __BUILD_TIME__ };
 console.log(`%cMARCA build ${__BUILD_ID__}%c  ${__BUILD_TIME__}`, "font-weight:bold", "color:#888");
+
+// Text size before the first paint, so the page does not jump when it applies.
+applyTextSize(readTextSize());
 
 // After a deploy, a tab opened earlier still asks for the old build's page
 // files, which no longer exist, and the page goes blank. Reload once to pick

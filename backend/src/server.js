@@ -148,6 +148,7 @@ app.use("/api/app-settings", appSettingsRoutes);
 app.use("/api/exchange-rate", exchangeRateRoutes);
 // Public on purpose: the first tour runs on the sign-in page. See the route.
 app.use("/api/guide", require("./routes/guide.routes"));
+app.use("/api/system", require("./routes/system.routes"));
 
 // Reports which build is actually answering. Unauthenticated on purpose: it
 // carries no data, only the commit, and without it there is no way from

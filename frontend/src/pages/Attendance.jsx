@@ -423,9 +423,9 @@ export default function Attendance() {
       )}
 
       <div className="card">
-        <h3 style={{ margin: "0 0 8px", fontSize: 14 }}>
+        <h3 style={{ margin: "0 0 8px", fontSize: "calc(14px * var(--font-scale))" }}>
           This cut-off{" "}
-          <span className="subtitle" style={{ fontWeight: 400, fontSize: 12 }}>· {cutoffLabel}</span>
+          <span className="subtitle" style={{ fontWeight: 400, fontSize: "calc(12px * var(--font-scale))" }}>· {cutoffLabel}</span>
         </h3>
         {currentRows.length > 0 && attendanceTable(currentRows)}
         {!loaded && <div className="empty-state">Loading…</div>}

@@ -315,7 +315,7 @@ ${a.employee_name} will see this.`)
                   <td className="col-nowrap" style={{ fontVariantNumeric: "tabular-nums" }}>
                     {a.reference}
                     {a.report_count > 0 && (
-                      <div className="subtitle" style={{ fontSize: 11, margin: 0 }}>
+                      <div className="subtitle" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", margin: 0 }}>
                         {a.report_count} report{a.report_count === 1 ? "" : "s"}
                       </div>
                     )}
@@ -324,7 +324,7 @@ ${a.employee_name} will see this.`)
                     <td>
                       {a.employee_name}
                       {a.department_name && (
-                        <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>{a.department_name}</div>
+                        <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>{a.department_name}</div>
                       )}
                     </td>
                   )}
@@ -332,7 +332,7 @@ ${a.employee_name} will see this.`)
                   <td>
                     {a.purpose || "—"}
                     {a.cost_center && (
-                      <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>{a.cost_center}</div>
+                      <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>{a.cost_center}</div>
                     )}
                   </td>
                   <td className="col-nowrap">{money(a.amount)}</td>
@@ -346,7 +346,7 @@ ${a.employee_name} will see this.`)
                     {a.returned_amount > 0 || a.reimbursed_amount > 0 ? (
                       <>
                         {money(a.returned_amount > 0 ? a.returned_amount : a.reimbursed_amount)}
-                        <div className="subtitle" style={{ fontSize: 11, margin: 0 }}>
+                        <div className="subtitle" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", margin: 0 }}>
                           {a.returned_amount > 0 ? "handed back" : "paid to employee"}
                         </div>
                       </>
@@ -371,7 +371,7 @@ ${a.employee_name} will see this.`)
                         >
                           {money(a.dueToCompany > 0 ? a.dueToCompany : a.reimbursementDue)}
                         </span>
-                        <div className="subtitle" style={{ fontSize: 11, margin: 0 }}>
+                        <div className="subtitle" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", margin: 0 }}>
                           {a.dueToCompany > 0 ? "due to company" : "due to employee"}
                         </div>
                       </>
@@ -380,7 +380,7 @@ ${a.employee_name} will see this.`)
                   <td>
                     <span className={`badge badge-${STATUS_BADGE[a.status] || "neutral"}`}>{a.status}</span>
                     {a.decision_note && (
-                      <div className="subtitle" style={{ fontSize: 11, margin: 0 }}>{a.decision_note}</div>
+                      <div className="subtitle" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", margin: 0 }}>{a.decision_note}</div>
                     )}
                     {/* Who accounted for the money. A settled advance is a
                         balance somebody brought to zero, and the name is the
@@ -389,7 +389,7 @@ ${a.employee_name} will see this.`)
                         Advances settled before this shipped have no name to
                         show, which is honest: nobody recorded one. */}
                     {a.settled_by_name && (
-                      <div className="subtitle" style={{ fontSize: 11, margin: 0 }} title={a.settled_at || ""}>
+                      <div className="subtitle" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", margin: 0 }} title={a.settled_at || ""}>
                         {a.status === "settled" ? "settled by " : "last recorded by "}
                         {a.settled_by_name}
                       </div>
@@ -559,7 +559,7 @@ ${a.employee_name} will see this.`)
                       ))}
                     </select>
                     {editingId && (
-                      <div className="subtitle" style={{ fontSize: 12, marginTop: 4 }}>
+                      <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", marginTop: 4 }}>
                         Who an advance was released to cannot change — release a new one instead.
                       </div>
                     )}
@@ -568,7 +568,7 @@ ${a.employee_name} will see this.`)
                   <div className="form-row">
                     <label>For</label>
                     <input value="You" disabled />
-                    <div className="subtitle" style={{ fontSize: 12, marginTop: 4 }}>
+                    <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", marginTop: 4 }}>
                       A request is always for yourself.
                     </div>
                   </div>
@@ -607,7 +607,7 @@ ${a.employee_name} will see this.`)
                       </option>
                     ))}
                   </select>
-                  <div className="subtitle" style={{ fontSize: 12, marginTop: 4 }}>
+                  <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", marginTop: 4 }}>
                     {costCenters.length === 0
                       ? "No cost centers set up yet — an admin adds them under Administration."
                       : "Required. Set up by an admin — the reports drawn against this advance each carry their own, so this is the advance's own centre."}
@@ -656,7 +656,7 @@ ${a.employee_name} will see this.`)
                   onChange={(e) => setReturning({ ...returning, amount: e.target.value })}
                   required
                 />
-                <div className="subtitle" style={{ fontSize: 12, marginTop: 4 }}>
+                <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", marginTop: 4 }}>
                   {closesOut(
                     returning.advance,
                     Number(

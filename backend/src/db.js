@@ -2042,6 +2042,32 @@ async function ensureEmployeeStandingDeductions() {
   await pool.query(
     "CREATE UNIQUE INDEX IF NOT EXISTS uq_inventory_link_open ON inventory_link_submissions (link_id, submitted_by) WHERE status <> 'approved'"
   );
+  // Photos. Kept out of the submission's JSON so listing submissions never
+  // drags pictures along: inventory_link_photos holds them while a new item
+  // waits for review (item_key is its "a1", "a2"… in the submission), and
+  // approval moves them onto the created item in inventory_item_photos.
+  // Compressed JPEG data URLs, a few hundred KB each at most.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS inventory_link_photos (
+      id SERIAL PRIMARY KEY,
+      submission_id INTEGER NOT NULL REFERENCES inventory_link_submissions(id) ON DELETE CASCADE,
+      item_key TEXT NOT NULL,
+      position INTEGER NOT NULL DEFAULT 1,
+      image_data TEXT NOT NULL,
+      bytes INTEGER NOT NULL DEFAULT 0
+    )`);
+  await pool.query("CREATE INDEX IF NOT EXISTS idx_inventory_link_photos_sub ON inventory_link_photos (submission_id)");
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS inventory_item_photos (
+      id SERIAL PRIMARY KEY,
+      item_id INTEGER NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,
+      image_data TEXT NOT NULL,
+      bytes INTEGER NOT NULL DEFAULT 0,
+      added_by INTEGER REFERENCES employees(id) ON DELETE SET NULL,
+      source TEXT,
+      created_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+    )`);
+  await pool.query("CREATE INDEX IF NOT EXISTS idx_inventory_item_photos_item ON inventory_item_photos (item_id)");
 }
 
 // Seeded once on first boot only (ON CONFLICT DO NOTHING) — after that this

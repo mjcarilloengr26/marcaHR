@@ -433,7 +433,7 @@ export default function LogoEditor({ file, src, title = "Adjust logo", initialAs
                 style={{ flex: 1 }}
                 aria-label="How close a colour must be to be removed"
               />
-              <span className="subtitle" style={{ margin: 0, fontSize: 12, minWidth: 74 }}>
+              <span className="subtitle" style={{ margin: 0, fontSize: "calc(12px * var(--font-scale))", minWidth: 74 }}>
                 {tolerance}% spread
               </span>
             </div>
@@ -447,7 +447,7 @@ export default function LogoEditor({ file, src, title = "Adjust logo", initialAs
               <option key={s.px} value={s.px}>{s.label}</option>
             ))}
           </select>
-          <span className="subtitle" style={{ fontSize: 12, display: "block" }}>
+          <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", display: "block" }}>
             {outW}×{outH}px, about {kb} once saved.
           </span>
         </div>

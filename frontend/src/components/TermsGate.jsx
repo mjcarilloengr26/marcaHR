@@ -45,14 +45,14 @@ export default function TermsGate() {
         {loadError && <div className="error-banner">{loadError}</div>}
         {!content && !loadError && <div className="page-loading">Loading…</div>}
         {content && (
-          <div style={{ fontSize: 13, lineHeight: 1.6, color: "var(--text-muted)", whiteSpace: "pre-wrap" }}>
+          <div style={{ fontSize: "calc(13px * var(--font-scale))", lineHeight: 1.6, color: "var(--text-muted)", whiteSpace: "pre-wrap" }}>
             {content}
           </div>
         )}
 
         {error && <div className="error-banner">{error}</div>}
 
-        <label style={{ display: "flex", alignItems: "flex-start", gap: 8, marginTop: 14, fontSize: 13, cursor: "pointer" }}>
+        <label style={{ display: "flex", alignItems: "flex-start", gap: 8, marginTop: 14, fontSize: "calc(13px * var(--font-scale))", cursor: "pointer" }}>
           <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} style={{ marginTop: 3 }} />
           I have read and understood this notice, and I agree to the Terms and Conditions, Data Privacy, and
           Cybersecurity policy above.

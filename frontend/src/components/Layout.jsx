@@ -5,6 +5,7 @@ import { api } from "../api/client";
 import { NAV_ITEMS, applyNavOrder } from "../config/navItems";
 import { useAppSettings } from "../context/AppSettingsContext";
 import ThemeToggle from "./ThemeToggle";
+import TextSizePicker from "./TextSizePicker";
 import ClockZonePicker, { readClockZonePref, resolveClockZone } from "./ClockZonePicker";
 
 // Built per timezone rather than once at module load, so changing the setting
@@ -300,20 +301,25 @@ export default function Layout({ children }) {
             )
           )}
         </nav>
+        <TextSizePicker className="text-size-picker-menu" label />
         {/* Which build this page is running. On a phone there is no console to
             check, and "did the fix reach me?" is otherwise unanswerable. */}
         <div
           style={{
             marginTop: "auto",
             paddingTop: 12,
-            fontSize: 10.5,
-            color: "#5c6172",
+            fontSize: "max(12px, calc(10.5px * var(--font-scale)))",
+            color: "var(--text-muted)",
             letterSpacing: "0.02em",
             userSelect: "text",
           }}
           title={`Built ${__BUILD_TIME__}`}
         >
-          build {__BUILD_ID__}
+          {user?.role === "admin" ? (
+            <NavLink to="/revisions" style={{ color: "inherit" }} onClick={() => setMenuOpen(false)}>build {__BUILD_ID__}</NavLink>
+          ) : (
+            <>build {__BUILD_ID__}</>
+          )}
         </div>
       </aside>
       {menuOpen && <div className="sidebar-backdrop" onClick={() => setMenuOpen(false)} />}
@@ -329,6 +335,7 @@ export default function Layout({ children }) {
           <TopbarClock />
           <TopbarRate />
           <div className="user-info">
+            <TextSizePicker className="text-size-picker-top" />
             <ThemeToggle />
             {employee?.photo ? (
               <img className="topbar-avatar" src={employee.photo} alt="" />

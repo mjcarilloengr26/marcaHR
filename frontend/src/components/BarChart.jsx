@@ -69,7 +69,7 @@ export default function BarChart({
 
   return (
     <div>
-      <div style={{ display: "flex", gap: 16, fontSize: 12, color: "var(--text-muted)", marginBottom: 8 }}>
+      <div style={{ display: "flex", gap: 16, fontSize: "calc(12px * var(--font-scale))", color: "var(--text-muted)", marginBottom: 8 }}>
         <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <span style={{ width: 10, height: 10, borderRadius: 2, background: previousColor, display: "inline-block" }} />
           {previousLabel}
@@ -205,7 +205,7 @@ export default function BarChart({
               border: "1px solid var(--border)",
               borderRadius: 6,
               padding: "6px 10px",
-              fontSize: 12,
+              fontSize: "calc(12px * var(--font-scale))",
               boxShadow: "var(--shadow-md, 0 4px 12px rgba(0,0,0,0.15))",
               pointerEvents: "none",
               whiteSpace: "nowrap",
@@ -222,7 +222,7 @@ export default function BarChart({
           </div>
         </div>
         {isScrollable && (
-          <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
+          <div style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", color: "var(--text-muted)", marginTop: 2 }}>
             Scroll sideways to see all {rows.length} entries
           </div>
         )}

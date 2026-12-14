@@ -22,13 +22,13 @@ export default function ToolsDisclosure({ id, title, hint, open: openProp, onOpe
           className="link-btn"
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
-          style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", fontSize: 14 }}
+          style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", fontSize: "calc(14px * var(--font-scale))" }}
         >
-          <span aria-hidden="true" style={{ fontSize: 11, width: 10 }}>{open ? "▼" : "▶"}</span>
+          <span aria-hidden="true" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", width: 10 }}>{open ? "▼" : "▶"}</span>
           <strong>{title}</strong>
         </button>
         {hint && !open && (
-          <p className="subtitle" style={{ margin: "6px 0 0", fontSize: 12, paddingLeft: 18 }}>{hint}</p>
+          <p className="subtitle" style={{ margin: "6px 0 0", fontSize: "calc(12px * var(--font-scale))", paddingLeft: 18 }}>{hint}</p>
         )}
       </div>
       {open && children}

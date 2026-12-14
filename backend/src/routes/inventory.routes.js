@@ -13,7 +13,8 @@ const router = express.Router();
 const money = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
 const SELECT_BASE = `
-  SELECT i.*, l.name AS location_name
+  SELECT i.*, l.name AS location_name,
+         (SELECT COUNT(*)::int FROM inventory_item_photos ph WHERE ph.item_id = i.id) AS photo_count
   FROM inventory_items i
   LEFT JOIN locations l ON l.id = i.location_id
 `;
@@ -94,6 +95,26 @@ router.get("/summary", requireAuth, requireRole("admin", "hr"), asyncHandler(asy
       stock_status: i.stock_status,
     })),
   });
+}));
+
+// Photos of an item — so far only those that came with a new item through an
+// inventory link. Fetched when someone opens them, never with the list.
+router.get("/:id/photos", requireAuth, requireRole("admin", "hr"), asyncHandler(async (req, res) => {
+  const rows = await db
+    .prepare(
+      `SELECT p.id, p.image_data, p.bytes, p.source, p.created_at, (e.first_name || ' ' || e.last_name) AS added_by_name
+       FROM inventory_item_photos p LEFT JOIN employees e ON e.id = p.added_by
+       WHERE p.item_id = ? ORDER BY p.id`
+    )
+    .all(req.params.id);
+  res.json(rows);
+}));
+
+router.delete("/:id/photos/:photoId", requireAuth, requireRole("admin", "hr"), asyncHandler(async (req, res) => {
+  const r = await db.prepare("DELETE FROM inventory_item_photos WHERE id = ? AND item_id = ?").run(req.params.photoId, req.params.id);
+  if (!r.changes) return res.status(404).json({ error: "Photo not found" });
+  await logRequestEvent(req, "inventory_photo_delete", { entityType: "inventory_item", entityId: Number(req.params.id), details: { photo: Number(req.params.photoId) } });
+  res.json({ ok: true });
 }));
 
 router.get("/:id/transactions", requireAuth, requireRole("admin", "hr"), asyncHandler(async (req, res) => {

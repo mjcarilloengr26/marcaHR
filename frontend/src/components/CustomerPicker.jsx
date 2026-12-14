@@ -49,7 +49,7 @@ export default function CustomerPicker({ value, onChange, disabled, required = t
           </option>
         ))}
       </select>
-      <span className="subtitle" style={{ fontSize: 12, display: "block" }}>
+      <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", display: "block" }}>
         {!loaded ? (
           "Loading…"
         ) : failed ? (

@@ -728,7 +728,7 @@ export default function Assets() {
                         <td>
                           {r.employee_name}
                           {r.department_name && (
-                            <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>{r.department_name}</div>
+                            <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>{r.department_name}</div>
                           )}
                         </td>
                       )}
@@ -740,13 +740,13 @@ export default function Assets() {
                       <td>
                         <span className={`badge badge-${REQUEST_BADGE[r.status] || "neutral"}`}>{r.status}</span>
                         {r.status === "issued" && r.issued_serial && (
-                          <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>{r.issued_serial}</div>
+                          <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>{r.issued_serial}</div>
                         )}
                       </td>
                       <td>
                         {r.review_note || "—"}
                         {r.reviewed_by_name && (
-                          <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>by {r.reviewed_by_name}</div>
+                          <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>by {r.reviewed_by_name}</div>
                         )}
                       </td>
                       <td>
@@ -857,14 +857,14 @@ export default function Assets() {
                       <td>
                         {r.employee_name}
                         {r.department_name && (
-                          <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>{r.department_name}</div>
+                          <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>{r.department_name}</div>
                         )}
                       </td>
                     )}
                     <td>
                       {r.asset_type}
                       {(r.brand || r.model) && (
-                        <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>
+                        <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>
                           {[r.brand, r.model].filter(Boolean).join(" ")}
                         </div>
                       )}
@@ -872,7 +872,7 @@ export default function Assets() {
                     <td style={{ fontVariantNumeric: "tabular-nums" }}>
                       {r.quantity}
                       {r.status === "pending" && r.asset_outstanding_quantity > r.quantity && (
-                        <span className="subtitle" style={{ fontSize: 11, marginLeft: 4 }}>
+                        <span className="subtitle" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", marginLeft: 4 }}>
                           of {r.asset_outstanding_quantity}
                         </span>
                       )}
@@ -896,7 +896,7 @@ export default function Assets() {
                     <td>
                       {r.review_note || "—"}
                       {r.reviewed_by_name && (
-                        <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>by {r.reviewed_by_name}</div>
+                        <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>by {r.reviewed_by_name}</div>
                       )}
                     </td>
                     <td>
@@ -1034,7 +1034,7 @@ export default function Assets() {
                   <td>
                     {a.employee_name}
                     {a.department_name && (
-                      <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>{a.department_name}</div>
+                      <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>{a.department_name}</div>
                     )}
                   </td>
                 )}
@@ -1049,7 +1049,7 @@ export default function Assets() {
                       single number. */}
                   {a.outstanding_quantity ?? a.quantity ?? 1}
                   {a.returned_quantity > 0 && (
-                    <span className="subtitle" style={{ fontSize: 11, marginLeft: 4 }}>
+                    <span className="subtitle" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", marginLeft: 4 }}>
                       of {a.quantity}
                     </span>
                   )}
@@ -1240,7 +1240,7 @@ export default function Assets() {
                     value={issuing.form.quantity}
                     onChange={(e) => setIssuing({ ...issuing, form: { ...issuing.form, quantity: e.target.value } })}
                   />
-                  <div className="subtitle" style={{ fontSize: 12, marginTop: 4 }}>
+                  <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", marginTop: 4 }}>
                     Prefilled from the request. Change it if a different number was actually handed over.
                   </div>
                 </div>
@@ -1315,7 +1315,7 @@ export default function Assets() {
                   onChange={(e) => setFiling({ ...filing, form: { ...filing.form, quantity: e.target.value } })}
                   required
                 />
-                <div className="subtitle" style={{ fontSize: 12, marginTop: 4 }}>
+                <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", marginTop: 4 }}>
                   {filing.outstanding === 1
                     ? "You have one of these."
                     : `You have ${filing.outstanding}. Return fewer and the rest stays on your record.`}
@@ -1341,7 +1341,7 @@ export default function Assets() {
                   disabled={filing.attaching}
                   onChange={(e) => attachReturnPhoto(e.target.files?.[0])}
                 />
-                <div className="subtitle" style={{ fontSize: 12, marginTop: 4 }}>
+                <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", marginTop: 4 }}>
                   {filing.attaching
                     ? "Preparing the photo…"
                     : filing.form.photo_data
@@ -1487,7 +1487,7 @@ export default function Assets() {
                   }
                   placeholder="Good, screen cracked, missing charger…"
                 />
-                <span className="subtitle" style={{ fontSize: 12 }}>
+                <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))" }}>
                   Worth a line even when nothing is wrong — it is the only record of what came back.
                 </span>
               </div>
@@ -1602,7 +1602,7 @@ export default function Assets() {
                   onChange={(e) => setForm({ ...form, market_value: e.target.value })}
                   placeholder="What the item is worth today"
                 />
-                <span className="subtitle" style={{ fontSize: 12 }}>
+                <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))" }}>
                   Visible to admin and HR only — never shown to the employee holding the asset.
                 </span>
               </div>

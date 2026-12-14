@@ -554,7 +554,7 @@ export default function Leave() {
                 <span
                   className="subtitle"
                   style={{
-                    fontSize: 12,
+                    fontSize: "calc(12px * var(--font-scale))",
                     color: remainingFor(form.leave_type_id) <= 0 ? "var(--danger)" : undefined,
                   }}
                 >

@@ -183,7 +183,7 @@ export default function CostCenters() {
                         <td>
                           {c.name}
                           {c.notes && (
-                            <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>{c.notes}</div>
+                            <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>{c.notes}</div>
                           )}
                         </td>
                         <td>{c.code || "—"}</td>

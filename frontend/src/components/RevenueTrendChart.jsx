@@ -69,7 +69,7 @@ export default function RevenueTrendChart({ thisYear, lastYear, months, height, 
   const lastYearGradientId = `${gradientId}-last-year`;
 
   const legend = (
-    <div style={{ display: "flex", gap: 16, fontSize: 13 }}>
+    <div style={{ display: "flex", gap: 16, fontSize: "calc(13px * var(--font-scale))" }}>
           <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <span style={{ width: 12, height: 12, borderRadius: 2, background: THIS_YEAR_COLOR, display: "inline-block" }} />
             {thisYear}

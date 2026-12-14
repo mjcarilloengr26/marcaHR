@@ -57,6 +57,16 @@ if (git("status", "--porcelain")) {
     die("The working tree has changes. Pass -m \"message\" to commit them, or commit yourself first.\n" +
         "  Nothing was pushed or deployed.");
   }
+  // The revision history the admin page shows. Written into the commit itself
+  // so the server can serve it to admins without git on Render: every commit
+  // so far, plus this one on top (its code is not known until it exists — the
+  // server fills it in with the commit it is running).
+  const log = git("log", "-n", "400", "--format=%h%x09%aI%x09%s");
+  const entries = log ? log.split("\n").map((l) => { const [commit, date, ...s] = l.split("\t"); return { commit, date, subject: s.join("\t") }; }) : [];
+  writeFileSync(
+    join(ROOT, "backend", "src", "revisions.json"),
+    JSON.stringify({ entries: [{ commit: null, date: new Date().toISOString(), subject: message }, ...entries] }, null, 1) + "\n"
+  );
   git("add", "-A");
   git("commit", "-m", message);
   say(`✓ committed`);

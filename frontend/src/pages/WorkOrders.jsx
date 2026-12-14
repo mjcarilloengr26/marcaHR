@@ -185,7 +185,7 @@ export default function WorkOrders() {
                     <>
                       {w.status_changed_by_name}
                       {w.status_changed_at && (
-                        <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>
+                        <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>
                           {w.status_changed_at.slice(0, 10)} · {w.status}
                         </div>
                       )}
@@ -243,7 +243,7 @@ export default function WorkOrders() {
                       <option key={pr.id} value={pr.id}>{pr.code} — {pr.name}</option>
                     ))}
                   </select>
-                  <span className="subtitle" style={{ fontSize: 12 }}>
+                  <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))" }}>
                     Which job this belongs to. Leave blank for work that belongs to none.
                   </span>
                 </div>

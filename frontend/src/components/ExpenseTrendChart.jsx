@@ -282,7 +282,7 @@ export default function ExpenseTrendChart() {
             )}
             {tip}
           </div>
-          <p className="subtitle" style={{ margin: "6px 0 14px", fontSize: 12 }}>
+          <p className="subtitle" style={{ margin: "6px 0 14px", fontSize: "calc(12px * var(--font-scale))" }}>
             * {buckets[current].label} is still in progress, so it is left out of the comparison below.
             {focus ? " Showing one category on its own scale." : " Click a category above to see it on its own."}
           </p>
@@ -308,7 +308,7 @@ export default function ExpenseTrendChart() {
                         <span>
                           {s.name}
                           {s.members?.length > 0 && (
-                            <span title={s.members.join(", ")} style={{ display: "block", fontSize: 12, color: "var(--text-muted)", cursor: "help" }}>
+                            <span title={s.members.join(", ")} style={{ display: "block", fontSize: "calc(12px * var(--font-scale))", color: "var(--text-muted)", cursor: "help" }}>
                               {s.members.length} smaller {s.members.length === 1 ? "category" : "categories"}
                             </span>
                           )}

@@ -157,7 +157,7 @@ export default function PurchaseOrders() {
                   {po.work_order_number ? (
                     <>
                       <Link to="/work-orders" className="location-link">{po.work_order_number}</Link>
-                      <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>
+                      <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>
                         {po.work_order_title}
                       </div>
                     </>
@@ -169,7 +169,7 @@ export default function PurchaseOrders() {
                   {po.project_code ? (
                     <>
                       <Link to="/projects" className="location-link">{po.project_code}</Link>
-                      <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>{po.project_name}</div>
+                      <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>{po.project_name}</div>
                     </>
                   ) : (
                     <span className="subtitle" style={{ margin: 0 }}>Not linked</span>
@@ -184,7 +184,7 @@ export default function PurchaseOrders() {
                     <>
                       {po.approved_by_name}
                       {po.approved_at && (
-                        <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>
+                        <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>
                           {po.approved_at.slice(0, 10)}
                         </div>
                       )}
@@ -269,7 +269,7 @@ export default function PurchaseOrders() {
                   </option>
                 ))}
               </select>
-              <span className="subtitle" style={{ fontSize: 12 }}>
+              <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))" }}>
                 Ties this spend to the job that caused it. Leave unlinked for overheads.
               </span>
             </div>
@@ -282,7 +282,7 @@ export default function PurchaseOrders() {
                     <option key={pr.id} value={pr.id}>{pr.code} — {pr.name}</option>
                   ))}
                 </select>
-                <span className="subtitle" style={{ fontSize: 12 }}>
+                <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))" }}>
                   Which job this belongs to. Leave blank for work that belongs to none.
                 </span>
               </div>

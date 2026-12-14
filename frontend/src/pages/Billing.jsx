@@ -374,14 +374,14 @@ export default function Billing() {
                         <button
                           type="button"
                           className="link-button"
-                          style={{ marginLeft: 8, fontSize: 12 }}
+                          style={{ marginLeft: 8, fontSize: "calc(12px * var(--font-scale))" }}
                           onClick={() => setBreakdownFor(o)}
                           title="See and correct the statements that make up this figure"
                         >
                           Edit
                         </button>
                         {o.drafts > 0 && (
-                          <div className="subtitle" style={{ fontSize: 11, margin: 0 }}>
+                          <div className="subtitle" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", margin: 0 }}>
                             {o.drafts >= o.billed
                               ? "all in drafts — none sent yet"
                               : `${money(o.billed - o.drafts)} sent · ${money(o.drafts)} in drafts`}
@@ -510,7 +510,7 @@ export default function Billing() {
                     <>
                       {inv.status_changed_by_name}
                       {inv.status_changed_at && (
-                        <div className="subtitle" style={{ fontSize: 12, margin: 0 }}>
+                        <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>
                           {inv.status_changed_at.slice(0, 10)} · {inv.status}
                         </div>
                       )}
@@ -593,7 +593,7 @@ export default function Billing() {
                       <option key={pr.id} value={pr.id}>{pr.code} — {pr.name}</option>
                     ))}
                   </select>
-                  <span className="subtitle" style={{ fontSize: 12 }}>
+                  <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))" }}>
                     Which job this belongs to. Leave blank for work that belongs to none.
                   </span>
                 </div>
@@ -674,7 +674,7 @@ export default function Billing() {
                         <td className="col-nowrap">
                           {r.invoice_number}
                           {sameAmount(r) && (
-                            <div className="subtitle" style={{ fontSize: 11, margin: 0, color: "var(--warning)" }}>
+                            <div className="subtitle" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", margin: 0, color: "var(--warning)" }}>
                               same amount as another — possible duplicate
                             </div>
                           )}
@@ -1008,7 +1008,7 @@ export default function Billing() {
             </p>
 
             <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
-              <strong style={{ fontSize: 12 }}>References printed under the lines</strong>
+              <strong style={{ fontSize: "calc(12px * var(--font-scale))" }}>References printed under the lines</strong>
               {lines.invoice.order_notes ? (
                 <p style={{ whiteSpace: "pre-wrap", marginTop: 6 }}>{lines.invoice.order_notes}</p>
               ) : (

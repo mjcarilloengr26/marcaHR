@@ -209,7 +209,7 @@ export default function Employees() {
                   <option value="monthly">Monthly — paid once a month</option>
                   <option value="semi_monthly">Bi-monthly — paid each cut-off</option>
                 </select>
-                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: 12 }}>
+                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: "calc(12px * var(--font-scale))" }}>
                   {form.salary_basis === "semi_monthly"
                     ? "Base salary is the amount for one cut-off. Two payroll records a month."
                     : "Base salary is the amount for the whole month. One payroll record a month."}

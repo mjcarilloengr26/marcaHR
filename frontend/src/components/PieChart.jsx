@@ -120,7 +120,7 @@ export default function PieChart({ data, size = 160 }) {
                 right: 0,
                 bottom: "100%",
                 marginBottom: 2,
-                fontSize: 10,
+                fontSize: "max(12px, calc(10px * var(--font-scale)))",
                 letterSpacing: 0.4,
                 textTransform: "uppercase",
                 color: "var(--text-muted)",
@@ -128,13 +128,13 @@ export default function PieChart({ data, size = 160 }) {
             >
               Total
             </span>
-            <span style={{ fontSize: 17, fontWeight: 600 }}>{moneyCompact(total)}</span>
+            <span style={{ fontSize: "calc(17px * var(--font-scale))", fontWeight: 600 }}>{moneyCompact(total)}</span>
           </div>
         </div>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 160 }}>
         {slices.map((d, i) => (
-          <div key={d.label} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+          <div key={d.label} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "calc(13px * var(--font-scale))" }}>
             <span style={{ width: 10, height: 10, borderRadius: 2, background: d.color, display: "inline-block", flexShrink: 0 }} />
             <span style={{ color: "var(--text-muted)" }}>{d.label}</span>
             <span style={{ marginLeft: "auto", fontWeight: 600 }}>{money(d.value)}</span>

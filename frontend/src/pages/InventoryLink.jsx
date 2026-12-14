@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "../api/client";
+import { compressImageFile } from "../utils/image";
 
 // The page behind an inventory link (/inventory-link/:token), for a signed-in
 // employee. It shows only the items the link was made for: they correct the
@@ -18,7 +19,8 @@ const nice = (stamp) => {
   return Number.isNaN(d.getTime()) ? stamp : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 };
 const fmtQty = (n) => (n === null || n === undefined || n === "" ? "" : String(Number(n)));
-const blankNew = (n) => ({ key: `a${n}`, name: "", sku: "", category: "", unit: "pcs", quantity: "", location_id: "", notes: "" });
+const blankNew = (n) => ({ key: `a${n}`, name: "", sku: "", category: "", unit: "pcs", quantity: "", location_id: "", notes: "", photos: [] });
+const MAX_PHOTOS = 3;
 
 export default function InventoryLink() {
   const { token } = useParams();
@@ -31,6 +33,8 @@ export default function InventoryLink() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [viewing, setViewing] = useState(null);
+  const [busyPhoto, setBusyPhoto] = useState("");
 
   const fill = (d) => {
     setInfo(d);
@@ -40,7 +44,7 @@ export default function InventoryLink() {
       e[l.item_id] = { ...Object.fromEntries(Object.entries(l.change).map(([k, v]) => [k === "quantity" ? "quantity" : k, v ?? ""])), note: l.note || "" };
     }
     setEdits(e);
-    setAdded((sent?.new_items || []).map((n, i) => ({ ...blankNew(i + 1), ...n, quantity: fmtQty(n.quantity), location_id: n.location_id ?? "", sku: n.sku || "", category: n.category || "", notes: n.notes || "" })));
+    setAdded((sent?.new_items || []).map((n, i) => ({ ...blankNew(i + 1), ...n, quantity: fmtQty(n.quantity), location_id: n.location_id ?? "", sku: n.sku || "", category: n.category || "", notes: n.notes || "", photos: n.photos || [] })));
     setComment(sent?.comment || "");
   };
 
@@ -81,6 +85,25 @@ export default function InventoryLink() {
   };
   const changedCount = items.filter((i) => changedKeys(i).length).length;
   const addedCount = added.filter((n) => n.name.trim()).length;
+
+  // Shrunk on the phone before it is kept: a camera original is several MB,
+  // a 1200-pixel JPEG is a couple of hundred KB and still shows the label.
+  const addPhotos = async (key, files) => {
+    setError("");
+    setBusyPhoto(key);
+    try {
+      const have = added.find((n) => n.key === key)?.photos.length || 0;
+      const picked = [...files].filter((f) => /^image\//.test(f.type || "")).slice(0, MAX_PHOTOS - have);
+      if (!picked.length) throw new Error(have >= MAX_PHOTOS ? `Up to ${MAX_PHOTOS} photos per item` : "Choose a photo");
+      const shrunk = [];
+      for (const f of picked) shrunk.push(await compressImageFile(f, 1200, 0.72));
+      setAdded((list) => list.map((n) => (n.key === key ? { ...n, photos: [...n.photos, ...shrunk].slice(0, MAX_PHOTOS) } : n)));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusyPhoto("");
+    }
+  };
 
   const send = async () => {
     setSending(true);
@@ -247,6 +270,33 @@ export default function InventoryLink() {
                     </div>
                   </div>
                   <input className="gl-notes" placeholder="Notes (optional)" maxLength={1000} value={n.notes} onChange={(e) => upd({ notes: e.target.value })} />
+                  <div className="il-photos">
+                    {n.photos.map((p, pi) => (
+                      <div key={pi} className="il-photo">
+                        <button type="button" className="il-photo-view" onClick={() => setViewing(p)} aria-label={`View photo ${pi + 1} of ${n.name || `new item ${idx + 1}`}`}>
+                          <img src={p} alt="" />
+                        </button>
+                        <button type="button" className="il-photo-remove" onClick={() => upd({ photos: n.photos.filter((_, x) => x !== pi) })} aria-label={`Remove photo ${pi + 1}`}>✕</button>
+                      </div>
+                    ))}
+                    {n.photos.length < MAX_PHOTOS && (
+                      <label className={`btn btn-secondary btn-sm il-photo-add${busyPhoto === n.key ? " is-busy" : ""}`}>
+                        {busyPhoto === n.key ? "Adding…" : `📷 ${n.photos.length ? "Add another photo" : "Add photo"}`}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          hidden
+                          disabled={busyPhoto === n.key}
+                          onChange={(e) => {
+                            addPhotos(n.key, e.target.files);
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                    )}
+                    <span className="subtitle" style={{ margin: 0 }}>Up to {MAX_PHOTOS} — the item and its label or nameplate.</span>
+                  </div>
                 </div>
               );
             })}
@@ -260,6 +310,15 @@ export default function InventoryLink() {
               + Add new item
             </button>
           )}
+        </div>
+      )}
+
+      {viewing && (
+        <div className="modal-backdrop" onClick={() => setViewing(null)}>
+          <div className="il-lightbox" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Photo">
+            <img src={viewing} alt="New item" />
+            <button type="button" className="btn btn-secondary" onClick={() => setViewing(null)}>Close</button>
+          </div>
         </div>
       )}
 

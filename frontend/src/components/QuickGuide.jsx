@@ -308,7 +308,7 @@ function GuideOverlay({ guide, steps, index, role, onIndex, onStart, onClose }) 
 
       <div className={`guide-card${hole ? (handBelow ? " guide-card-below" : " guide-card-above") : " guide-card-middle"}`}>
         <div className="guide-card-head">
-          <span className="subtitle" style={{ margin: 0, fontSize: 12 }}>
+          <span className="subtitle" style={{ margin: 0, fontSize: "calc(12px * var(--font-scale))" }}>
             Quick guide{steps.length > 1 ? ` · ${index + 1} of ${steps.length}` : ""}
           </span>
           <button type="button" className="guide-close" onClick={onClose}>
@@ -318,7 +318,7 @@ function GuideOverlay({ guide, steps, index, role, onIndex, onStart, onClose }) 
         <h3 style={{ margin: 0 }}>{step.title}</h3>
         <p style={{ margin: 0 }}>{step.text}</p>
         {missing && (
-          <p className="subtitle" style={{ margin: 0, fontSize: 12 }}>
+          <p className="subtitle" style={{ margin: 0, fontSize: "calc(12px * var(--font-scale))" }}>
             That one is not on this screen — your account may not have it.
           </p>
         )}

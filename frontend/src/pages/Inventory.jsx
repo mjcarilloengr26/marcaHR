@@ -16,6 +16,63 @@ import StatTile from "../components/StatTile";
 
 const DEFAULT_MARGIN = 50;
 
+// An item's photos (so far, those that came with a new item through an
+// inventory link), fetched only when opened.
+function ItemPhotos({ item, onClose, onChanged }) {
+  const [photos, setPhotos] = useState(null);
+  const [error, setError] = useState("");
+  const [big, setBig] = useState(null);
+  useEffect(() => {
+    api.get(`/inventory/${item.id}/photos`).then(setPhotos).catch((e) => setError(e.message));
+  }, [item.id]);
+  const remove = async (p) => {
+    if (!window.confirm("Delete this photo? It cannot be brought back.")) return;
+    try {
+      await api.del(`/inventory/${item.id}/photos/${p.id}`);
+      const left = photos.filter((x) => x.id !== p.id);
+      setPhotos(left);
+      onChanged(left.length);
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal modal-wide" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`Photos of ${item.name}`}>
+        <h2>Photos · {item.sku} {item.name}</h2>
+        {error && <div className="error-banner">{error}</div>}
+        {!photos ? (
+          <div className="page-loading">Loading…</div>
+        ) : photos.length === 0 ? (
+          <p className="subtitle">No photos.</p>
+        ) : big ? (
+          <div className="il-lightbox-inline">
+            <img src={big.image_data} alt={item.name} />
+            <button type="button" className="btn btn-secondary" onClick={() => setBig(null)}>Back to all photos</button>
+          </div>
+        ) : (
+          <div className="il-photo-grid">
+            {photos.map((p) => (
+              <figure key={p.id}>
+                <button type="button" className="il-photo-view" onClick={() => setBig(p)} aria-label="View larger">
+                  <img src={p.image_data} alt="" />
+                </button>
+                <figcaption>
+                  <span>{p.added_by_name || "—"}{p.source ? ` · ${p.source}` : ""}</span>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => remove(p)}>Delete</button>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        )}
+        <div className="modal-actions">
+          <button type="button" className="btn btn-secondary" onClick={onClose}>Close</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // Margin is taken on the selling price, not on the cost: it is the share of
 // each peso of revenue left after paying for the goods. So the price is the
 // cost grossed up, price = cost / (1 - margin/100), and 50% doubles the cost.
@@ -69,6 +126,7 @@ export default function Inventory() {
   const [search, setSearch] = useState("");
   const [lowStockOnly, setLowStockOnly] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [photosFor, setPhotosFor] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
@@ -125,6 +183,15 @@ export default function Inventory() {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search, lowStockOnly]);
+
+  // Back on Items after the Links tab: an approval there may have changed
+  // stock or added items, so the list loaded earlier is out of date.
+  const wasLinksTab = useRef(false);
+  useEffect(() => {
+    if (wasLinksTab.current && !linksTab) load();
+    wasLinksTab.current = linksTab;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linksTab]);
 
   const openAdd = () => {
     setEditingId(null);
@@ -372,6 +439,14 @@ export default function Inventory() {
         />
       )}
 
+      {photosFor && (
+        <ItemPhotos
+          item={photosFor}
+          onClose={() => setPhotosFor(null)}
+          onChanged={(n) => setItems((list) => list.map((x) => (x.id === photosFor.id ? { ...x, photo_count: n } : x)))}
+        />
+      )}
+
       {linksTab ? (
         <ErrorBoundary label="Inventory links">
           <Suspense fallback={<div className="page-loading">Loading…</div>}>
@@ -402,7 +477,7 @@ export default function Inventory() {
             <button type="button" className="link-btn" onClick={() => setImportResult(null)}>Dismiss</button>
           </div>
           {importResult.errors?.length > 0 && (
-            <ul style={{ margin: "10px 0 0", paddingLeft: 20, fontSize: 13, color: "var(--text-muted)" }}>
+            <ul style={{ margin: "10px 0 0", paddingLeft: 20, fontSize: "calc(13px * var(--font-scale))", color: "var(--text-muted)" }}>
               {importResult.errors.slice(0, 15).map((er, i) => (
                 <li key={i}>
                   Row {er.row}{er.sku ? ` (${er.sku})` : ""} — {er.message}
@@ -530,7 +605,14 @@ export default function Inventory() {
                   />
                 </td>
                 <td className="col-sku" title={i.sku}><span>{i.sku}</span></td>
-                <td>{i.name}</td>
+                <td>
+                  {i.name}
+                  {i.photo_count > 0 && (
+                    <button type="button" className="il-photo-chip" onClick={() => setPhotosFor(i)} aria-label={`${i.photo_count} photo${i.photo_count === 1 ? "" : "s"} of ${i.name}`}>
+                      📷 {i.photo_count}
+                    </button>
+                  )}
+                </td>
                 <td>{i.category || "—"}</td>
                 <td className="col-qty" title={`${i.quantity_on_hand} ${i.unit}`}><span>{i.quantity_on_hand} {i.unit}</span></td>
                 <td className="col-qty" title={`${i.reorder_level} ${i.unit}`}><span>{i.reorder_level} {i.unit}</span></td>
@@ -575,7 +657,7 @@ export default function Inventory() {
               <div className="form-row">
                 <label>Unit</label>
                 <input value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder="pcs, box, kg…" />
-                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: 12 }}>
+                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: "calc(12px * var(--font-scale))" }}>
                   Just the unit of measure — put the quantity in the field beside it, not here.
                 </p>
               </div>
@@ -593,7 +675,7 @@ export default function Inventory() {
                   onChange={(e) => setForm({ ...form, quantity_on_hand: e.target.value })}
                   placeholder="0"
                 />
-                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: 12 }}>
+                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: "calc(12px * var(--font-scale))" }}>
                   {editingId
                     ? "Correcting this records an adjustment in the item's History. For routine stock movement use Stock in / Stock out."
                     : "How many you have right now. Recorded as an opening balance."}
@@ -602,7 +684,7 @@ export default function Inventory() {
               <div className="form-row">
                 <label>Reorder level</label>
                 <input type="number" value={form.reorder_level} onChange={(e) => setForm({ ...form, reorder_level: e.target.value })} />
-                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: 12 }}>
+                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: "calc(12px * var(--font-scale))" }}>
                   Alerts you when stock falls this low. Leave at 0 for no alert.
                 </p>
               </div>
@@ -618,7 +700,7 @@ export default function Inventory() {
                     setForm((f) => ({ ...f, unit_cost: e.target.value, unit_price: priceFromMargin(e.target.value, f.margin, f.unit_price) }))
                   }
                 />
-                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: 12 }}>
+                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: "calc(12px * var(--font-scale))" }}>
                   What you pay per {form.unit || "unit"}.
                 </p>
               </div>
@@ -630,7 +712,7 @@ export default function Inventory() {
                     setForm((f) => ({ ...f, margin: e.target.value, unit_price: priceFromMargin(f.unit_cost, e.target.value, f.unit_price) }))
                   }
                 />
-                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: 12 }}>
+                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: "calc(12px * var(--font-scale))" }}>
                   The share of the selling price kept as gross profit. Must be under 100%.
                   Default {DEFAULT_MARGIN}%.
                 </p>
@@ -643,7 +725,7 @@ export default function Inventory() {
                     setForm((f) => ({ ...f, unit_price: e.target.value, margin: marginFromPrice(f.unit_cost, e.target.value, f.margin) }))
                   }
                 />
-                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: 12 }}>
+                <p className="subtitle" style={{ margin: "4px 0 0", fontSize: "calc(12px * var(--font-scale))" }}>
                   {Number(form.unit_price) > 0
                     ? `${moneyPrecise(Number(form.unit_cost) || 0)} cost → ${moneyPrecise(Number(form.unit_price))} price, ` +
                       `${moneyPrecise(Number(form.unit_price) - (Number(form.unit_cost) || 0))} gross profit per ${form.unit || "unit"}`
@@ -712,7 +794,7 @@ export default function Inventory() {
                     </option>
                   ))}
                 </select>
-                <p className="subtitle" style={{ fontSize: 12, margin: "4px 0 0" }}>
+                <p className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: "4px 0 0" }}>
                   Only purchase orders with no project are listed. One charged to a project has already put its cost on
                   that job, so its goods are delivered to site rather than taken into stock.
                 </p>
@@ -736,13 +818,13 @@ export default function Inventory() {
                   ))}
                 </select>
                 {stockForm.project_id && bookedValue > 0 ? (
-                  <p className="subtitle" style={{ fontSize: 12, margin: "4px 0 0" }}>
+                  <p className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: "4px 0 0" }}>
                     {stockModal.mode === "out" ? "Adds" : "Credits back"} {money(bookedValue)} {stockModal.mode === "out" ? "to" : "on"} that
                     project, at {money(stockModal.item.unit_cost)} per {stockModal.item.unit}. The value is fixed now and
                     will not change if the item is repriced later.
                   </p>
                 ) : (
-                  <p className="subtitle" style={{ fontSize: 12, margin: "4px 0 0" }}>
+                  <p className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: "4px 0 0" }}>
                     Leave as Not project work for general stock. Named, the material counts toward that project's cost.
                   </p>
                 )}

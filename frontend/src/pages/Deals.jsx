@@ -26,7 +26,7 @@ function AgingCell({ deal, staleAfter }) {
       <span style={{ color: colour, fontWeight: stalled || pastClose ? 600 : 400 }}>
         {deal.days_in_stage}d in {deal.stage}
       </span>
-      <div className="subtitle" style={{ fontSize: 11, margin: 0 }}>
+      <div className="subtitle" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", margin: 0 }}>
         {deal.age_days}d old
         {pastClose && <span style={{ color: "var(--danger)" }}> · {deal.days_past_close}d past close</span>}
         {!pastClose && deal.days_past_close === null && " · no close date"}

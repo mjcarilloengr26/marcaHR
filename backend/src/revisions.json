@@ -1,0 +1,1409 @@
+{
+ "entries": [
+  {
+   "commit": null,
+   "date": "2026-12-14T10:26:23.439Z",
+   "subject": "Inventory link photos for new items; update pop-up; Builds & Revisions page (admin); larger text with size picker; inventory list refresh after approvals"
+  },
+  {
+   "commit": "267d09e",
+   "date": "2026-12-14T17:59:23+08:00",
+   "subject": "Gantt create/view links; inventory links; 2-decimal short figures, full figures in reports; Quick guide phone zoom fix; DTRs badge; Expenses Settings tab"
+  },
+  {
+   "commit": "c942722",
+   "date": "2026-12-14T16:51:38+08:00",
+   "subject": "Attendance: separate sub-pages (Attendance, DTRs, Settings), GLIDO-style tabs, facial recognition moved into Settings"
+  },
+  {
+   "commit": "3683833",
+   "date": "2026-12-14T16:38:44+08:00",
+   "subject": "Attendance: Settings shortcut for admin only"
+  },
+  {
+   "commit": "9577b91",
+   "date": "2026-12-14T16:36:49+08:00",
+   "subject": "Attendance: faster DTR loading (parallel queries, lazy face-api and DTR cards), past history cards (Past attendance, Approved DTRs, Decided DTRs), backups behind a toggle, Attendance/DTRs/Settings shortcut buttons, rotate DTR pages in the viewer, reload once after a deploy"
+  },
+  {
+   "commit": "5c69bf5",
+   "date": "2026-12-14T16:05:01+08:00",
+   "subject": "Attendance: DTR cards can't blank the page (error boundary, accept old/new list format); remove duplicate className on tables"
+  },
+  {
+   "commit": "c07f950",
+   "date": "2026-12-14T15:58:31+08:00",
+   "subject": "DTR: approval route (manager first, then HR/Finance/Admin), milestones with sign-offs and current approver, For me / For others incl. subcontractor labor, Sent DTRs show older; mobile tables: frozen header and first column"
+  },
+  {
+   "commit": "665c253",
+   "date": "2026-12-14T15:52:44+08:00",
+   "subject": "DTR: approval route (manager first, then HR/Finance/Admin), milestones with sign-offs and current approver, For me / For others incl. subcontractor labor; mobile tables: frozen header and first column"
+  },
+  {
+   "commit": "96f4ae2",
+   "date": "2026-12-11T09:45:57+08:00",
+   "subject": "Card and tile restyle; K/M/B figures; selfie clean-up with backup-first safeguard; selfie and receipt backups to local drive; year pickers; expense date check; CA numbering fix"
+  },
+  {
+   "commit": "9ceb0b7",
+   "date": "2026-12-11T08:38:53+08:00",
+   "subject": "Overview: card and tile layout with tinted icon tiles; cash advances: admin Undo return"
+  },
+  {
+   "commit": "8d8ca8e",
+   "date": "2026-12-05T20:16:54+08:00",
+   "subject": "Add set-db-password helper; ignore backend/.env.bak"
+  },
+  {
+   "commit": "2f606f8",
+   "date": "2026-12-05T19:49:56+08:00",
+   "subject": "README: staff e-mail now sends from notifications@marca-group.com"
+  },
+  {
+   "commit": "9f04cd5",
+   "date": "2026-12-05T10:05:53+08:00",
+   "subject": "Move the portal to marca-group.com: accept it as a CORS origin"
+  },
+  {
+   "commit": "b1aab62",
+   "date": "2026-12-05T09:54:09+08:00",
+   "subject": "Accept marca-hr.vercel.app as a fallback CORS origin"
+  },
+  {
+   "commit": "0edd594",
+   "date": "2026-11-23T08:26:35+08:00",
+   "subject": "Let an admin link a filed expense report to a cash advance"
+  },
+  {
+   "commit": "ef16d72",
+   "date": "2026-11-23T08:15:42+08:00",
+   "subject": "Fit the expense trend table on phones and tablets; open the tooltip on tap"
+  },
+  {
+   "commit": "e2327ad",
+   "date": "2026-11-23T08:09:10+08:00",
+   "subject": "Build the frontend with Vite in ship.mjs instead of vercel build"
+  },
+  {
+   "commit": "58c5d97",
+   "date": "2026-11-23T08:07:32+08:00",
+   "subject": "Add an expense trend by category chart to the dashboard"
+  },
+  {
+   "commit": "0865dc0",
+   "date": "2026-11-01T08:27:32+08:00",
+   "subject": "Stop a mid-month preview from cancelling the month-end business review"
+  },
+  {
+   "commit": "4390864",
+   "date": "2026-10-28T10:35:11+08:00",
+   "subject": "Patch backend packages flagged by npm audit"
+  },
+  {
+   "commit": "6809f0b",
+   "date": "2026-10-28T10:35:10+08:00",
+   "subject": "Show what makes up \"billed so far\", and fix it at the statement"
+  },
+  {
+   "commit": "1ba1815",
+   "date": "2026-10-23T14:19:43+08:00",
+   "subject": "Call the settled share \"settled\", not \"collected\""
+  },
+  {
+   "commit": "8c93407",
+   "date": "2026-10-21T10:50:52+08:00",
+   "subject": "Export one project from the Gantt chart, not always all of them"
+  },
+  {
+   "commit": "80de815",
+   "date": "2026-10-21T10:35:26+08:00",
+   "subject": "Record what a customer actually paid, and report it the same way everywhere"
+  },
+  {
+   "commit": "d0fa69e",
+   "date": "2026-10-21T09:38:12+08:00",
+   "subject": "Skip the startup migrations when the schema has not changed"
+  },
+  {
+   "commit": "28b6b57",
+   "date": "2026-10-20T10:08:02+08:00",
+   "subject": "Only ring a target once it has stopped moving"
+  },
+  {
+   "commit": "e7bb50e",
+   "date": "2026-10-20T09:27:33+08:00",
+   "subject": "Move both Claude calls to the current models"
+  },
+  {
+   "commit": "d82af2c",
+   "date": "2026-10-20T08:48:18+08:00",
+   "subject": "Make the quick guide work on a phone"
+  },
+  {
+   "commit": "f90949d",
+   "date": "2026-10-19T05:33:25+08:00",
+   "subject": "Add a quick guide that points at the buttons it is describing"
+  },
+  {
+   "commit": "89e1de4",
+   "date": "2026-10-10T08:48:46+08:00",
+   "subject": "Stop showing staff a debt the company already paid"
+  },
+  {
+   "commit": "5026e03",
+   "date": "2026-10-07T22:19:59+08:00",
+   "subject": "Ship both halves with one command"
+  },
+  {
+   "commit": "6efa1cc",
+   "date": "2026-10-07T21:57:51+08:00",
+   "subject": "Warn at entry time when a line was already claimed"
+  },
+  {
+   "commit": "c8d1b62",
+   "date": "2026-10-07T21:43:18+08:00",
+   "subject": "Retire a cancelled order properly, and stop one column un-sticking the header"
+  },
+  {
+   "commit": "3f0ef25",
+   "date": "2026-10-07T18:01:25+08:00",
+   "subject": "Make the duplicate check open the report it is asking about"
+  },
+  {
+   "commit": "2d38f61",
+   "date": "2026-10-06T16:42:35+08:00",
+   "subject": "Record what settled a statement, and show the VAT treatment on it"
+  },
+  {
+   "commit": "2fb83a5",
+   "date": "2026-10-06T10:51:13+08:00",
+   "subject": "VAT treatment on the customer, and a receipts table behind invoices"
+  },
+  {
+   "commit": "77368cf",
+   "date": "2026-10-05T09:50:37+08:00",
+   "subject": "Stop a project paying twice for one delivery"
+  },
+  {
+   "commit": "ef7d321",
+   "date": "2026-10-05T09:22:54+08:00",
+   "subject": "Book stock issued to a job as that project's cost, and put inventory on the dashboard"
+  },
+  {
+   "commit": "03d9ca2",
+   "date": "2026-10-02T08:00:37+08:00",
+   "subject": "Let an admin manage the expense categories"
+  },
+  {
+   "commit": "2f64597",
+   "date": "2026-10-02T07:45:46+08:00",
+   "subject": "Close the free-text expense category, and chart what came through it as Others"
+  },
+  {
+   "commit": "250df74",
+   "date": "2026-09-27T19:41:22+08:00",
+   "subject": "Remove a scratch file committed by mistake"
+  },
+  {
+   "commit": "931ff43",
+   "date": "2026-09-27T19:41:12+08:00",
+   "subject": "A rejected report is work to do, not history; a settled duplicate is neither"
+  },
+  {
+   "commit": "c86b1ab",
+   "date": "2026-09-23T13:53:50+08:00",
+   "subject": "Let HR ask the employee to explain a suspected duplicate"
+  },
+  {
+   "commit": "3593b35",
+   "date": "2026-09-23T13:43:49+08:00",
+   "subject": "Flag expense lines that look like one receipt claimed twice"
+  },
+  {
+   "commit": "5cefb82",
+   "date": "2026-09-22T15:56:04+08:00",
+   "subject": "Warn that a foreign-currency statement is not converted, at the rate it was raised"
+  },
+  {
+   "commit": "4dd91fa",
+   "date": "2026-09-22T15:37:22+08:00",
+   "subject": "Fix the statement preview, and rebuild the letterhead and footer"
+  },
+  {
+   "commit": "baf9354",
+   "date": "2026-09-22T14:43:08+08:00",
+   "subject": "Add a logo editor — crop, zoom, size, transparency — and blank the sign-in fields"
+  },
+  {
+   "commit": "f38f6eb",
+   "date": "2026-09-21T23:37:56+08:00",
+   "subject": "Draw the dashboard breakdowns as donuts, with the total in the middle"
+  },
+  {
+   "commit": "347375c",
+   "date": "2026-09-19T09:26:58+08:00",
+   "subject": "Split payroll, cash advances and expenses into working lists and archives"
+  },
+  {
+   "commit": "200c556",
+   "date": "2026-09-19T08:54:56+08:00",
+   "subject": "Confirm the Remove buttons too, where something real is lost"
+  },
+  {
+   "commit": "7a6e91e",
+   "date": "2026-09-19T08:46:50+08:00",
+   "subject": "Name who settled a cash advance; confirm every delete"
+  },
+  {
+   "commit": "8ef85ea",
+   "date": "2026-09-19T08:35:47+08:00",
+   "subject": "Restrict deletion to admins; settle a cash advance in either direction"
+  },
+  {
+   "commit": "1dc308d",
+   "date": "2026-09-19T08:10:19+08:00",
+   "subject": "Close a cash advance when the money comes back"
+  },
+  {
+   "commit": "406a781",
+   "date": "2026-09-16T12:34:19+08:00",
+   "subject": "Dock every table header, and let the hire date be edited"
+  },
+  {
+   "commit": "33d31c3",
+   "date": "2026-09-16T09:45:20+08:00",
+   "subject": "Copy the office on a sent statement, and make replies reachable"
+  },
+  {
+   "commit": "5cb2548",
+   "date": "2026-09-16T09:13:23+08:00",
+   "subject": "Number statements SOA-, and stop calling them invoices on screen"
+  },
+  {
+   "commit": "8bd69f7",
+   "date": "2026-09-15T07:24:14+08:00",
+   "subject": "Group the two payroll amounts that still used a plain number input"
+  },
+  {
+   "commit": "8aa52cf",
+   "date": "2026-09-15T07:22:07+08:00",
+   "subject": "Show the thousands separators while an amount is typed"
+  },
+  {
+   "commit": "029084f",
+   "date": "2026-09-15T07:16:14+08:00",
+   "subject": "Record the vendor's quote reference on a purchase order"
+  },
+  {
+   "commit": "563e40c",
+   "date": "2026-09-15T07:09:47+08:00",
+   "subject": "Read a comma in an amount as a thousands separator"
+  },
+  {
+   "commit": "28694b6",
+   "date": "2026-09-15T06:50:30+08:00",
+   "subject": "Tell someone when a cash advance moves"
+  },
+  {
+   "commit": "1bce397",
+   "date": "2026-09-09T19:23:14+08:00",
+   "subject": "Pick the customer from the register, everywhere"
+  },
+  {
+   "commit": "1a6f4d4",
+   "date": "2026-09-09T18:51:04+08:00",
+   "subject": "Export customers, so the record survives the app"
+  },
+  {
+   "commit": "c75b42b",
+   "date": "2026-09-09T18:34:50+08:00",
+   "subject": "Raise statements automatically, and queue them for review"
+  },
+  {
+   "commit": "17ac589",
+   "date": "2026-09-09T18:07:43+08:00",
+   "subject": "Send a Statement of Account, not an invoice"
+  },
+  {
+   "commit": "1ffd135",
+   "date": "2026-09-09T17:30:46+08:00",
+   "subject": "Bill customers: records, line items, VAT, a PDF and a reviewed send"
+  },
+  {
+   "commit": "7ba30f4",
+   "date": "2026-09-09T17:30:25+08:00",
+   "subject": "Warn when a payroll month holds two pay schedules"
+  },
+  {
+   "commit": "0d6ab4d",
+   "date": "2026-09-09T08:51:21+08:00",
+   "subject": "Tell HR when somebody has no leave left to take at all"
+  },
+  {
+   "commit": "8de1131",
+   "date": "2026-09-09T08:02:20+08:00",
+   "subject": "Refuse an overspend that should have been split across two advances"
+  },
+  {
+   "commit": "1bedc45",
+   "date": "2026-09-09T07:33:23+08:00",
+   "subject": "Point a spent allowance at unpaid leave, and make unpaid leave actually unpaid"
+  },
+  {
+   "commit": "6290908",
+   "date": "2026-09-09T07:17:00+08:00",
+   "subject": "Enforce leave allowances — applying and approving both ignored them entirely"
+  },
+  {
+   "commit": "a2ed376",
+   "date": "2026-09-08T18:05:02+08:00",
+   "subject": "Make saving a task fast: stop recalculating a schedule that cannot have moved"
+  },
+  {
+   "commit": "dcf4265",
+   "date": "2026-09-08T17:30:01+08:00",
+   "subject": "Lock progress to the assignee, assign in bulk, and stamp every change"
+  },
+  {
+   "commit": "0737034",
+   "date": "2026-09-08T16:57:43+08:00",
+   "subject": "Split the project exports: the plan for everyone, the money for finance"
+  },
+  {
+   "commit": "dcb0bec",
+   "date": "2026-09-08T16:31:49+08:00",
+   "subject": "Cut page load times: the database is a network hop, so stop paying for it"
+  },
+  {
+   "commit": "078c847",
+   "date": "2026-09-08T15:42:07+08:00",
+   "subject": "Task duration in days, and a company working week for plans"
+  },
+  {
+   "commit": "6701c05",
+   "date": "2026-09-08T15:03:23+08:00",
+   "subject": "Task dependencies with auto-shift, and a draggable name column"
+  },
+  {
+   "commit": "3110f18",
+   "date": "2026-09-08T13:24:56+08:00",
+   "subject": "Start a project from an order, and show contract against orders raised"
+  },
+  {
+   "commit": "b234ed1",
+   "date": "2026-09-08T13:04:14+08:00",
+   "subject": "Link orders to projects, and fix the PO edit form dropping its links"
+  },
+  {
+   "commit": "0649bcf",
+   "date": "2026-09-08T08:08:19+08:00",
+   "subject": "Projects: a register with a P&L, a Gantt, and an Excel export"
+  },
+  {
+   "commit": "e8d1717",
+   "date": "2026-09-07T13:21:53+08:00",
+   "subject": "Drop the Title column; the Excel gets a report number instead"
+  },
+  {
+   "commit": "8767434",
+   "date": "2026-09-07T13:08:25+08:00",
+   "subject": "Cash Advances balance column matches the expense list"
+  },
+  {
+   "commit": "9d4818e",
+   "date": "2026-09-07T13:05:25+08:00",
+   "subject": "Search and sort the asset requests table"
+  },
+  {
+   "commit": "2443c68",
+   "date": "2026-09-07T13:01:21+08:00",
+   "subject": "Balance column reads like the Cash advance column beside it"
+  },
+  {
+   "commit": "ff9ea77",
+   "date": "2026-09-07T12:50:47+08:00",
+   "subject": "Cash advance figures read the register, and settle what is reimbursed"
+  },
+  {
+   "commit": "5fa4666",
+   "date": "2026-09-07T12:36:16+08:00",
+   "subject": "Stop attendance responses carrying the clock photos"
+  },
+  {
+   "commit": "81b80fd",
+   "date": "2026-09-07T12:15:24+08:00",
+   "subject": "Suppliers: one profile per company, every address it trades from"
+  },
+  {
+   "commit": "eb521f0",
+   "date": "2026-09-07T12:02:49+08:00",
+   "subject": "Supplier details on every line, required, with an explicit N/A"
+  },
+  {
+   "commit": "81b03f9",
+   "date": "2026-09-07T11:57:44+08:00",
+   "subject": "Finish the create dialog instead of reopening the old one"
+  },
+  {
+   "commit": "d832fa2",
+   "date": "2026-09-07T11:47:02+08:00",
+   "subject": "Receipt supplier details are back on the create dialog"
+  },
+  {
+   "commit": "cdaf35b",
+   "date": "2026-09-07T11:25:36+08:00",
+   "subject": "Health endpoint reports the commit it is running"
+  },
+  {
+   "commit": "6372c4a",
+   "date": "2026-09-07T11:21:21+08:00",
+   "subject": "One dialog, one vocabulary for expense reports"
+  },
+  {
+   "commit": "58a6a4a",
+   "date": "2026-09-07T10:59:33+08:00",
+   "subject": "Fix four expense figures that disagreed with each other"
+  },
+  {
+   "commit": "038e402",
+   "date": "2026-09-04T19:04:19+08:00",
+   "subject": "Snapshot: admins land on it, and the figures stop hogging the screen"
+  },
+  {
+   "commit": "7495fd6",
+   "date": "2026-09-04T18:59:10+08:00",
+   "subject": "Snapshot sits with Overview, not under Reports"
+  },
+  {
+   "commit": "aac9d2c",
+   "date": "2026-09-04T18:25:02+08:00",
+   "subject": "Snapshot: the business on one screen, for a wall panel"
+  },
+  {
+   "commit": "2833c56",
+   "date": "2026-09-04T15:17:16+08:00",
+   "subject": "Dashboard: group the cards, sales first then spending"
+  },
+  {
+   "commit": "7090a01",
+   "date": "2026-09-04T14:52:41+08:00",
+   "subject": "Cost centers: a managed list with yearly allocations, and a spending dashboard"
+  },
+  {
+   "commit": "2764ec8",
+   "date": "2026-09-04T14:36:14+08:00",
+   "subject": "Cash advances get an approval route; expense reports stop carrying their own"
+  },
+  {
+   "commit": "bac36dc",
+   "date": "2026-09-04T14:17:44+08:00",
+   "subject": "Expenses: one shared vocabulary for title and category, and matching headers"
+  },
+  {
+   "commit": "e9a8b26",
+   "date": "2026-09-04T14:13:13+08:00",
+   "subject": "Expenses: reopen a rejected report, and bring back the year-on-year bars"
+  },
+  {
+   "commit": "898a2b1",
+   "date": "2026-09-04T14:03:22+08:00",
+   "subject": "Stop counting rejected expense reports as spend"
+  },
+  {
+   "commit": "6536104",
+   "date": "2026-09-04T13:59:39+08:00",
+   "subject": "Sales Dashboard: four pies, split by expense type and coloured to compare"
+  },
+  {
+   "commit": "284fdea",
+   "date": "2026-09-04T13:48:46+08:00",
+   "subject": "Fix blank Expenses page when opening a report"
+  },
+  {
+   "commit": "83ab542",
+   "date": "2026-09-04T13:39:02+08:00",
+   "subject": "Export: match the dashboard — By Category, cash advances, and a balance fix"
+  },
+  {
+   "commit": "35ef2b4",
+   "date": "2026-09-04T13:35:10+08:00",
+   "subject": "Expenses: make the dropdowns enforceable, and rename Allowance per diem"
+  },
+  {
+   "commit": "adf2783",
+   "date": "2026-09-04T13:25:24+08:00",
+   "subject": "Cash advances get their own identity, with a returned-cash option"
+  },
+  {
+   "commit": "e93bb33",
+   "date": "2026-09-04T13:13:21+08:00",
+   "subject": "Expenses list: order Type, Title, Category and show the split per report"
+  },
+  {
+   "commit": "66d7f27",
+   "date": "2026-09-04T13:07:44+08:00",
+   "subject": "Expenses: pick the item category from a list instead of typing it"
+  },
+  {
+   "commit": "bfb7db7",
+   "date": "2026-09-04T13:02:26+08:00",
+   "subject": "Sales Dashboard: break expenses down by line-item category"
+  },
+  {
+   "commit": "0c6e84b",
+   "date": "2026-09-04T12:39:13+08:00",
+   "subject": "Expenses: add Government Fees to Title / purpose"
+  },
+  {
+   "commit": "2ade740",
+   "date": "2026-09-04T11:57:12+08:00",
+   "subject": "Login: hide Edge's own password reveal so it does not sit under ours"
+  },
+  {
+   "commit": "c941768",
+   "date": "2026-09-04T11:53:48+08:00",
+   "subject": "Header: rate movement, selectable clock zone, dark by default, password reveal"
+  },
+  {
+   "commit": "1190185",
+   "date": "2026-09-04T11:37:37+08:00",
+   "subject": "Sales Opportunities: restore the missing Expected close cell, stop headers wrapping"
+  },
+  {
+   "commit": "79a0fee",
+   "date": "2026-09-04T11:30:01+08:00",
+   "subject": "Sales Opportunities: name two columns for what they actually hold"
+  },
+  {
+   "commit": "6e466c9",
+   "date": "2026-09-04T11:28:08+08:00",
+   "subject": "Expenses: add SOP and Marketing to Title / purpose"
+  },
+  {
+   "commit": "3fedc00",
+   "date": "2026-09-04T11:08:18+08:00",
+   "subject": "Asset returns: admin/HR accept only, and partial returns deduct"
+  },
+  {
+   "commit": "e0b4db7",
+   "date": "2026-09-04T10:56:45+08:00",
+   "subject": "Company Assets: employee-filed returns, issued quantity, and a Page Access grant"
+  },
+  {
+   "commit": "a740439",
+   "date": "2026-09-04T10:38:02+08:00",
+   "subject": "Expenses: stop sending receipt images nobody asked for"
+  },
+  {
+   "commit": "672e86f",
+   "date": "2026-09-04T10:22:25+08:00",
+   "subject": "Page Access: delete a grant, or several, from the list"
+  },
+  {
+   "commit": "4996966",
+   "date": "2026-09-04T09:26:33+08:00",
+   "subject": "Business review: an HTML email and a printable A4 report"
+  },
+  {
+   "commit": "7abcf94",
+   "date": "2026-09-04T05:38:49+08:00",
+   "subject": "Business review: month-end delivery, configurable from Administration"
+  },
+  {
+   "commit": "596159a",
+   "date": "2026-09-04T05:11:27+08:00",
+   "subject": "Business Review: stored reviews, an admin page, and a monthly schedule"
+  },
+  {
+   "commit": "cd01909",
+   "date": "2026-09-04T04:44:43+08:00",
+   "subject": "Business review: the fact sheet, and the narrative that reads it"
+  },
+  {
+   "commit": "b106b43",
+   "date": "2026-09-04T04:25:57+08:00",
+   "subject": "Extract the P&L calculation into a service"
+  },
+  {
+   "commit": "4f029c6",
+   "date": "2026-09-02T00:27:25+08:00",
+   "subject": "Company Assets: delete, tick-box multi-delete, and a Return card"
+  },
+  {
+   "commit": "0666662",
+   "date": "2026-09-01T17:35:22+08:00",
+   "subject": "Trace purchases: link each PO to a work order, and record who raised and approved it"
+  },
+  {
+   "commit": "cb1fe00",
+   "date": "2026-09-01T17:16:23+08:00",
+   "subject": "Store money as NUMERIC, not REAL — REAL was eating the centavos"
+  },
+  {
+   "commit": "178727d",
+   "date": "2026-09-01T17:07:57+08:00",
+   "subject": "Show the build id in the sidebar"
+  },
+  {
+   "commit": "fe23ca2",
+   "date": "2026-09-01T16:50:03+08:00",
+   "subject": "Stamp the build id into the page"
+  },
+  {
+   "commit": "e7e89de",
+   "date": "2026-09-01T16:44:53+08:00",
+   "subject": "Stop a refused keystroke from stranding a decimal field"
+  },
+  {
+   "commit": "989eda1",
+   "date": "2026-09-01T16:36:37+08:00",
+   "subject": "Put the liquidation screens on the same auto-decimal rule"
+  },
+  {
+   "commit": "383b1b9",
+   "date": "2026-09-01T16:28:44+08:00",
+   "subject": "Make decimal amounts typeable, and show decimals only when there are any"
+  },
+  {
+   "commit": "8f8c0ea",
+   "date": "2026-09-01T14:50:08+08:00",
+   "subject": "Keep headline tiles whole-peso, tables to the centavo"
+  },
+  {
+   "commit": "2555d45",
+   "date": "2026-09-01T14:41:53+08:00",
+   "subject": "Enter and display money to the centavo, not the whole peso"
+  },
+  {
+   "commit": "fdc62aa",
+   "date": "2026-09-01T12:15:28+08:00",
+   "subject": "Default Profit & Loss and the Expenses Report to a yearly period"
+  },
+  {
+   "commit": "4147bc2",
+   "date": "2026-09-01T12:07:02+08:00",
+   "subject": "Move Pipeline aging beside the pipeline and fulfillment funnels"
+  },
+  {
+   "commit": "fd17d28",
+   "date": "2026-09-01T12:04:03+08:00",
+   "subject": "Track pipeline aging: dashboard card, aging column, digest, export columns"
+  },
+  {
+   "commit": "aede692",
+   "date": "2026-09-01T11:33:28+08:00",
+   "subject": "Refresh leave balances after approval; add HR delete and multi-delete"
+  },
+  {
+   "commit": "0c60ffb",
+   "date": "2026-09-01T09:31:58+08:00",
+   "subject": "Add Utilities, Car Maintenance and Office Rental as expense purposes"
+  },
+  {
+   "commit": "6e2cd07",
+   "date": "2026-09-01T09:17:14+08:00",
+   "subject": "Company asset register: issue, request, approve, report"
+  },
+  {
+   "commit": "11e7ab9",
+   "date": "2026-08-29T17:57:59+08:00",
+   "subject": "Fill supplier address and TIN from the name; suggest category and description"
+  },
+  {
+   "commit": "90197c2",
+   "date": "2026-08-28T13:46:59+08:00",
+   "subject": "Tick-box multi-delete on expense reports, HR/admin only"
+  },
+  {
+   "commit": "53946cb",
+   "date": "2026-08-28T13:37:34+08:00",
+   "subject": "Suggest past custom purposes on the expense \"Others\" field"
+  },
+  {
+   "commit": "0ca3e9a",
+   "date": "2026-08-28T13:31:19+08:00",
+   "subject": "Delete draft expense reports from the list, and suggest existing values"
+  },
+  {
+   "commit": "239f873",
+   "date": "2026-08-28T13:28:21+08:00",
+   "subject": "Add a suggestions endpoint for the free-text fields"
+  },
+  {
+   "commit": "05841ce",
+   "date": "2026-08-27T19:15:51+08:00",
+   "subject": "Put a phone held sideways on the phone layout"
+  },
+  {
+   "commit": "5c5cd7f",
+   "date": "2026-08-27T19:09:22+08:00",
+   "subject": "Stop the mobile cell cap hiding the last column"
+  },
+  {
+   "commit": "d77a40a",
+   "date": "2026-08-27T19:00:16+08:00",
+   "subject": "Pin the page width on phones and scroll wide tables inside their own card"
+  },
+  {
+   "commit": "85e84d1",
+   "date": "2026-08-24T11:48:41+08:00",
+   "subject": "Actually fix the opportunity 500 — competitor was never destructured"
+  },
+  {
+   "commit": "de14b7d",
+   "date": "2026-08-24T11:41:14+08:00",
+   "subject": "Fix 500 when creating an opportunity — missing placeholder"
+  },
+  {
+   "commit": "64583a8",
+   "date": "2026-08-20T18:28:13+08:00",
+   "subject": "Stop showing approved leave as absent on the Attendance page"
+  },
+  {
+   "commit": "248b6cb",
+   "date": "2026-08-20T18:25:23+08:00",
+   "subject": "Add Offset Leave as a leave type"
+  },
+  {
+   "commit": "5fa2bb3",
+   "date": "2026-08-20T11:06:39+08:00",
+   "subject": "Show competitor on Sales Opportunities"
+  },
+  {
+   "commit": "c7277bb",
+   "date": "2026-08-20T11:05:23+08:00",
+   "subject": "Record the competing bidder on a sales opportunity"
+  },
+  {
+   "commit": "dec51f5",
+   "date": "2026-08-19T08:25:06+08:00",
+   "subject": "Gate the demonstration data behind SEED_DEMO_DATA"
+  },
+  {
+   "commit": "dcef5d2",
+   "date": "2026-08-19T07:38:41+08:00",
+   "subject": "Make company name and timezone configurable, and restrict CORS"
+  },
+  {
+   "commit": "d7b5946",
+   "date": "2026-08-19T07:08:05+08:00",
+   "subject": "Ping the API from GitHub Actions as a keep-awake backstop"
+  },
+  {
+   "commit": "e310f47",
+   "date": "2026-08-18T23:43:52+08:00",
+   "subject": "Add an admin-only server status endpoint"
+  },
+  {
+   "commit": "bb05b4c",
+   "date": "2026-08-18T23:28:24+08:00",
+   "subject": "Show date created on expense reports, and capture supplier details per item"
+  },
+  {
+   "commit": "6e2ab0e",
+   "date": "2026-08-18T23:27:16+08:00",
+   "subject": "Record supplier details per expense, and put expense dates in the export"
+  },
+  {
+   "commit": "a9628cb",
+   "date": "2026-08-18T23:15:56+08:00",
+   "subject": "Show review cycles on the Performance page, editable by HR and admin"
+  },
+  {
+   "commit": "222b093",
+   "date": "2026-08-18T23:14:21+08:00",
+   "subject": "Let HR and admin edit and delete review cycles"
+  },
+  {
+   "commit": "cdc1126",
+   "date": "2026-08-18T22:35:53+08:00",
+   "subject": "Add tick-box multi-select finalize / mark-as-paid to Payroll"
+  },
+  {
+   "commit": "e11b6b5",
+   "date": "2026-08-18T22:34:28+08:00",
+   "subject": "Add bulk finalize / mark-as-paid endpoint for Payroll"
+  },
+  {
+   "commit": "c6be6e0",
+   "date": "2026-08-18T22:16:06+08:00",
+   "subject": "Stop generate deleting a bi-monthly employee's other cut-off"
+  },
+  {
+   "commit": "e059026",
+   "date": "2026-08-18T22:09:03+08:00",
+   "subject": "Move a person's unpaid payroll when their pay schedule changes"
+  },
+  {
+   "commit": "0059aec",
+   "date": "2026-08-18T21:57:03+08:00",
+   "subject": "Clear superseded payroll drafts when regenerating a period"
+  },
+  {
+   "commit": "c2e74bb",
+   "date": "2026-08-18T21:49:52+08:00",
+   "subject": "Make payroll base pay read-only and derive it on the server"
+  },
+  {
+   "commit": "485ea66",
+   "date": "2026-08-18T21:45:02+08:00",
+   "subject": "Make the monthly/bi-monthly choice a real pay schedule, not just arithmetic"
+  },
+  {
+   "commit": "52f76e7",
+   "date": "2026-08-18T21:32:36+08:00",
+   "subject": "Dock table headers across every list page, Inventory included"
+  },
+  {
+   "commit": "39c3039",
+   "date": "2026-08-18T21:25:39+08:00",
+   "subject": "Dock the attendance table header too"
+  },
+  {
+   "commit": "66b9e4f",
+   "date": "2026-08-18T21:20:07+08:00",
+   "subject": "Let each employee's salary be stated per month or per cut-off"
+  },
+  {
+   "commit": "4cc9af1",
+   "date": "2026-08-18T21:17:04+08:00",
+   "subject": "Dock the payroll table header, and push salary edits into unpaid payroll"
+  },
+  {
+   "commit": "1c3ec2e",
+   "date": "2026-08-18T21:03:05+08:00",
+   "subject": "Wire employee base salary into payroll, with pay frequency and absence basis"
+  },
+  {
+   "commit": "8fbf841",
+   "date": "2026-08-18T20:54:19+08:00",
+   "subject": "Cut sign-in latency: hold DB connections, batch queries, keep instance warm"
+  },
+  {
+   "commit": "f0f7957",
+   "date": "2026-08-18T20:54:06+08:00",
+   "subject": "Base unit price on a selling-price margin, and stop table columns wrapping"
+  },
+  {
+   "commit": "f3b8b25",
+   "date": "2026-08-16T14:11:27+08:00",
+   "subject": "Show quantity when editing an inventory item, and label the money fields"
+  },
+  {
+   "commit": "73a0f8e",
+   "date": "2026-08-16T13:52:06+08:00",
+   "subject": "Add Excel import to Inventory, matching the export format"
+  },
+  {
+   "commit": "0d82b68",
+   "date": "2026-08-16T13:43:14+08:00",
+   "subject": "Add an explicit SKU ascending/descending control to Inventory"
+  },
+  {
+   "commit": "6abf1cc",
+   "date": "2026-08-16T13:37:06+08:00",
+   "subject": "Add tick-box multi-select delete to Inventory"
+  },
+  {
+   "commit": "cb0e5d0",
+   "date": "2026-08-16T13:18:54+08:00",
+   "subject": "Add an Inventory export to Export Reports"
+  },
+  {
+   "commit": "d07ac70",
+   "date": "2026-08-16T13:09:58+08:00",
+   "subject": "Let inventory items be created with an opening quantity"
+  },
+  {
+   "commit": "5cd4c9c",
+   "date": "2026-08-14T14:15:26+08:00",
+   "subject": "Stop the app resuming a session without a password"
+  },
+  {
+   "commit": "794d394",
+   "date": "2026-08-14T13:16:27+08:00",
+   "subject": "Fix Expenses report popup crashing, and enforce idle logout across restarts"
+  },
+  {
+   "commit": "e5a2d51",
+   "date": "2026-08-12T09:02:26+08:00",
+   "subject": "Show a USD/PHP reference rate in the header, beside the date and time"
+  },
+  {
+   "commit": "fff0339",
+   "date": "2026-08-12T08:50:56+08:00",
+   "subject": "Add app-wide currency and language settings under Administration"
+  },
+  {
+   "commit": "d3ebdb4",
+   "date": "2026-08-12T08:34:02+08:00",
+   "subject": "Speed up dashboard/board endpoints; add full-view for task board cards"
+  },
+  {
+   "commit": "29cab94",
+   "date": "2026-08-12T01:26:07+08:00",
+   "subject": "Add admin drag-and-drop reordering of the sidebar menu"
+  },
+  {
+   "commit": "41956e0",
+   "date": "2026-08-12T01:09:15+08:00",
+   "subject": "Let expense bar charts use the full remaining width"
+  },
+  {
+   "commit": "d1cb744",
+   "date": "2026-08-12T01:07:05+08:00",
+   "subject": "Pin the Profit & Loss pie to the same fixed block as the Expenses pies"
+  },
+  {
+   "commit": "724412f",
+   "date": "2026-08-12T01:02:50+08:00",
+   "subject": "Stop expense bar charts being pushed to the far right on wide screens"
+  },
+  {
+   "commit": "8d7a09f",
+   "date": "2026-08-12T00:52:37+08:00",
+   "subject": "Make both expense bar charts uniform and scrollable when categories grow"
+  },
+  {
+   "commit": "e061d5b",
+   "date": "2026-08-12T00:42:28+08:00",
+   "subject": "Add time-limited page access grants under Administration"
+  },
+  {
+   "commit": "5fa0a5e",
+   "date": "2026-08-12T00:30:37+08:00",
+   "subject": "Add company logo upload; swap Billing/Orders sidebar order"
+  },
+  {
+   "commit": "722105e",
+   "date": "2026-08-11T21:34:03+08:00",
+   "subject": "Add auto-logout on inactivity with admin-editable timeout"
+  },
+  {
+   "commit": "bcf8c0e",
+   "date": "2026-08-11T21:22:21+08:00",
+   "subject": "Show sample login credentials as placeholder hints, not prefilled values"
+  },
+  {
+   "commit": "351e58f",
+   "date": "2026-08-11T21:17:18+08:00",
+   "subject": "Make Terms and Conditions and login screen notice editable by admins"
+  },
+  {
+   "commit": "33d98b1",
+   "date": "2026-08-11T21:04:44+08:00",
+   "subject": "Require Terms and Conditions / Data Privacy / Cybersecurity acceptance after login"
+  },
+  {
+   "commit": "4f9a34c",
+   "date": "2026-08-11T20:59:40+08:00",
+   "subject": "Replace sample account credentials on login screen with terms notice"
+  },
+  {
+   "commit": "2a81e2d",
+   "date": "2026-08-11T20:56:47+08:00",
+   "subject": "Add deduction breakdown (SSS/HDMF/PhilHealth/taxes/loans/cash advances) to payroll"
+  },
+  {
+   "commit": "70eecc0",
+   "date": "2026-08-11T20:37:38+08:00",
+   "subject": "Add configurable shift/OT windows and night differential to payroll; fix new-employee base pay"
+  },
+  {
+   "commit": "0e06d3b",
+   "date": "2026-08-11T20:04:01+08:00",
+   "subject": "Fix By Expenses Type pie chart overflowing on mobile"
+  },
+  {
+   "commit": "a1dbd4a",
+   "date": "2026-08-11T19:55:41+08:00",
+   "subject": "Rebuild Expenses Report bar chart as an interactive SVG chart with axes"
+  },
+  {
+   "commit": "fba1468",
+   "date": "2026-08-11T16:51:12+08:00",
+   "subject": "Add YoY bar charts beside Expenses Report pie charts"
+  },
+  {
+   "commit": "fb75712",
+   "date": "2026-08-11T16:28:06+08:00",
+   "subject": "Fix N+1 expense sums, unbounded attendance history, and eager page bundling"
+  },
+  {
+   "commit": "d2546d7",
+   "date": "2026-08-11T15:46:13+08:00",
+   "subject": "Convert Revenue Trend from line chart to area chart"
+  },
+  {
+   "commit": "d9f6ac5",
+   "date": "2026-08-11T15:36:02+08:00",
+   "subject": "Add By Title/Purpose pie chart to Expenses Report, add rental options"
+  },
+  {
+   "commit": "47a8b62",
+   "date": "2026-08-11T15:21:02+08:00",
+   "subject": "Decouple Expenses Report period selector from Profit & Loss"
+  },
+  {
+   "commit": "a13d77f",
+   "date": "2026-08-11T15:10:22+08:00",
+   "subject": "Add Expenses Report card with pie chart to Sales Dashboard"
+  },
+  {
+   "commit": "1e21279",
+   "date": "2026-08-11T14:55:19+08:00",
+   "subject": "Add Expenses Type and Title/Purpose dropdowns to expense reports, add Expense Report export"
+  },
+  {
+   "commit": "0e45471",
+   "date": "2026-08-11T09:43:05+08:00",
+   "subject": "Add a separate Purchase Orders Excel report between Sales & Finance and Payroll"
+  },
+  {
+   "commit": "7f0aa31",
+   "date": "2026-08-11T09:33:23+08:00",
+   "subject": "Move Profit & Loss card to sit directly below Revenue Trend"
+  },
+  {
+   "commit": "9247cde",
+   "date": "2026-08-11T09:28:46+08:00",
+   "subject": "Add Profit & Loss section to Sales Dashboard with a dynamic pie chart"
+  },
+  {
+   "commit": "5482fb1",
+   "date": "2026-08-11T09:12:16+08:00",
+   "subject": "Fix task board card layout: description, date, and assignee overflow"
+  },
+  {
+   "commit": "37d538e",
+   "date": "2026-08-11T09:04:59+08:00",
+   "subject": "Add a \"Due date\" label to the new-card date field on the task board"
+  },
+  {
+   "commit": "c93276b",
+   "date": "2026-08-11T08:41:11+08:00",
+   "subject": "Add multi-employee card assignment, an Edit button, and fix dark-mode date inputs"
+  },
+  {
+   "commit": "94a4d4c",
+   "date": "2026-08-10T21:33:56+08:00",
+   "subject": "Rename Sales Dashboard/Sales Opportunities nav labels to Dashboard/Opportunities"
+  },
+  {
+   "commit": "035f2c1",
+   "date": "2026-08-10T21:10:55+08:00",
+   "subject": "Fix partially-billed orders vanishing from Billing; add editable billing + a hard cap"
+  },
+  {
+   "commit": "8481f3c",
+   "date": "2026-08-10T20:53:14+08:00",
+   "subject": "Prevent the COUNT(*)-as-string bug class at the source"
+  },
+  {
+   "commit": "77dbd28",
+   "date": "2026-08-10T20:41:22+08:00",
+   "subject": "Add Sales Dashboard win rate; fix Postgres COUNT(*) string-coercion bugs it surfaced"
+  },
+  {
+   "commit": "9e2e36c",
+   "date": "2026-08-10T20:21:27+08:00",
+   "subject": "Fix Revenue Trend chart axis text becoming illegible on mobile"
+  },
+  {
+   "commit": "56a033a",
+   "date": "2026-08-10T20:11:15+08:00",
+   "subject": "Add dark theme toggle to the topbar"
+  },
+  {
+   "commit": "3ecd36e",
+   "date": "2026-08-10T20:01:49+08:00",
+   "subject": "Add revenue trend chart to Sales Dashboard; swap Reports/Administration nav order"
+  },
+  {
+   "commit": "223e74b",
+   "date": "2026-08-10T20:01:31+08:00",
+   "subject": "Add search boxes across list pages; add sort to Billing, Purchase Orders, Work Orders, Users"
+  },
+  {
+   "commit": "030aba8",
+   "date": "2026-08-10T19:48:10+08:00",
+   "subject": "Add Sales Opportunities sheet to the Sales & Finance Excel export"
+  },
+  {
+   "commit": "4de372f",
+   "date": "2026-08-10T19:37:53+08:00",
+   "subject": "Send broadcast emails per-recipient so one bad address can't block the rest"
+  },
+  {
+   "commit": "7c0b449",
+   "date": "2026-08-10T19:33:41+08:00",
+   "subject": "Document verified marca-group.online sending domain in README"
+  },
+  {
+   "commit": "bfbdfa4",
+   "date": "2026-08-10T19:20:25+08:00",
+   "subject": "Switch email delivery from SMTP to Resend's HTTPS API"
+  },
+  {
+   "commit": "ade02a2",
+   "date": "2026-08-10T17:17:20+08:00",
+   "subject": "Fix SMTP emails failing with IPv6 ENETUNREACH on Render"
+  },
+  {
+   "commit": "3d24903",
+   "date": "2026-08-10T17:13:10+08:00",
+   "subject": "Add sortable column headers and fix Events timestamps to local time"
+  },
+  {
+   "commit": "b3fd482",
+   "date": "2026-08-10T16:56:48+08:00",
+   "subject": "Force IPv4 in SMTP transport — fixes ENETUNREACH on Render"
+  },
+  {
+   "commit": "61ba76d",
+   "date": "2026-08-10T16:51:49+08:00",
+   "subject": "Log email send/fail/skip to the audit trail"
+  },
+  {
+   "commit": "db27480",
+   "date": "2026-08-10T16:15:32+08:00",
+   "subject": "Automate payroll from attendance/overtime; restrict task board moves"
+  },
+  {
+   "commit": "8e35467",
+   "date": "2026-08-10T15:53:10+08:00",
+   "subject": "Add per-employee yearly leave allocations with automatic deduction"
+  },
+  {
+   "commit": "b1464f9",
+   "date": "2026-08-10T15:37:19+08:00",
+   "subject": "Add admin-only Events page for an audit trail of key actions"
+  },
+  {
+   "commit": "f07f6f0",
+   "date": "2026-08-10T15:21:00+08:00",
+   "subject": "Add Excel export for Sales Lead Summary, Sales Targets, Orders, Expenses"
+  },
+  {
+   "commit": "e771da9",
+   "date": "2026-08-10T14:15:56+08:00",
+   "subject": "Fix sales target actual_amount double-counting auto-created orders"
+  },
+  {
+   "commit": "cf8c816",
+   "date": "2026-08-10T12:31:33+08:00",
+   "subject": "Add friendly root route to backend API"
+  },
+  {
+   "commit": "91caa4d",
+   "date": "2026-08-10T12:09:10+08:00",
+   "subject": "Migrate database from SQLite to Supabase Postgres"
+  },
+  {
+   "commit": "5fba25e",
+   "date": "2026-08-10T11:04:43+08:00",
+   "subject": "Fix Task Board cards unmovable on mobile — add tap-based \"Move to…\" control"
+  },
+  {
+   "commit": "06af971",
+   "date": "2026-08-10T10:50:55+08:00",
+   "subject": "Add YTD order revenue vs last year and order backlog to Sales Dashboard"
+  },
+  {
+   "commit": "3e31e2d",
+   "date": "2026-08-10T10:41:35+08:00",
+   "subject": "Add Expense Summary by employee to the Overview dashboard"
+  },
+  {
+   "commit": "cde381a",
+   "date": "2026-08-10T10:26:01+08:00",
+   "subject": "Rename Total Sales Leads to Sales Lead Summary, add monthly/quarterly/annual columns"
+  },
+  {
+   "commit": "5daba3a",
+   "date": "2026-08-10T10:23:01+08:00",
+   "subject": "Add live GMT+8 date/time clock to the topbar"
+  },
+  {
+   "commit": "43d8143",
+   "date": "2026-08-10T10:21:07+08:00",
+   "subject": "Add persistent disk support to stop losing data on every Render deploy"
+  },
+  {
+   "commit": "37b6156",
+   "date": "2026-08-10T09:58:46+08:00",
+   "subject": "Add Total Sales Leads section to Sales Dashboard, above Sales targets"
+  },
+  {
+   "commit": "c2bc485",
+   "date": "2026-08-10T09:52:47+08:00",
+   "subject": "Rename Dashboard nav label to Overview"
+  },
+  {
+   "commit": "b030779",
+   "date": "2026-08-10T09:45:39+08:00",
+   "subject": "Let sales employees view and manage their own opportunities"
+  },
+  {
+   "commit": "41ed992",
+   "date": "2026-08-10T09:19:54+08:00",
+   "subject": "Restyle the app: icons on every nav item/section, general visual polish"
+  },
+  {
+   "commit": "297c9b7",
+   "date": "2026-08-07T15:31:25+08:00",
+   "subject": "Add review note on reject and resubmit flow to Leave"
+  },
+  {
+   "commit": "2bfd68c",
+   "date": "2026-08-07T15:20:35+08:00",
+   "subject": "Add receipt attachment as proof of liquidation to expense items"
+  },
+  {
+   "commit": "7e3ba64",
+   "date": "2026-08-07T15:13:59+08:00",
+   "subject": "Add supporting document attachment to leave requests"
+  },
+  {
+   "commit": "d78437a",
+   "date": "2026-08-07T14:37:04+08:00",
+   "subject": "Anchor clock-in/out date and time to GMT+8 (Philippine time)"
+  },
+  {
+   "commit": "38b6fd6",
+   "date": "2026-08-07T14:23:43+08:00",
+   "subject": "Add facial verification at clock-in/out, toggleable for testing"
+  },
+  {
+   "commit": "c4b3fcb",
+   "date": "2026-08-07T14:05:05+08:00",
+   "subject": "Add photo attachment as proof of clock-in/out"
+  },
+  {
+   "commit": "0d560c7",
+   "date": "2026-08-07T13:56:56+08:00",
+   "subject": "Add edit button to Locations, so radius/coordinates/address can be tuned without recreating"
+  },
+  {
+   "commit": "b2d76c9",
+   "date": "2026-08-07T13:47:01+08:00",
+   "subject": "Fix silent causes of employees saving without department/location"
+  },
+  {
+   "commit": "bcbb1e0",
+   "date": "2026-08-07T13:33:00+08:00",
+   "subject": "Fix new employees blocked from clocking in by the legacy office geofence"
+  },
+  {
+   "commit": "4b76be3",
+   "date": "2026-08-07T13:14:49+08:00",
+   "subject": "Auto-backfill new employees into the current payroll period"
+  },
+  {
+   "commit": "3e6f8b9",
+   "date": "2026-08-07T11:37:40+08:00",
+   "subject": "Add editable low-stock alarm threshold to Inventory"
+  },
+  {
+   "commit": "599a883",
+   "date": "2026-08-07T11:19:02+08:00",
+   "subject": "Add Inventory Management module"
+  },
+  {
+   "commit": "d7b9432",
+   "date": "2026-08-07T09:31:12+08:00",
+   "subject": "Fix mobile sidebar not scrolling when nav list exceeds viewport height"
+  },
+  {
+   "commit": "ced06d2",
+   "date": "2026-08-07T05:24:22+08:00",
+   "subject": "Auto-show new employees in today's attendance list; add name filter/sort; group nav by module"
+  },
+  {
+   "commit": "8bec9b8",
+   "date": "2026-08-07T05:06:19+08:00",
+   "subject": "Fix win-to-order automation not firing when opportunity created as won"
+  },
+  {
+   "commit": "6c22246",
+   "date": "2026-08-07T05:00:45+08:00",
+   "subject": "Standardize currency to PHP (₱) across every module"
+  },
+  {
+   "commit": "02bd0c7",
+   "date": "2026-08-07T04:52:49+08:00",
+   "subject": "Fix broken access control in performance reviews and task board"
+  },
+  {
+   "commit": "efe9b8f",
+   "date": "2026-08-07T04:43:42+08:00",
+   "subject": "Rename Deals to Sales Opportunities; auto-create order on win"
+  },
+  {
+   "commit": "20191a3",
+   "date": "2026-08-07T04:30:19+08:00",
+   "subject": "Fix new Sales department hires not appearing in sales targets"
+  },
+  {
+   "commit": "39bfc6b",
+   "date": "2026-08-07T04:21:36+08:00",
+   "subject": "Add Work Orders, Billing, Purchase Orders modules; cost center on expenses"
+  },
+  {
+   "commit": "ff95f00",
+   "date": "2026-08-07T04:02:45+08:00",
+   "subject": "Add sales targets with monthly/quarterly/yearly periods"
+  },
+  {
+   "commit": "6c86342",
+   "date": "2026-08-07T03:48:53+08:00",
+   "subject": "Add Sales module (Deals, Orders, funnels) and payroll overtime pay"
+  },
+  {
+   "commit": "02b15e8",
+   "date": "2026-08-07T03:34:24+08:00",
+   "subject": "Add GPS geofence enforcement, multi-location assignment, user/employee edit UI"
+  },
+  {
+   "commit": "b83beb3",
+   "date": "2026-08-07T03:18:01+08:00",
+   "subject": "Add expense report funnel chart to dashboard; rename brand to MARCA GROUP"
+  },
+  {
+   "commit": "3d56ad6",
+   "date": "2026-08-07T03:10:18+08:00",
+   "subject": "Remove temporary attendance maintenance endpoint"
+  },
+  {
+   "commit": "4d51564",
+   "date": "2026-08-07T03:07:46+08:00",
+   "subject": "Fix seed pre-filling today's attendance, blocking clock in/out"
+  },
+  {
+   "commit": "83b722e",
+   "date": "2026-08-07T03:01:09+08:00",
+   "subject": "Add GPS location capture to attendance clock-in/out"
+  },
+  {
+   "commit": "bab8958",
+   "date": "2026-08-07T02:50:45+08:00",
+   "subject": "Make the UI mobile-responsive"
+  },
+  {
+   "commit": "d5ec6ac",
+   "date": "2026-08-07T02:38:42+08:00",
+   "subject": "Auto-seed database on first boot when empty"
+  },
+  {
+   "commit": "930432e",
+   "date": "2026-08-07T02:12:22+08:00",
+   "subject": "Add Vercel/Render deployment support"
+  },
+  {
+   "commit": "6bf40f7",
+   "date": "2026-08-07T01:58:22+08:00",
+   "subject": "Initial commit: MARCA Group HR app"
+  }
+ ]
+}
