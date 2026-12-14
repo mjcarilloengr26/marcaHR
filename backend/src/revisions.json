@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-14T12:36:44.552Z",
-   "subject": "Annual appraisal by role (35 role forms from the Excel templates and more), with due dates, hire-date review periods, employee certification, Excel export and ratings on profile/Overview; job descriptions per role with View Job Description on profile and Overview\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-14T12:56:49.340Z",
+   "subject": "Performance Review: merge annual appraisal and performance; review types (annual, mid-year, probationary with recommendation, special); Cost Estimator and Costing Supervisor roles\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "e9e438b",
+   "date": "2026-12-14T20:36:45+08:00",
+   "subject": "Annual appraisal by role (35 role forms from the Excel templates and more), with due dates, hire-date review periods, employee certification, Excel export and ratings on profile/Overview; job descriptions per role with View Job Description on profile and Overview"
   },
   {
    "commit": "d4774e9",

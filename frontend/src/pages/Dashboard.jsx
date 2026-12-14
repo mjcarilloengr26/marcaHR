@@ -14,7 +14,7 @@ export default function Dashboard() {
   const { user, employee } = useAuth();
   const [stats, setStats] = useState(null);
   const [error, setError] = useState("");
-  // The annual appraisal rating, shared by the tile and the card below it.
+  // The performance review rating, shared by the tile and the card below it.
   const [apr, setApr] = useState(undefined);
 
   useEffect(() => {

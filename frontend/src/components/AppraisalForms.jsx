@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import CardHead from "./CardHead";
 
-// Annual Appraisal → Forms by role. One rating sheet per role: sections of
+// Performance Review → Forms by role. One rating sheet per role: sections of
 // criteria, each with a weight; the weights must add up to 100%. "Job title
 // words" pick the form automatically for an employee whose position contains
 // one of them (e.g. "electrician" for "Electrician II").

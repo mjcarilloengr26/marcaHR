@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route, useLocation } from "react-router-dom";
+import { Navigate, Routes, Route, useLocation } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Layout from "./components/Layout";
@@ -19,7 +19,6 @@ const Locations = lazy(() => import("./pages/Locations"));
 const Leave = lazy(() => import("./pages/Leave"));
 const Attendance = lazy(() => import("./pages/Attendance"));
 const Payroll = lazy(() => import("./pages/Payroll"));
-const Performance = lazy(() => import("./pages/Performance"));
 const Board = lazy(() => import("./pages/Board"));
 const Expenses = lazy(() => import("./pages/Expenses"));
 const Assets = lazy(() => import("./pages/Assets"));
@@ -99,7 +98,8 @@ export default function App() {
         <Route path="/attendance" element={<Protected><Attendance /></Protected>} />
         <Route path="/attendance/:section" element={<Protected><Attendance /></Protected>} />
         <Route path="/payroll" element={<Protected><Payroll /></Protected>} />
-        <Route path="/performance" element={<Protected><Performance /></Protected>} />
+        {/* The old Performance page is now part of Performance Review. */}
+        <Route path="/performance" element={<Navigate to="/appraisals" replace />} />
         <Route path="/appraisals" element={<Protected><Appraisals /></Protected>} />
         <Route path="/appraisals/forms" element={<Protected roles={["admin", "hr"]}><Appraisals /></Protected>} />
         <Route path="/appraisals/:id" element={<Protected><Appraisal /></Protected>} />

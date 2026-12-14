@@ -2801,3 +2801,23 @@ body.snapshot-tv .content {
   body:has(.jd-modal) .jd-modal { position: absolute; inset: 0 auto auto 0; width: 100%; max-height: none; overflow: visible; box-shadow: none; border: none; background: #fff; color: #000; }
   body:has(.jd-modal) .jd-actions { display: none; }
 }
+
+/* Performance Review: review type chips, the type picker, and the
+   probationary recommendation. */
+.apr-year { flex-wrap: wrap; }
+.apr-year label + select ~ label { margin-left: 8px; }
+.apr-type { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: calc(11.5px * var(--font-scale)); font-weight: 600;
+  white-space: nowrap; background: var(--badge-neutral-bg); color: var(--text-muted); vertical-align: 1px; }
+.apr-type[data-type="midyear"] { background: color-mix(in srgb, var(--primary) 13%, transparent); color: color-mix(in srgb, var(--primary) 80%, var(--text)); }
+.apr-type[data-type="probationary"] { background: color-mix(in srgb, var(--warning) 16%, transparent); color: color-mix(in srgb, var(--warning) 75%, var(--text)); }
+.apr-type[data-type="special"] { background: rgba(124, 92, 240, 0.14); color: color-mix(in srgb, #7c5cf0 75%, var(--text)); }
+.apr-typepick, .apr-rec-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.apr-typeopt { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 999px;
+  cursor: pointer; font-weight: 600; margin: 0; }
+.apr-typeopt input { width: auto; margin: 0; }
+.apr-typeopt[data-on="1"] { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, transparent); }
+.apr-rec .form-row { margin-top: 12px; }
+.apr-rec[data-missing="1"] { border-color: var(--danger); }
+.apr-rec-result { font-size: calc(15px * var(--font-scale)); margin: 4px 0 0; }
+.apr-rec-result[data-rec="regularize"] strong { color: var(--success, #1e8e5a); }
+.apr-rec-result[data-rec="not_regularize"] strong { color: var(--danger); }

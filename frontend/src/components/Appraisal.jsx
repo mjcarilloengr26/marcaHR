@@ -4,7 +4,7 @@ import { api } from "../api/client";
 import { useAppSettings } from "../context/AppSettingsContext";
 import CardHead from "./CardHead";
 
-// Shared pieces of the Annual Appraisal: the rating band chip, the 1–5
+// Shared pieces of Performance Review: the rating band chip, the 1–5
 // picker, the approval route (drawn like the DTR's, after GLIDO), and the
 // rating cards shown on an employee's profile and on the Overview dashboard.
 
@@ -205,7 +205,17 @@ export function AppraisalRoute({ a }) {
   );
 }
 
-// An employee's ratings by year, for their profile (HR view).
+// "2026 annual review", "probationary (regularization) review"… — from the
+// server, or worked out here for an older server that does not send it.
+export function reviewNameOf(r) {
+  if (!r) return "";
+  if (r.review_name) return r.review_name;
+  return `${r.year} annual review`;
+}
+const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+// An employee's reviews (all types), for their profile (HR view). The annual
+// rating is the official one, so it leads; the table lists every type.
 export function EmployeeRatingsCard({ employeeId }) {
   const [ratings, setRatings] = useState(null);
   useEffect(() => {
@@ -215,12 +225,12 @@ export function EmployeeRatingsCard({ employeeId }) {
       .catch(() => setRatings([]));
   }, [employeeId]);
   if (!ratings) return null;
-  const latest = ratings[0];
+  const latest = ratings.find((r) => (r.eval_type || "annual") === "annual") || ratings[0];
   return (
     <div className="card">
-      <CardHead icon="star" tone="violet" title="Performance rating" subtitle="From the annual appraisal, once the evaluator has sent it" />
+      <CardHead icon="star" tone="violet" title="Performance rating" subtitle="From performance reviews, once the evaluator has sent them" />
       {ratings.length === 0 ? (
-        <div className="empty-state">No finished appraisal yet.</div>
+        <div className="empty-state">No finished review yet.</div>
       ) : (
         <>
           <div className="apr-latest">
@@ -231,7 +241,13 @@ export function EmployeeRatingsCard({ employeeId }) {
             <div>
               <RatingChip band={latest.rating_band} tone={latest.band_tone} />
               <p className="apr-latest-meta">
-                {latest.year} annual appraisal · {latest.form_name}
+                {capital(reviewNameOf(latest))} · {latest.form_name}
+                {latest.recommendation_label && (
+                  <>
+                    <br />
+                    Recommendation: <strong>{latest.recommendation_label}</strong>
+                  </>
+                )}
                 <br />
                 Evaluated by {latest.evaluated_by_name || "—"} ·{" "}
                 {latest.status === "completed" ? "signed by the employee" : "waiting for the employee's sign-off"}
@@ -243,7 +259,7 @@ export function EmployeeRatingsCard({ employeeId }) {
               <table>
                 <thead>
                   <tr>
-                    <th>Year</th>
+                    <th>Review</th>
                     <th>Form</th>
                     <th>Score</th>
                     <th>Rating</th>
@@ -253,7 +269,10 @@ export function EmployeeRatingsCard({ employeeId }) {
                 <tbody>
                   {ratings.map((r) => (
                     <tr key={r.id}>
-                      <td>{r.year}</td>
+                      <td>
+                        {capital(reviewNameOf(r))}
+                        {r.recommendation_label && <div className="subtitle">{r.recommendation_label}</div>}
+                      </td>
                       <td>{r.form_name}</td>
                       <td className="num">{fmtScore(r.final_score)}</td>
                       <td><RatingChip band={r.rating_band} tone={r.band_tone} /></td>
@@ -265,7 +284,7 @@ export function EmployeeRatingsCard({ employeeId }) {
             </div>
           )}
           <div style={{ marginTop: 12 }}>
-            <Link to={`/appraisals/${latest.id}`} className="link-btn">Open the {latest.year} appraisal →</Link>
+            <Link to={`/appraisals/${latest.id}`} className="link-btn">Open the {reviewNameOf(latest)} →</Link>
           </div>
         </>
       )}
@@ -288,14 +307,14 @@ export function MyAppraisalCard({ data: given }) {
   const change = latest && previous ? Math.round((latest.final_score - previous.final_score) * 100) / 100 : null;
   return (
     <div className="card apr-my">
-      <CardHead icon="star" tone="violet" title="My annual appraisal" />
+      <CardHead icon="star" tone="violet" title="My performance review" />
       {open && (
         <Link to={`/appraisals/${open.id}`} className="apr-todo">
           <span className="apr-todo-pill">Your turn</span>
           <span>
             {open.status === "self"
-              ? `Rate yourself for your ${open.year} appraisal`
-              : `Read and sign off your ${open.year} appraisal`}
+              ? `Rate yourself for your ${reviewNameOf(open)}`
+              : `Read and sign off your ${reviewNameOf(open)}`}
             {open.due_date && (
               <>
                 {" "}
@@ -310,7 +329,7 @@ export function MyAppraisalCard({ data: given }) {
         <Link to="/appraisals" className="apr-todo">
           <span className="apr-todo-pill">To review</span>
           <span>
-            {toReview} appraisal{toReview === 1 ? "" : "s"} waiting for your ratings
+            {toReview} review{toReview === 1 ? "" : "s"} waiting for your ratings
           </span>
           <span aria-hidden="true">→</span>
         </Link>
@@ -324,7 +343,7 @@ export function MyAppraisalCard({ data: given }) {
           <div>
             <RatingChip band={latest.rating_band} tone={latest.band_tone} />
             <p className="apr-latest-meta">
-              {latest.year} annual appraisal · {latest.form_name}
+              {capital(reviewNameOf(latest))} · {latest.form_name}
               {change !== null && (
                 <>
                   <br />
@@ -333,11 +352,11 @@ export function MyAppraisalCard({ data: given }) {
                 </>
               )}
             </p>
-            <Link to={`/appraisals/${latest.id}`} className="link-btn">See the full appraisal →</Link>
+            <Link to={`/appraisals/${latest.id}`} className="link-btn">See the full review →</Link>
           </div>
         </div>
       ) : (
-        !open && !toReview && <div className="empty-state">No finished appraisal yet.</div>
+        !open && !toReview && <div className="empty-state">No finished review yet.</div>
       )}
     </div>
   );

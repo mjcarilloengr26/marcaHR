@@ -8,7 +8,7 @@ const { sendMail } = require("../mailer");
 const F = require("../services/appraisalForms");
 const JD = require("../services/jobDescriptions");
 
-// Annual appraisal — one rating sheet per employee per year, on the form for
+// Performance reviews (annual, mid-year, probationary, special) — a rating sheet on the form for
 // their role (services/appraisalForms.js).
 //
 //   GET    /api/appraisals?year=           list: HR sees everyone; others see their own and the ones they evaluate
@@ -72,6 +72,55 @@ function parseJson(text, fallback) {
   }
 }
 
+// Review types. Annual and mid-year happen once a year per person; a
+// probationary (regularization) review starts at the hire date and runs six
+// months; a special review (project end, promotion…) has its own title.
+const EVAL_TYPES = {
+  annual: { label: "Annual Review", short: "Annual" },
+  midyear: { label: "Mid-year Review", short: "Mid-year" },
+  probationary: { label: "Probationary / Regularization Review", short: "Probationary" },
+  special: { label: "Special Review", short: "Special" },
+};
+const PERIODIC = ["annual", "midyear"];
+const RECOMMENDATIONS = {
+  regularize: "Regularize",
+  extend: "Extend probation",
+  not_regularize: "Do not regularize",
+};
+const PROBATION_MONTHS = 6;
+
+function evalTypeOf(v) {
+  return Object.prototype.hasOwnProperty.call(EVAL_TYPES, v) ? v : null;
+}
+
+// "2026 annual review", "probationary review", "review \"Plant 2 hand-over\"".
+function reviewName(type, year, title) {
+  if (type === "midyear") return `${year} mid-year review`;
+  if (type === "probationary") return "probationary (regularization) review";
+  if (type === "special") return title ? `review "${title}"` : "special review";
+  return `${year} annual review`;
+}
+
+// The last day of a probation that starts on hireDate: six months on, less a day.
+function probationEnd(hireDate, months = PROBATION_MONTHS) {
+  const [y, m, d] = hireDate.split("-").map(Number);
+  const end = new Date(Date.UTC(y, m - 1 + months, d));
+  // 31 Aug + 6 months has no 31 Feb: JavaScript rolls into March, so the
+  // probation ends on the last day of February instead.
+  if (end.getUTCDate() !== d) end.setUTCDate(0);
+  else end.setUTCDate(end.getUTCDate() - 1);
+  return end.toISOString().slice(0, 10);
+}
+
+// The default review period for a type: [start, end], or null when the
+// dates have to be given (special, or probation with no hire date on file).
+function defaultPeriod(type, year, hireDate) {
+  if (type === "annual") return [startFor(`${year}-01-01`, hireDate), `${year}-12-31`];
+  if (type === "midyear") return [startFor(`${year}-01-01`, hireDate), `${year}-06-30`];
+  if (type === "probationary" && validDate(hireDate)) return [hireDate, probationEnd(hireDate)];
+  return null;
+}
+
 const NAME_OF = (u, e) =>
   `COALESCE(NULLIF(TRIM(COALESCE(${e}.first_name, '') || ' ' || COALESCE(${e}.last_name, '')), ''), ${u}.email)`;
 
@@ -133,6 +182,11 @@ function present(row, v) {
     employee_name: row.employee_name,
     employee_has_login: row.employee_has_login,
     year: row.year,
+    eval_type: row.eval_type || "annual",
+    eval_type_label: (EVAL_TYPES[row.eval_type] || EVAL_TYPES.annual).label,
+    eval_type_short: (EVAL_TYPES[row.eval_type] || EVAL_TYPES.annual).short,
+    title: row.title || null,
+    review_name: reviewName(row.eval_type || "annual", row.year, row.title),
     period_start: row.period_start,
     period_end: row.period_end,
     due_date: row.due_date,
@@ -166,6 +220,11 @@ function present(row, v) {
     achievements: seeManager ? row.achievements : null,
     growth: seeManager ? row.growth : null,
     action_plan: seeManager ? row.action_plan : null,
+    // Probationary reviews end with the evaluator's recommendation.
+    recommendation: seeManager ? row.recommendation || null : null,
+    recommendation_label: seeManager && row.recommendation ? RECOMMENDATIONS[row.recommendation] || null : null,
+    recommendation_note: seeManager ? row.recommendation_note || null : null,
+    recommendation_options: row.eval_type === "probationary" ? RECOMMENDATIONS : null,
     final_score: finalScore,
     score: finalScore ?? liveScore,
     rating_band: band ? band.label : null,
@@ -254,7 +313,7 @@ function tell(fn) {
 function mail(to, subject, lines) {
   if (!to || (Array.isArray(to) && to.length === 0)) return;
   return companyName().then((co) =>
-    sendMail({ to, subject, text: `${lines.join("\n\n")}\n\nOpen Annual Appraisal in the ${co} portal.` })
+    sendMail({ to, subject, text: `${lines.join("\n\n")}\n\nOpen Performance Review in the ${co} portal.` })
   );
 }
 
@@ -388,7 +447,11 @@ router.get(
       sql += " AND a.year = ?";
       params.push(year);
     }
-    sql += " ORDER BY a.year DESC, e.last_name, e.first_name";
+    if (req.query.type && evalTypeOf(req.query.type)) {
+      sql += " AND a.eval_type = ?";
+      params.push(req.query.type);
+    }
+    sql += " ORDER BY a.year DESC, e.last_name, e.first_name, a.period_start";
     const rows = await db.prepare(sql).all(...params);
     const years = isHr
       ? (await db.prepare("SELECT DISTINCT year FROM appraisals ORDER BY year DESC").all()).map((r) => r.year)
@@ -406,6 +469,7 @@ router.get(
         delete p.growth;
         delete p.action_plan;
         delete p.employee_comment;
+        delete p.recommendation_note;
         return p;
       }),
       years,
@@ -419,13 +483,13 @@ router.get(
 async function ratingsFor(employeeId) {
   const rows = await db
     .prepare(
-      `SELECT a.id, a.year, a.status, a.final_score, a.job_title, a.form_snapshot, a.evaluated_at, a.signed_at,
+      `SELECT a.id, a.year, a.eval_type, a.title, a.recommendation, a.status, a.final_score, a.job_title, a.form_snapshot, a.evaluated_at, a.signed_at,
               ev.first_name || ' ' || ev.last_name AS evaluator_name, ${NAME_OF("eb", "ebe")} AS evaluated_by_name
          FROM appraisals a
          LEFT JOIN employees ev ON ev.id = a.evaluator_id
          LEFT JOIN users eb ON eb.id = a.evaluated_by LEFT JOIN employees ebe ON ebe.id = eb.employee_id
         WHERE a.employee_id = ? AND a.status IN ('signoff','completed') AND a.final_score IS NOT NULL
-        ORDER BY a.year DESC`
+        ORDER BY a.evaluated_at DESC NULLS LAST, a.year DESC`
     )
     .all(employeeId);
   return rows.map((r) => {
@@ -433,6 +497,11 @@ async function ratingsFor(employeeId) {
     return {
       id: r.id,
       year: r.year,
+      eval_type: r.eval_type || "annual",
+      eval_type_short: (EVAL_TYPES[r.eval_type] || EVAL_TYPES.annual).short,
+      title: r.title || null,
+      review_name: reviewName(r.eval_type || "annual", r.year, r.title),
+      recommendation_label: r.recommendation ? RECOMMENDATIONS[r.recommendation] || null : null,
       status: r.status,
       status_label: STATUS_LABEL[r.status],
       final_score: Number(r.final_score),
@@ -457,17 +526,19 @@ router.get(
     // An appraisal waiting on this person, so the dashboard can point to it.
     const open = await db
       .prepare(
-        `SELECT id, year, status, due_date FROM appraisals
-          WHERE (employee_id = ? AND status IN ('self','signoff')) ORDER BY year DESC LIMIT 1`
+        `SELECT id, year, eval_type, title, status, due_date FROM appraisals
+          WHERE (employee_id = ? AND status IN ('self','signoff')) ORDER BY due_date NULLS LAST, year DESC LIMIT 1`
       )
       .get(me);
     const toReview = await db
       .prepare("SELECT COUNT(*)::int AS n FROM appraisals WHERE evaluator_id = ? AND status = 'evaluator' AND employee_id <> ?")
       .get(me, me);
     res.json({
-      latest: ratings[0] || null,
-      previous: ratings[1] || null,
-      open: open ? { ...open, status_label: STATUS_LABEL[open.status], overdue: !!open.due_date && open.due_date < todayManila() } : null,
+      // The annual rating is the official one; without one, the latest review of any type.
+      latest: ratings.find((r) => r.eval_type === "annual") || ratings[0] || null,
+      previous: ratings.filter((r) => r.eval_type === "annual")[1] || null,
+      recent: ratings.slice(0, 5),
+      open: open ? { ...open, review_name: reviewName(open.eval_type, open.year, open.title), status_label: STATUS_LABEL[open.status], overdue: !!open.due_date && open.due_date < todayManila() } : null,
       to_review: toReview.n,
     });
   })
@@ -575,32 +646,41 @@ router.get(
   requireRole("admin", "hr"),
   asyncHandler(async (req, res) => {
     const year = validYear(req.query.year) || new Date().getFullYear();
+    const type = evalTypeOf(req.query.type) || "annual";
     const forms = (await activeForms()).filter((f) => f.active);
     const people = await db
       .prepare(
         `SELECT e.id, e.first_name || ' ' || e.last_name AS name, e.position, e.status, e.manager_id, e.hire_date,
                 m.first_name || ' ' || m.last_name AS manager_name, d.name AS department,
                 EXISTS (SELECT 1 FROM users u WHERE u.employee_id = e.id) AS has_login,
-                (SELECT a.id FROM appraisals a WHERE a.employee_id = e.id AND a.year = ?) AS appraisal_id
+                (SELECT a.id FROM appraisals a WHERE a.employee_id = e.id AND a.year = ? AND a.eval_type = ? LIMIT 1) AS appraisal_id
            FROM employees e
            LEFT JOIN employees m ON m.id = e.manager_id
            LEFT JOIN departments d ON d.id = e.department_id
           ORDER BY e.status = 'active' DESC, e.last_name, e.first_name`
       )
-      .all(year);
+      .all(year, type);
     res.json({
       year,
+      type,
+      types: Object.entries(EVAL_TYPES).map(([key, t]) => ({ key, label: t.label, short: t.short })),
+      recommendations: RECOMMENDATIONS,
+      probation_months: PROBATION_MONTHS,
       people: people.map((p) => {
         const match = F.matchForm(p.position, forms);
-        const start = startFor(`${year}-01-01`, p.hire_date);
+        const period = defaultPeriod(type, year, p.hire_date);
         return {
           ...p,
+          // Only annual and mid-year are once a year; the others may repeat.
+          appraisal_id: PERIODIC.includes(type) ? p.appraisal_id : null,
           form_id: match ? match.id : null,
           form_name: match ? match.name : null,
-          // Suggested review period start: the hire date for someone hired this year.
-          period_start: start,
-          first_year: start !== `${year}-01-01`,
-          hired_after: !!validDate(p.hire_date) && p.hire_date > `${year}-12-31`,
+          // Suggested review period for this type: from the hire date for someone
+          // hired during it, and for a probationary review the six months from hiring.
+          period_start: period ? period[0] : null,
+          period_end: period ? period[1] : null,
+          first_year: PERIODIC.includes(type) && !!period && period[0] !== `${year}-01-01`,
+          hired_after: PERIODIC.includes(type) && !!validDate(p.hire_date) && p.hire_date > (period ? period[1] : `${year}-12-31`),
         };
       }),
       forms: forms.map((f) => ({ id: f.id, name: f.name, job_titles: f.job_titles })),
@@ -610,16 +690,18 @@ router.get(
 
 // --- start -----------------------------------------------------------------
 
-async function startOne(req, { employee, form, evaluatorId, year, periodStart, periodEnd, dueDate }) {
+async function startOne(req, { employee, form, evaluatorId, year, periodStart, periodEnd, dueDate, evalType = "annual", title = null }) {
   const info = await db
     .prepare(
-      `INSERT INTO appraisals (employee_id, year, period_start, period_end, due_date, form_id, form_snapshot, job_title, department,
+      `INSERT INTO appraisals (employee_id, year, eval_type, title, period_start, period_end, due_date, form_id, form_snapshot, job_title, department,
                                evaluator_id, status, started_by, started_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'self', ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'self', ?, ?, ?)`
     )
     .run(
       employee.id,
       year,
+      evalType,
+      title,
       periodStart,
       periodEnd,
       dueDate || null,
@@ -636,10 +718,11 @@ async function startOne(req, { employee, form, evaluatorId, year, periodStart, p
   tell(async () => {
     const emp = await emailOf(employee.id);
     if (emp && employee.has_login) {
-      await mail(emp.email, `Your ${year} annual appraisal — please rate yourself`, [
+      const name = reviewName(evalType, year, title);
+      await mail(emp.email, `Your ${name} — please rate yourself`, [
         `Hi ${emp.first_name},`,
-        `Your ${year} annual appraisal (${form.name}) has started. Please give yourself a rating from 1 to 5 on each item and send it to your evaluator.`,
-        ...(dueDate ? [`The whole appraisal is due by ${dueDate}.`] : []),
+        `Your ${name} (${form.name}, ${periodStart} to ${periodEnd}) has started. Please give yourself a rating from 1 to 5 on each item and send it to your evaluator.`,
+        ...(dueDate ? [`The whole review is due by ${dueDate}.`] : []),
       ]);
     }
   });
@@ -652,8 +735,12 @@ router.post(
   requireRole("admin", "hr"),
   asyncHandler(async (req, res) => {
     const b = req.body || {};
-    const year = validYear(b.year);
-    if (!year) return res.status(400).json({ error: "Choose the year being reviewed." });
+    const evalType = b.eval_type === undefined ? "annual" : evalTypeOf(b.eval_type);
+    if (!evalType) return res.status(400).json({ error: "Choose the type of review." });
+    const title = String(b.title ?? "").trim().slice(0, 120) || null;
+    if (evalType === "special" && !title) return res.status(400).json({ error: "Give the special review a title, e.g. \"Plant 2 project hand-over\"." });
+    let year = validYear(b.year);
+    if (PERIODIC.includes(evalType) && !year) return res.status(400).json({ error: "Choose the year being reviewed." });
     const employee = await db
       .prepare(
         `SELECT e.id, e.first_name || ' ' || e.last_name AS name, e.position, e.manager_id, e.hire_date, d.name AS department,
@@ -663,7 +750,7 @@ router.post(
       .get(b.employee_id);
     if (!employee) return res.status(400).json({ error: "Choose the employee." });
     if (Number(employee.id) === Number(req.user.employee_id)) {
-      return res.status(400).json({ error: "You cannot start your own appraisal. Ask another HR person or an admin." });
+      return res.status(400).json({ error: "You cannot start your own review. Ask another HR person or an admin." });
     }
     const form = (await activeForms()).find((f) => f.id === Number(b.form_id));
     if (!form || !form.active) return res.status(400).json({ error: "Choose the form for this employee's role." });
@@ -674,21 +761,34 @@ router.post(
       const ev = await db.prepare("SELECT id FROM employees WHERE id = ?").get(evaluatorId);
       if (!ev) return res.status(400).json({ error: "That evaluator was not found." });
     }
-    const periodStart = validDate(b.period_start) || startFor(`${year}-01-01`, employee.hire_date);
-    const periodEnd = validDate(b.period_end) || `${year}-12-31`;
+    const period = defaultPeriod(evalType, year || new Date().getFullYear(), employee.hire_date);
+    const periodStart = validDate(b.period_start) || (period && period[0]);
+    const periodEnd = validDate(b.period_end) || (period && period[1]);
+    if (!periodStart || !periodEnd) {
+      return res.status(400).json({
+        error:
+          evalType === "probationary"
+            ? `${employee.name} has no hire date on file. Enter the probation period, or add the hire date to their profile.`
+            : "Enter the review period (from and to).",
+      });
+    }
     if (validDate(employee.hire_date) && employee.hire_date > periodEnd) {
-      return res.status(400).json({ error: `${employee.name} was hired on ${employee.hire_date}, after the ${year} review period.` });
+      return res.status(400).json({ error: `${employee.name} was hired on ${employee.hire_date}, after this review period.` });
     }
     if (periodEnd < periodStart) return res.status(400).json({ error: "The review period ends before it starts." });
+    // Probationary and special reviews belong to the year their period ends.
+    if (!PERIODIC.includes(evalType)) year = Number(periodEnd.slice(0, 4));
     if (b.due_date && !validDate(b.due_date)) return res.status(400).json({ error: "The due date is not a valid date." });
     const dueDate = validDate(b.due_date) || null;
-    const dup = await db.prepare("SELECT id FROM appraisals WHERE employee_id = ? AND year = ?").get(employee.id, year);
-    if (dup) return res.status(409).json({ error: `${employee.name} already has a ${year} appraisal.`, id: dup.id });
-    const id = await startOne(req, { employee, form, evaluatorId, year, periodStart, periodEnd, dueDate });
+    if (PERIODIC.includes(evalType)) {
+      const dup = await db.prepare("SELECT id FROM appraisals WHERE employee_id = ? AND year = ? AND eval_type = ?").get(employee.id, year, evalType);
+      if (dup) return res.status(409).json({ error: `${employee.name} already has a ${reviewName(evalType, year)}.`, id: dup.id });
+    }
+    const id = await startOne(req, { employee, form, evaluatorId, year, periodStart, periodEnd, dueDate, evalType, title });
     await logRequestEvent(req, "appraisal_start", {
       entityType: "appraisal",
       entityId: id,
-      details: { employee: employee.name, year, form: form.name, due_date: dueDate },
+      details: { employee: employee.name, year, eval_type: evalType, title, period: `${periodStart} to ${periodEnd}`, form: form.name, due_date: dueDate },
     });
     res.status(201).json({ id });
   })
@@ -702,8 +802,12 @@ router.post(
     const b = req.body || {};
     const year = validYear(b.year);
     if (!year) return res.status(400).json({ error: "Choose the year being reviewed." });
+    const evalType = b.eval_type === undefined ? "annual" : evalTypeOf(b.eval_type);
+    if (!PERIODIC.includes(evalType)) {
+      return res.status(400).json({ error: "Only annual and mid-year reviews are started for everyone. Start probationary and special reviews one by one." });
+    }
     const periodStart = validDate(b.period_start) || `${year}-01-01`;
-    const periodEnd = validDate(b.period_end) || `${year}-12-31`;
+    const periodEnd = validDate(b.period_end) || (evalType === "midyear" ? `${year}-06-30` : `${year}-12-31`);
     if (periodEnd < periodStart) return res.status(400).json({ error: "The review period ends before it starts." });
     if (b.due_date && !validDate(b.due_date)) return res.status(400).json({ error: "The due date is not a valid date." });
     const dueDate = validDate(b.due_date) || null;
@@ -714,10 +818,10 @@ router.post(
                 EXISTS (SELECT 1 FROM users u WHERE u.employee_id = e.id) AS has_login
            FROM employees e LEFT JOIN departments d ON d.id = e.department_id
           WHERE e.status = 'active'
-            AND NOT EXISTS (SELECT 1 FROM appraisals a WHERE a.employee_id = e.id AND a.year = ?)
+            AND NOT EXISTS (SELECT 1 FROM appraisals a WHERE a.employee_id = e.id AND a.year = ? AND a.eval_type = ?)
           ORDER BY e.last_name, e.first_name`
       )
-      .all(year);
+      .all(year, evalType);
     const plan = [];
     const skipped = [];
     for (const p of people) {
@@ -745,17 +849,17 @@ router.post(
       hire_date: x.employee.hire_date || null,
       first_year: x.start !== periodStart,
     });
-    if (b.dry_run) return res.json({ year, will_start: plan.map(summary), skipped });
+    if (b.dry_run) return res.json({ year, eval_type: evalType, will_start: plan.map(summary), skipped });
     const started = [];
     for (const x of plan) {
-      const id = await startOne(req, { ...x, year, periodStart: x.start, periodEnd, dueDate });
+      const id = await startOne(req, { ...x, year, periodStart: x.start, periodEnd, dueDate, evalType });
       started.push({ ...summary(x), appraisal_id: id });
     }
     await logRequestEvent(req, "appraisal_start_bulk", {
       entityType: "appraisal",
-      details: { year, due_date: dueDate, started: started.length, skipped: skipped.length },
+      details: { year, eval_type: evalType, due_date: dueDate, started: started.length, skipped: skipped.length },
     });
-    res.status(201).json({ year, started, skipped });
+    res.status(201).json({ year, eval_type: evalType, started, skipped });
   })
 );
 
@@ -764,7 +868,7 @@ router.post(
 async function loadFor(req, res) {
   const row = await loadRow(req.params.id);
   if (!row) {
-    res.status(404).json({ error: "Appraisal not found" });
+    res.status(404).json({ error: "Review not found" });
     return null;
   }
   const v = { ...viewerOf(req, row), isAdmin: req.user.role === "admin" };
@@ -793,8 +897,8 @@ router.put(
     const got = await loadFor(req, res);
     if (!got) return;
     const { row, v } = got;
-    if (v.isSubject) return res.status(403).json({ error: "You cannot change your own appraisal." });
-    if (row.status === "completed") return res.status(400).json({ error: "This appraisal is completed. Reopen it first." });
+    if (v.isSubject) return res.status(403).json({ error: "You cannot change your own review." });
+    if (row.status === "completed") return res.status(400).json({ error: "This review is completed. Reopen it first." });
     const b = req.body || {};
     const sets = [];
     const params = [];
@@ -886,8 +990,8 @@ router.put(
       tell(async () => {
         const ev = await emailOf(row.evaluator_id);
         const to = row.evaluator_has_login && ev ? ev.email : await hrEmails();
-        await mail(to, `${row.employee_name}'s ${row.year} appraisal is ready for your review`, [
-          `${row.employee_name} has sent their self-assessment for the ${row.year} annual appraisal.`,
+        await mail(to, `${row.employee_name}'s ${reviewName(row.eval_type, row.year, row.title)} is ready for your review`, [
+          `${row.employee_name} has sent their self-assessment for the ${reviewName(row.eval_type, row.year, row.title)}.`,
           "Please add your ratings and the write-up, then send it to them for sign-off.",
         ]);
       });
@@ -934,7 +1038,7 @@ router.put(
     if (!got) return;
     const { row, v } = got;
     if (!v.canEvaluate) {
-      return res.status(403).json({ error: v.isSubject ? "You cannot evaluate your own appraisal." : "Only the evaluator or HR can rate this." });
+      return res.status(403).json({ error: v.isSubject ? "You cannot evaluate your own review." : "Only the evaluator or HR can rate this." });
     }
     if (row.status !== "evaluator") {
       return res.status(400).json({ error: row.status === "self" ? "Waiting for the employee's self-assessment." : "This has already been sent for sign-off." });
@@ -951,10 +1055,24 @@ router.put(
       if (t.error) return res.status(400).json({ error: t.error });
       texts[key] = t.value;
     }
+    // Probationary: regularize / extend / do not regularize, with an optional note.
+    let rec = row.eval_type === "probationary" ? req.body?.recommendation ?? row.recommendation ?? null : null;
+    if (rec !== null && rec !== "" && !Object.prototype.hasOwnProperty.call(RECOMMENDATIONS, rec)) {
+      return res.status(400).json({ error: "Choose a recommendation from the list." });
+    }
+    rec = rec || null;
+    const recNote = cleanText(row.eval_type === "probationary" ? req.body?.recommendation_note ?? row.recommendation_note : null, "Recommendation note", NOTE_MAX);
+    if (recNote.error) return res.status(400).json({ error: recNote.error });
     const submit = !!req.body?.submit;
     if (submit) {
       if (missing.length) {
         return res.status(400).json({ error: `Rate every item before sending. Still to rate: ${missing.join(", ")}.`, missing });
+      }
+      if (row.eval_type === "probationary" && !rec) {
+        return res.status(400).json({ error: "Choose your recommendation: regularize, extend probation, or do not regularize.", recommendation: true });
+      }
+      if (rec === "extend" && !recNote.value) {
+        return res.status(400).json({ error: "Say how long to extend the probation, and why, in the recommendation note.", recommendation: true });
       }
       const blank = [
         ["achievements", "Key achievements & contributions"],
@@ -966,29 +1084,31 @@ router.put(
       const band = F.bandFor(score);
       await db
         .prepare(
-          `UPDATE appraisals SET manager_ratings = ?, achievements = ?, growth = ?, action_plan = ?,
+          `UPDATE appraisals SET manager_ratings = ?, achievements = ?, growth = ?, action_plan = ?, recommendation = ?, recommendation_note = ?,
                   final_score = ?, rating_band = ?, status = 'signoff', evaluated_by = ?, evaluated_at = ?, updated_at = ?
             WHERE id = ? AND status = 'evaluator'`
         )
-        .run(JSON.stringify(ratings), texts.achievements, texts.growth, texts.action_plan, score, band.label, req.user.id, nowUtc(), nowUtc(), row.id);
+        .run(JSON.stringify(ratings), texts.achievements, texts.growth, texts.action_plan, rec, recNote.value, score, band.label, req.user.id, nowUtc(), nowUtc(), row.id);
       await logRequestEvent(req, "appraisal_evaluate", {
         entityType: "appraisal",
         entityId: row.id,
-        details: { employee: row.employee_name, year: row.year, score, band: band.label },
+        details: { employee: row.employee_name, year: row.year, eval_type: row.eval_type, score, band: band.label, recommendation: rec },
       });
       tell(async () => {
         const emp = await emailOf(row.employee_id);
         if (emp && row.employee_has_login) {
-          await mail(emp.email, `Your ${row.year} appraisal is ready for your sign-off`, [
+          await mail(emp.email, `Your ${reviewName(row.eval_type, row.year, row.title)} is ready for your sign-off`, [
             `Hi ${emp.first_name},`,
-            `Your evaluator has finished your ${row.year} annual appraisal. Please read it, add a comment if you wish, and sign it off.`,
+            `Your evaluator has finished your ${reviewName(row.eval_type, row.year, row.title)}. Please read it, add a comment if you wish, and sign it off.`,
           ]);
         }
       });
     } else {
       await db
-        .prepare("UPDATE appraisals SET manager_ratings = ?, achievements = ?, growth = ?, action_plan = ?, updated_at = ? WHERE id = ? AND status = 'evaluator'")
-        .run(JSON.stringify(ratings), texts.achievements, texts.growth, texts.action_plan, nowUtc(), row.id);
+        .prepare(
+          "UPDATE appraisals SET manager_ratings = ?, achievements = ?, growth = ?, action_plan = ?, recommendation = ?, recommendation_note = ?, updated_at = ? WHERE id = ? AND status = 'evaluator'"
+        )
+        .run(JSON.stringify(ratings), texts.achievements, texts.growth, texts.action_plan, rec, recNote.value, nowUtc(), row.id);
     }
     res.json({ appraisal: present(await loadRow(row.id), v) });
   })
@@ -1002,7 +1122,7 @@ router.put(
     if (!got) return;
     const { row, v } = got;
     if (!v.canEvaluate) return res.status(403).json({ error: "Only the evaluator or HR can send it back." });
-    if (row.status !== "evaluator") return res.status(400).json({ error: "Only an appraisal under evaluator review can be sent back." });
+    if (row.status !== "evaluator") return res.status(400).json({ error: "Only a review under evaluator review can be sent back." });
     const note = String(req.body?.note || "").trim();
     if (!note) return res.status(400).json({ error: "Say what the employee should change." });
     if (note.length > NOTE_MAX) return res.status(400).json({ error: `Keep the note under ${NOTE_MAX} characters.` });
@@ -1037,8 +1157,8 @@ router.put(
     const got = await loadFor(req, res);
     if (!got) return;
     const { row, v } = got;
-    if (!v.isSubject) return res.status(403).json({ error: "Only the employee signs off their appraisal." });
-    if (row.status !== "signoff") return res.status(400).json({ error: "This appraisal is not waiting for your sign-off." });
+    if (!v.isSubject) return res.status(403).json({ error: "Only the employee signs off their review." });
+    if (row.status !== "signoff") return res.status(400).json({ error: "This review is not waiting for your sign-off." });
     const comment = cleanText(req.body?.comment, "Your comment", 2000);
     if (comment.error) return res.status(400).json({ error: comment.error });
     await db
@@ -1050,8 +1170,8 @@ router.put(
     tell(async () => {
       const ev = await emailOf(row.evaluator_id);
       const to = [...new Set([...(ev && row.evaluator_has_login ? [ev.email] : []), ...(await hrEmails())])];
-      await mail(to, `${row.employee_name} signed off their ${row.year} appraisal`, [
-        `${row.employee_name} has signed off their ${row.year} annual appraisal.`,
+      await mail(to, `${row.employee_name} signed off their ${reviewName(row.eval_type, row.year, row.title)}`, [
+        `${row.employee_name} has signed off their ${reviewName(row.eval_type, row.year, row.title)}.`,
         comment.value ? `Their comment:\n“${comment.value}”` : "They left no comment.",
       ]);
     });
@@ -1067,9 +1187,9 @@ router.put(
     const got = await loadFor(req, res);
     if (!got) return;
     const { row, v } = got;
-    if (v.isSubject) return res.status(403).json({ error: "You cannot reopen your own appraisal." });
+    if (v.isSubject) return res.status(403).json({ error: "You cannot reopen your own review." });
     if (row.status !== "signoff" && row.status !== "completed") {
-      return res.status(400).json({ error: "Only an evaluated or completed appraisal can be reopened." });
+      return res.status(400).json({ error: "Only an evaluated or completed review can be reopened." });
     }
     // The ratings and write-up stay, to be corrected; the score comes off the
     // profile until it is sent again.
@@ -1096,9 +1216,9 @@ router.delete(
     const got = await loadFor(req, res);
     if (!got) return;
     const { row, v } = got;
-    if (v.isSubject) return res.status(403).json({ error: "You cannot delete your own appraisal." });
+    if (v.isSubject) return res.status(403).json({ error: "You cannot delete your own review." });
     if (row.status === "completed" && req.user.role !== "admin") {
-      return res.status(403).json({ error: "A completed appraisal can only be deleted by an admin." });
+      return res.status(403).json({ error: "A completed review can only be deleted by an admin." });
     }
     await db.prepare("DELETE FROM appraisals WHERE id = ?").run(row.id);
     await logRequestEvent(req, "appraisal_delete", {
@@ -1147,7 +1267,7 @@ router.get(
       ["Employee Name:", a.employee_name, "Department:", a.department || ""],
       ["Employee ID:", String(a.employee_id), "Review Period:", `${a.period_start || ""} to ${a.period_end || ""}`],
       ["Job Title:", a.job_title || a.form_name, "Evaluator Name:", a.evaluated_by_name || a.evaluator_name || ""],
-      ["Date of Review:", (a.evaluated_at || "").slice(0, 10), "Evaluation Type:", "Annual Review"],
+      ["Date of Review:", (a.evaluated_at || "").slice(0, 10), "Evaluation Type:", a.title ? `${a.eval_type_label}: ${a.title}` : a.eval_type_label],
       ["Due Date:", a.due_date || "", "Date Hired:", a.hire_date ? `${a.hire_date}${a.first_year ? " (first year)" : ""}` : ""],
     ];
     for (const [l1, v1, l2, v2] of head) {
@@ -1252,6 +1372,12 @@ router.get(
     block("KEY ACHIEVEMENTS & CONTRIBUTIONS THIS PERIOD", a.achievements);
     block("AREAS FOR TECHNICAL & PROFESSIONAL GROWTH", a.growth);
     block("ACTION PLAN & FUTURE GOALS (NEXT REVIEW PERIOD)", a.action_plan);
+    if (a.eval_type === "probationary") {
+      block(
+        "RECOMMENDATION (PROBATIONARY / REGULARIZATION)",
+        a.recommendation_label ? `${a.recommendation_label}${a.recommendation_note ? ` — ${a.recommendation_note}` : ""}` : "Regularize  /  Extend probation  /  Do not regularize"
+      );
+    }
     if (a.self_notes) block("EMPLOYEE'S OWN NOTES (SELF-ASSESSMENT)", a.self_notes);
     if (a.employee_comment) block("EMPLOYEE'S COMMENT AT SIGN-OFF", a.employee_comment);
     merged("ACKNOWLEDGEMENT & SIGN-OFF", { fill: "FFD9E1F2", color: navy });
@@ -1286,7 +1412,7 @@ router.get(
         ? ""
         : "Certified by: _______________________   Date: _______________";
 
-    const safe = `${a.employee_name} ${a.year} appraisal`.replace(/[^\w .-]+/g, "").trim() || "appraisal";
+    const safe = `${a.employee_name} ${a.year} ${a.eval_type_short} review`.replace(/[^\w .-]+/g, "").trim() || "appraisal";
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     res.setHeader("Content-Disposition", `attachment; filename="${safe}.xlsx"`);
     await wb.xlsx.write(res);

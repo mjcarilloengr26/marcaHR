@@ -4,7 +4,7 @@ import { api, downloadFile } from "../api/client";
 import { useAppSettings } from "../context/AppSettingsContext";
 import { AppraisalRoute, DueChip, RatingChip, RatingPicker, SCALE, fmtDate, fmtScore } from "../components/Appraisal";
 
-// One annual appraisal, laid out like the workbook's role sheet: the header
+// One performance review (annual, mid-year, probationary or special), laid out like the workbook's role sheet: the header
 // block, the rating scale, the criteria by section with weight, self rating,
 // manager rating and weighted score, the total and its rating band, the band
 // table, the three write-up boxes, and the acknowledgement and sign-off.
@@ -48,7 +48,7 @@ export default function Appraisal() {
   const [mgr, setMgr] = useState({});
   // The employee's certification at the bottom; ticked fresh each time they send.
   const [certify, setCertify] = useState(false);
-  const [text, setText] = useState({ self_notes: "", achievements: "", growth: "", action_plan: "", comment: "" });
+  const [text, setText] = useState({ self_notes: "", achievements: "", growth: "", action_plan: "", comment: "", recommendation: "", recommendation_note: "" });
   const [returning, setReturning] = useState(false);
   const [changing, setChanging] = useState(false);
 
@@ -62,6 +62,8 @@ export default function Appraisal() {
       growth: row.growth || "",
       action_plan: row.action_plan || "",
       comment: row.employee_comment || "",
+      recommendation: row.recommendation || "",
+      recommendation_note: row.recommendation_note || "",
     });
     setDirty(false);
     setMissing([]);
@@ -101,6 +103,7 @@ export default function Appraisal() {
     const el =
       document.querySelector(".apr-item[data-missing='1']") ||
       document.querySelector(".apr-cert[data-missing='1']") ||
+      document.querySelector(".apr-rec[data-missing='1']") ||
       document.querySelector(".apr-page .error-banner");
     el?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [error, missing]);
@@ -149,7 +152,8 @@ export default function Appraisal() {
     run(() => api.put(`/appraisals/${a.id}/self`, { ratings: self, self_notes: text.self_notes, submit, certify: submit ? certify : undefined }), submit ? "Sent to your evaluator." : "Saved. You can come back and finish it later.");
   };
   const saveEval = (submit) => {
-    if (submit && !confirm(`Send this appraisal to ${a.employee_name} for sign-off?\n\nScore ${fmtScore(mgrScore)} — ${band?.label || ""}.`)) return;
+    const recLabel = a.recommendation_options && text.recommendation ? a.recommendation_options[text.recommendation] : "";
+    if (submit && !confirm(`Send this review to ${a.employee_name} for sign-off?\n\nScore ${fmtScore(mgrScore)} — ${band?.label || ""}.${recLabel ? `\nRecommendation: ${recLabel}.` : ""}`)) return;
     run(
       () =>
         api.put(`/appraisals/${a.id}/evaluate`, {
@@ -157,13 +161,14 @@ export default function Appraisal() {
           achievements: text.achievements,
           growth: text.growth,
           action_plan: text.action_plan,
+          ...(a.eval_type === "probationary" ? { recommendation: text.recommendation || null, recommendation_note: text.recommendation_note } : {}),
           submit,
         }),
       submit ? `Sent to ${a.employee_name} for sign-off.` : "Saved as a draft."
     );
   };
   const sign = () => {
-    if (!confirm("Sign off this appraisal?\n\nSigning means you have read it. It does not mean you agree with every rating — use the comment box to say so.")) return;
+    if (!confirm("Sign off this review?\n\nSigning means you have read it. It does not mean you agree with every rating — use the comment box to say so.")) return;
     run(() => api.put(`/appraisals/${a.id}/sign`, { comment: text.comment }), "Signed. Thank you.");
   };
   const skipSelf = () => {
@@ -171,11 +176,11 @@ export default function Appraisal() {
     run(() => api.put(`/appraisals/${a.id}/skip-self`), "Self-assessment skipped. Now with the evaluator.");
   };
   const reopen = () => {
-    if (!confirm(`Reopen this appraisal for the evaluator?\n\nIts score comes off ${a.employee_name}'s profile until it is sent again${a.status === "completed" ? ", and their sign-off is cleared" : ""}.`)) return;
+    if (!confirm(`Reopen this review for the evaluator?\n\nIts score comes off ${a.employee_name}'s profile until it is sent again${a.status === "completed" ? ", and their sign-off is cleared" : ""}.`)) return;
     run(() => api.put(`/appraisals/${a.id}/reopen`), "Reopened. The evaluator can change it now.");
   };
   const remove = async () => {
-    if (!confirm(`Delete ${a.employee_name}'s ${a.year} appraisal?\n\nAll its ratings and notes are lost. This cannot be undone.`)) return;
+    if (!confirm(`Delete ${a.employee_name}'s ${a.review_name || `${a.year} review`}?\n\nAll its ratings and notes are lost. This cannot be undone.`)) return;
     const ok = await run(() => api.del(`/appraisals/${a.id}`));
     if (ok) navigate("/appraisals");
   };
@@ -200,14 +205,14 @@ export default function Appraisal() {
   const ask = can.self
     ? "Give yourself a rating from 1 to 5 on each item. Only you can see it until you send it to your evaluator."
     : can.evaluate
-      ? `Rate ${a.employee_name} from 1 to 5 on each item and write the three boxes below. ${a.employee_name} sees it only after you send it.`
+      ? `Rate ${a.employee_name} from 1 to 5 on each item and write the three boxes below${a.eval_type === "probationary" ? ", then give your recommendation" : ""}. ${a.employee_name} sees it only after you send it.`
       : can.sign
-        ? "Read your appraisal, add a comment if you wish, and sign it off at the bottom."
+        ? "Read your review, add a comment if you wish, and sign it off at the bottom."
         : null;
 
   return (
     <div className="apr-page">
-      <Link to="/appraisals" className="link-btn">← Annual Appraisal</Link>
+      <Link to="/appraisals" className="link-btn">← Performance Review</Link>
       <div className="page-header" style={{ marginTop: 12 }}>
         <div>
           <h1>Employee Performance Evaluation — {a.form_name}</h1>
@@ -236,7 +241,7 @@ export default function Appraisal() {
           <div><dt>Job title</dt><dd>{a.job_title || a.form_name}</dd></div>
           <div><dt>Evaluator name</dt><dd>{a.evaluated_by_name || a.evaluator_name || "HR / Admin"}</dd></div>
           <div><dt>Date of review</dt><dd>{a.evaluated_at ? formatDateTime(a.evaluated_at) : "—"}</dd></div>
-          <div><dt>Evaluation type</dt><dd>Annual Review · {a.year}</dd></div>
+          <div><dt>Evaluation type</dt><dd>{a.eval_type_label || "Annual Review"}{a.title ? `: ${a.title}` : ` · ${a.year}`}</dd></div>
           <div>
             <dt>Due date</dt>
             <dd>
@@ -359,6 +364,44 @@ export default function Appraisal() {
         </>
       )}
 
+      {a.eval_type === "probationary" && seeMgr && (
+        <div className="card apr-rec" data-missing={can.evaluate && /recommendation|extend the probation/i.test(error) ? "1" : undefined}>
+          <h3 className="apr-h">Recommendation (probationary / regularization)</h3>
+          {can.evaluate ? (
+            <>
+              <div className="apr-rec-opts" role="radiogroup" aria-label="Recommendation">
+                {Object.entries(a.recommendation_options || {}).map(([k, l]) => (
+                  <label key={k} className="apr-typeopt" data-on={text.recommendation === k ? "1" : undefined} data-rec={k}>
+                    <input
+                      type="radio"
+                      name="recommendation"
+                      value={k}
+                      checked={text.recommendation === k}
+                      onChange={() => {
+                        setText((t) => ({ ...t, recommendation: k }));
+                        setDirty(true);
+                      }}
+                    />
+                    <span>{l}</span>
+                  </label>
+                ))}
+              </div>
+              <div className="form-row">
+                <label htmlFor="apr-rec-note">{text.recommendation === "extend" ? "How long to extend, and why (required)" : "Note (optional)"}</label>
+                <textarea id="apr-rec-note" rows={2} maxLength={500} value={text.recommendation_note} onChange={setT("recommendation_note")} />
+              </div>
+            </>
+          ) : a.recommendation_label ? (
+            <p className="apr-rec-result" data-rec={a.recommendation}>
+              <strong>{a.recommendation_label}</strong>
+              {a.recommendation_note && <span> — {a.recommendation_note}</span>}
+            </p>
+          ) : (
+            <p className="apr-unsigned">The evaluator has not given a recommendation yet.</p>
+          )}
+        </div>
+      )}
+
       <div className="card apr-signoff">
         <h3 className="apr-h">Acknowledgement & sign-off</h3>
         <div className="apr-sign-grid">
@@ -382,7 +425,7 @@ export default function Appraisal() {
         {can.sign ? (
           <div className="form-row">
             <label htmlFor="apr-comment">Your comment (optional)</label>
-            <textarea id="apr-comment" rows={3} maxLength={2000} value={text.comment} onChange={setT("comment")} placeholder="Anything you want on record about this appraisal" />
+            <textarea id="apr-comment" rows={3} maxLength={2000} value={text.comment} onChange={setT("comment")} placeholder="Anything you want on record about this review" />
           </div>
         ) : (
           a.employee_comment && (
@@ -586,7 +629,7 @@ function ChangeDialog({ a, onClose, onSaved }) {
   const save = async (e) => {
     e.preventDefault();
     if (!formLocked && f.form_id && Number(f.form_id) !== Number(a.form_id)) {
-      if (!confirm("Change the form? Any ratings already entered on this appraisal are cleared.")) return;
+      if (!confirm("Change the form? Any ratings already entered on this review are cleared.")) return;
     }
     setSaving(true);
     setError("");
@@ -610,7 +653,7 @@ function ChangeDialog({ a, onClose, onSaved }) {
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={save}>
-        <h2>Change {a.employee_name}'s appraisal</h2>
+        <h2>Change {a.employee_name}'s review</h2>
         {error && <div className="error-banner">{error}</div>}
         <div className="form-row">
           <label>Evaluator</label>

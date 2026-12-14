@@ -312,44 +312,128 @@ const ROLES = [
     }
   ),
   role(
-    "Quantity Surveyor / Cost Estimator",
-    ["quantity surveyor", "estimator", "cost estimator", "costing", "cost engineer", "cost controller", "cost control"],
+    "Quantity Surveyor",
+    ["quantity surveyor", "qs", "quantity surveying", "cost engineer", "cost controller", "cost control"],
     [
-      ["Estimating Accuracy", [
-        "Accurate Quantity Take-offs from Drawings and Specifications",
-        "Realistic Pricing of Materials, Labor, Equipment & Overhead",
-        "Estimates Close to Actual Cost After the Project",
+      ["Measurement & Quantities", [
+        "Accurate Quantity Take-offs and Bills of Quantities from Drawings",
+        "Measurement of Work Done On Site for Progress Billing",
+        "Reconciliation of Materials Delivered, Used and Left Over",
       ]],
-      ["Commercial Support", [
-        "Bills of Quantities & Estimates Delivered by the Bid Deadline",
-        "Supplier & Subcontractor Quotations Gathered and Compared",
-        "Variation Orders, Progress Billing & Final Accounts Prepared Correctly",
-        "Project Cost Monitoring & Cost-to-complete Reports",
+      ["Contract & Cost Control", [
+        "Variation Orders Priced, Supported and Submitted Promptly",
+        "Progress Billings and Final Accounts Prepared Correctly and on Time",
+        "Project Cost Monitoring, Cost-to-complete & Margin Reports",
+        "Subcontractor Measurement, Billing Checks & Retention",
       ]],
       ["Teamwork & Conduct", [
-        "Coordination with Sales, Design & Project Teams",
-        "Up-to-date Price Database & Market Price Tracking",
+        "Coordination with Project Engineers, Costing & Finance",
+        "Documentation Good Enough to Defend Every Claim",
+        "Confidentiality of Prices and Contract Terms",
+        "Attendance, Punctuality & Professional Conduct",
+      ]],
+    ],
+    {
+      summary:
+        "Measures and values the work so the company bills what it has earned, prices every change, and knows each project's true cost and margin.",
+      duties: [
+        "Do quantity take-offs and prepare bills of quantities from drawings and specifications",
+        "Measure work done on site and prepare progress billings with the project team",
+        "Price, document and submit variation orders and claims",
+        "Check subcontractor billings and keep track of retention",
+        "Monitor actual costs against the budget and report cost-to-complete and margin",
+        "Reconcile materials delivered, used and left over",
+        "Prepare the final account at project close-out",
+      ],
+      qualifications: [
+        "Graduate of Civil or Electrical Engineering, or Quantity Surveying",
+        "Experience in quantity surveying or contract administration for construction projects",
+        "Strong in Excel and reading drawings",
+        "Careful, organized and firm in negotiations",
+      ],
+    }
+  ),
+  role(
+    "Cost Estimator",
+    ["estimator", "cost estimator", "estimating", "costing", "costing engineer", "costing staff", "costing assistant", "costing analyst", "estimate engineer", "estimating engineer"],
+    [
+      ["Estimating Accuracy", [
+        "Complete Scope Captured from Drawings, Specs & RFQs (Nothing Missed)",
+        "Realistic Pricing of Materials, Labor, Equipment, Overhead & Contingency",
+        "Estimates Close to Actual Cost After the Project",
+      ]],
+      ["Output & Commercial Support", [
+        "Estimates and Quotations Finished Before the Bid Deadline",
+        "Supplier & Subcontractor Quotations Gathered and Compared",
+        "Clear Pricing Breakdowns, Assumptions & Exclusions for Sales",
+        "Up-to-date Price Database & Labor Productivity Rates",
+      ]],
+      ["Teamwork & Conduct", [
+        "Coordination with Sales, Design & Purchasing",
+        "Responsiveness to Revisions and Clarifications",
         "Confidentiality of Prices and Bids",
         "Attendance, Punctuality & Professional Conduct",
       ]],
     ],
     {
       summary:
-        "Prices the company's bids and keeps track of project costs so that jobs are won at a profit and stay profitable.",
+        "Prices the company's bids and quotations accurately, so jobs are won at a fair price and make the expected margin.",
       duties: [
-        "Do quantity take-offs from drawings and specifications",
-        "Prepare bills of quantities and cost estimates for quotations and bids",
+        "Study drawings, specifications and RFQs; list the full scope of work",
+        "Do quantity take-offs and build the cost estimate: materials, labor, equipment, overhead and contingency",
         "Get and compare quotations from suppliers and subcontractors",
-        "Keep a database of material, labor and equipment prices",
-        "Prepare variation orders, progress billings and final accounts with the project team",
-        "Monitor actual costs against the budget and report cost-to-complete",
-        "Keep prices and bid information confidential",
+        "Prepare the pricing breakdown, assumptions and exclusions for the quotation",
+        "Keep the price database and labor productivity rates up to date",
+        "Revise estimates quickly when the client changes the scope",
+        "Compare estimates with actual project costs and learn from the difference",
       ],
       qualifications: [
-        "Engineering graduate (Electrical, Civil or Mechanical) or Quantity Surveying",
-        "Experience in estimating or cost control for construction or electrical works",
+        "Graduate of Electrical, Civil or Mechanical Engineering, or a related course",
+        "Experience in estimating for construction or electrical works",
         "Strong in Excel; estimating software is an advantage",
         "Careful with numbers and deadlines",
+      ],
+    }
+  ),
+  role(
+    "Costing Supervisor",
+    ["costing supervisor", "costing manager", "costing head", "head of costing", "costing lead", "estimating supervisor", "estimating manager", "chief estimator", "costing and estimating"],
+    [
+      ["Costing Results", [
+        "Accuracy of Approved Estimates Against Actual Project Costs",
+        "Bids and Quotations Released on Time by the Team",
+        "Margins Protected: Pricing Discipline and Risk Allowances",
+      ]],
+      ["Review & Control", [
+        "Checking and Approval of Every Estimate Before Release",
+        "Price Database, Templates & Estimating Standards Kept Current",
+        "Workload Planning & Priorities Across Bids",
+        "Post-project Cost Reviews & Lessons Applied to New Estimates",
+      ]],
+      ["Leadership & Coordination", [
+        "Coaching and Appraising Estimators and Quantity Surveyors",
+        "Coordination with Sales, Projects, Purchasing & Management",
+        "Clear Pricing Recommendations to Management",
+        "Integrity & Confidentiality of Prices and Bids",
+      ]],
+    ],
+    {
+      summary:
+        "Leads the costing team: plans the bid workload, checks and approves every estimate, and keeps the company's pricing accurate and profitable.",
+      duties: [
+        "Plan and assign the team's estimating work and keep bids on schedule",
+        "Check and approve estimates and quotations before they go to Sales or the client",
+        "Set pricing rules, mark-ups and risk allowances with management",
+        "Keep the price database, templates and estimating standards up to date",
+        "Compare estimates with actual project costs and correct the team's methods",
+        "Advise management on pricing strategy for important bids",
+        "Coach, guide and appraise Cost Estimators and Quantity Surveyors",
+      ],
+      qualifications: [
+        "Licensed Engineer (PRC), Electrical or Civil preferred",
+        "Several years in estimating or quantity surveying, with experience leading others",
+        "Expert in Excel and estimating methods",
+        "Sound business judgement; keeps prices confidential",
       ],
     }
   ),

@@ -2270,9 +2270,23 @@ async function ensureAppraisals() {
       evaluated_at TEXT,
       signed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
       signed_at TEXT,
-      updated_at TEXT,
-      UNIQUE (employee_id, year)
+      updated_at TEXT
     )`);
+  // Performance reviews of several types. Annual and mid-year: one each per
+  // person per year. Probationary and special reviews can happen more than once.
+  await pool.query("ALTER TABLE appraisals ADD COLUMN IF NOT EXISTS eval_type TEXT NOT NULL DEFAULT 'annual'");
+  await pool.query("ALTER TABLE appraisals DROP CONSTRAINT IF EXISTS appraisals_eval_type_check");
+  await pool.query(
+    "ALTER TABLE appraisals ADD CONSTRAINT appraisals_eval_type_check CHECK (eval_type IN ('annual','midyear','probationary','special'))"
+  );
+  await pool.query("ALTER TABLE appraisals ADD COLUMN IF NOT EXISTS title TEXT");
+  // Probationary: the evaluator's recommendation (regularize / extend / end) and a note.
+  await pool.query("ALTER TABLE appraisals ADD COLUMN IF NOT EXISTS recommendation TEXT");
+  await pool.query("ALTER TABLE appraisals ADD COLUMN IF NOT EXISTS recommendation_note TEXT");
+  await pool.query("ALTER TABLE appraisals DROP CONSTRAINT IF EXISTS appraisals_employee_id_year_key");
+  await pool.query(
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_appraisals_periodic ON appraisals (employee_id, year, eval_type) WHERE eval_type IN ('annual','midyear')"
+  );
   // When the whole appraisal should be finished (signed off). Optional.
   await pool.query("ALTER TABLE appraisals ADD COLUMN IF NOT EXISTS due_date TEXT");
   // The employee's certification, word for word, as they agreed to it when sending.
@@ -2291,6 +2305,23 @@ async function ensureAppraisals() {
   await pool.query("ALTER TABLE employee_job_notes ADD COLUMN IF NOT EXISTS id SERIAL");
   await pool.query("CREATE INDEX IF NOT EXISTS idx_appraisals_year ON appraisals (year)");
   await pool.query("CREATE INDEX IF NOT EXISTS idx_appraisals_evaluator ON appraisals (evaluator_id)");
+  // "Quantity Surveyor / Cost Estimator" became three roles: Quantity Surveyor,
+  // Cost Estimator and Costing Supervisor. The combined form is renamed to
+  // Quantity Surveyor and given its own criteria and description, but only
+  // while nobody has edited it (updated_by IS NULL); an edited one is left alone.
+  {
+    const { DEFAULT_FORMS } = require("./services/appraisalForms");
+    const { DEFAULT_JOB_DESCRIPTIONS } = require("./services/jobDescriptions");
+    const qs = DEFAULT_FORMS.find((f) => f.name === "Quantity Surveyor");
+    const taken = await pool.query("SELECT 1 FROM appraisal_forms WHERE name = 'Quantity Surveyor'");
+    if (qs && taken.rowCount === 0) {
+      await pool.query(
+        `UPDATE appraisal_forms SET name = $1, subtitle = $2, job_titles = $3, sections = $4, job_description = $5
+          WHERE name = 'Quantity Surveyor / Cost Estimator' AND updated_by IS NULL`,
+        [qs.name, qs.subtitle, JSON.stringify(qs.job_titles), JSON.stringify(qs.sections), JSON.stringify(DEFAULT_JOB_DESCRIPTIONS[qs.name])]
+      );
+    }
+  }
   // Built-in role forms. Each is added once, ever: the names already added are
   // remembered, so a role HR deletes stays deleted, while a role added to the
   // defaults in a later version still reaches an existing database.
@@ -2340,5 +2371,8 @@ async function backfillPaidInvoiceReceipts() {
   );
   if (rowCount > 0) console.log(`Recorded ${rowCount} payment(s) for statements marked paid before payments were tracked`);
 }
+
+// Rerun by the appraisal tests to check the upgrade of an older database.
+db.ensureAppraisals = ensureAppraisals;
 
 module.exports = db;

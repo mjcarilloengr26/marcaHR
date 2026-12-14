@@ -122,7 +122,7 @@ function JobDescriptionDialog({ employeeId, mine, onClose }) {
                 {data.can_edit && (
                   <>
                     {" "}
-                    Add one under <Link to="/appraisals/forms" onClick={onClose}>Annual Appraisal → Forms by role</Link>
+                    Add one under <Link to="/appraisals/forms" onClick={onClose}>Performance Review → Forms by role</Link>
                     {job.role ? "." : ", or write this person's duties below."}
                   </>
                 )}

@@ -17,8 +17,9 @@ export const NAV_ITEMS = [
   { to: "/leave", label: "Leave", icon: "🌴", roles: ["admin", "hr", "employee"] },
   { to: "/attendance", label: "Attendance", icon: "⏱️", roles: ["admin", "hr", "employee"] },
   { to: "/payroll", label: "Payroll", icon: "💵", roles: ["admin", "hr", "employee"] },
-  { to: "/performance", label: "Performance", icon: "📈", roles: ["admin", "hr", "employee"] },
-  { to: "/appraisals", label: "Annual Appraisal", icon: "📝", roles: ["admin", "hr", "employee"] },
+  // Performance Review: annual, mid-year, probationary and special reviews
+  // (it took over the old Performance page and Annual Appraisal).
+  { to: "/appraisals", label: "Performance Review", icon: "📈", roles: ["admin", "hr", "employee"] },
   { to: "/assets", label: "Company Assets", icon: "💼", roles: ["admin", "hr", "employee"] },
 
   { section: "Collaboration", icon: "🤝", roles: ["admin", "hr", "employee"] },
