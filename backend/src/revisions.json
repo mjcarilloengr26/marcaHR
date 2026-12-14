@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-14T12:56:49.340Z",
-   "subject": "Performance Review: merge annual appraisal and performance; review types (annual, mid-year, probationary with recommendation, special); Cost Estimator and Costing Supervisor roles\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-14T15:57:02.304Z",
+   "subject": "Leaderboard and year-end awards; Trainee role; remove old Performance page\n\n- Leaderboard: yearly scores from performance review, attendance (clock-ins,\n  holiday calendar, approved leave, grace), manager's assessment (1-5 on\n  editable criteria) and extended hours (overtime window, Saturday/Sunday\n  and holiday work); weights per year; suggested winners; publish/withdraw\n  awards; Excel export\n- Award categories with their own criteria; managers nominate and rate\n- Employee of the Year and other main awards listed under Awards & recognition\n- Holiday calendar with Philippine national holidays preset\n- Award badges for a year on the leaderboard, profile, overview and list\n- Trainee job description and review form\n- Old Performance page and /api/performance removed (tables kept)\n- Quick guide: leaderboard and performance guides, stable menu order,\n  no bounce back to the guide's page\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "eeafe06",
+   "date": "2026-12-14T20:56:50+08:00",
+   "subject": "Performance Review: merge annual appraisal and performance; review types (annual, mid-year, probationary with recommendation, special); Cost Estimator and Costing Supervisor roles"
   },
   {
    "commit": "e9e438b",

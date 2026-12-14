@@ -7,6 +7,7 @@ import DecimalInput from "../components/DecimalInput";
 import CardHead from "../components/CardHead";
 import { EmployeeRatingsCard } from "../components/Appraisal";
 import { JobDescriptionButton } from "../components/JobDescription";
+import AwardBadges from "../components/AwardBadges";
 
 // Matches the register: only "active" means the company's property is still out.
 const ASSET_STATUS_BADGE = { active: "active", returned: "approved", replaced: "draft" };
@@ -127,6 +128,7 @@ export default function EmployeeDetail() {
           <div>
             <h1>{employee.first_name} {employee.last_name}</h1>
             <p className="subtitle">{employee.position || "—"} · {employee.department_name || "No department"}</p>
+            <AwardBadges employeeId={employee.id} />
           </div>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

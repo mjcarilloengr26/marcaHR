@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
@@ -83,7 +83,9 @@ export default function QuickGuide() {
   }, [user]);
 
   const guide = openId ? guideById(openId) : null;
-  const steps = stepsFor(guide, role);
+  // Read once per guide: the menu does not move while a guide is open.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const steps = useMemo(() => inMenuOrder(stepsFor(guide, role)), [openId, role]);
 
   // The whole thing, launcher included, exists only for somebody signed in.
   if (!user) return null;
@@ -150,6 +152,29 @@ function openDrawerFor(el) {
   return false;
 }
 
+// Steps that point at menu links, put in the order the menu shows them. Admins
+// can rearrange the menu (Administration > Menu Order), and a tour written in
+// one fixed order would then jump up and down it — on a phone, scrolling the
+// drawer back and forth. Other steps keep their places.
+function inMenuOrder(steps) {
+  const hrefs = [...document.querySelectorAll(".sidebar nav a[href]")].map((a) => a.getAttribute("href"));
+  if (!hrefs.length) return steps;
+  const hrefOf = (s) => (s.target || "").match(/^a\[href="([^"]+)"\]$/)?.[1] || null;
+  const slots = [];
+  const menuSteps = [];
+  steps.forEach((s, i) => {
+    const h = hrefOf(s);
+    if (h && hrefs.includes(h)) {
+      slots.push(i);
+      menuSteps.push(s);
+    }
+  });
+  menuSteps.sort((a, b) => hrefs.indexOf(hrefOf(a)) - hrefs.indexOf(hrefOf(b)));
+  const out = [...steps];
+  slots.forEach((slot, k) => (out[slot] = menuSteps[k]));
+  return out;
+}
+
 function GuideOverlay({ guide, steps, index, role, onIndex, onStart, onClose }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -157,10 +182,23 @@ function GuideOverlay({ guide, steps, index, role, onIndex, onStart, onClose }) 
   const last = index === steps.length - 1;
   const [rect, setRect] = useState(null);
 
-  // Open the step's page first: the target cannot be found until it is there.
+  // Open the step's page when the step starts: the target cannot be found
+  // until it is there. Only then — after that the page is the person's. This
+  // used to run again on every change of address, so while the clock-in step
+  // was showing, pressing Payroll in the menu bounced straight back to
+  // Attendance. Now, if they follow a link away from the step's page, the
+  // guide steps aside instead of dragging them back.
+  const reached = useRef(false);
   useEffect(() => {
     if (step.route && location.pathname !== step.route) navigate(step.route);
-  }, [step.route, location.pathname, navigate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!step.route) return;
+    if (location.pathname === step.route) reached.current = true;
+    else if (reached.current) onClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname]);
 
   // Follow the target, and ring it only once it has stopped moving.
   //

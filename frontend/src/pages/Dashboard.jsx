@@ -8,6 +8,7 @@ import StatTile from "../components/StatTile";
 import CardHead from "../components/CardHead";
 import { MyAppraisalCard, fmtScore } from "../components/Appraisal";
 import { JobDescriptionButton } from "../components/JobDescription";
+import AwardBadges from "../components/AwardBadges";
 
 export default function Dashboard() {
   const { money } = useAppSettings();
@@ -34,6 +35,7 @@ export default function Dashboard() {
         <div>
           <h1>Welcome{employee ? `, ${employee.first_name}` : ""}</h1>
           <p className="subtitle">Here's what's happening today.</p>
+          {user.employee_id && <AwardBadges employeeId={user.employee_id} />}
         </div>
         {user.employee_id && <JobDescriptionButton mine />}
       </div>
@@ -51,7 +53,7 @@ export default function Dashboard() {
           <StatTile
             icon="star"
             tone="violet"
-            value={apr?.latest ? `${fmtScore(apr.latest.final_score)}/5` : stats.latestReview ? `${stats.latestReview.rating}/5` : "—"}
+            value={apr?.latest ? `${fmtScore(apr.latest.final_score)}/5` : "—"}
             label={apr?.latest ? `Performance rating · ${apr.latest.rating_band}` : "Latest performance rating"}
           />
         </div>

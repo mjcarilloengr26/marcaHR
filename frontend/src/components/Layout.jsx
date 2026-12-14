@@ -173,7 +173,17 @@ export default function Layout({ children }) {
   const { t } = useAppSettings();
   const [logoData, setLogoData] = useState(null);
   const [companyName, setCompanyName] = useState("MARCA GROUP");
-  const [navOrder, setNavOrder] = useState({});
+  // Starts from the order this browser saw last time, so the menu is drawn in
+  // its final arrangement straight away. Starting empty drew the default order
+  // and reshuffled it when the saved order arrived a moment later — and a link
+  // moving under a finger is a tap on the wrong page.
+  const [navOrder, setNavOrder] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("marca.navOrder") || "{}") || {};
+    } catch {
+      return {};
+    }
+  });
 
   // Admin-defined menu order (Administration > Menu Order). Re-fetched on
   // "menu-order-updated" so a save is reflected in this sidebar immediately
@@ -182,7 +192,15 @@ export default function Layout({ children }) {
     const loadOrder = () =>
       api
         .get("/nav-order")
-        .then((rows) => setNavOrder(Object.fromEntries(rows.map((r) => [r.item_key, r.position]))))
+        .then((rows) => {
+          const order = Object.fromEntries(rows.map((r) => [r.item_key, r.position]));
+          setNavOrder(order);
+          try {
+            localStorage.setItem("marca.navOrder", JSON.stringify(order));
+          } catch {
+            // Storage blocked: the menu loads as it did before.
+          }
+        })
         .catch(() => {});
     loadOrder();
     window.addEventListener("menu-order-updated", loadOrder);

@@ -439,6 +439,10 @@ function cleanForm(body) {
 // The form whose job-title word matches the employee's position. The longest
 // match wins, so "Sales Engineer" picks Sales Engineer rather than a shorter
 // word that also happens to appear in it.
+// Words that say the person is still learning. When a job title has one, it
+// decides the form over the trade.
+const TRAINEE_WORDS = new Set(["trainee", "trainees", "intern", "interns", "ojt", "apprentice", "apprentices"]);
+
 function matchForm(position, forms) {
   const p = ` ${String(position || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
   if (!p.trim()) return null;
@@ -448,9 +452,19 @@ function matchForm(position, forms) {
     for (const word of form.job_titles || []) {
       const w = String(word).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
       if (!w) continue;
-      // Whole words only ("admin" must not match "badminton"), but a word may
-      // be the start of a longer one ("electrician" in "electricians").
-      if (p.includes(` ${w}`) && (!best || w.length > best.len)) best = { form, len: w.length };
+      let score;
+      if (TRAINEE_WORDS.has(w)) {
+        // A trainee word must be a whole word ("intern" is not "internal")
+        // and it outranks the trade: "Electrician Trainee" is a trainee.
+        if (!p.includes(` ${w} `)) continue;
+        score = 1000 + w.length;
+      } else {
+        // Whole words only ("admin" must not match "badminton"), but a word may
+        // be the start of a longer one ("electrician" in "electricians").
+        if (!p.includes(` ${w}`)) continue;
+        score = w.length;
+      }
+      if (!best || score > best.len) best = { form, len: score };
     }
   }
   return best ? best.form : null;

@@ -18,7 +18,6 @@ const attendanceRoutes = require("./routes/attendance.routes");
 const backupsRoutes = require("./routes/backups.routes");
 const dtrRoutes = require("./routes/dtr.routes");
 const payrollRoutes = require("./routes/payroll.routes");
-const performanceRoutes = require("./routes/performance.routes");
 const dashboardRoutes = require("./routes/dashboard.routes");
 const usersRoutes = require("./routes/users.routes");
 const boardRoutes = require("./routes/board.routes");
@@ -107,7 +106,6 @@ app.use("/api/attendance", attendanceRoutes);
 app.use("/api/backups", backupsRoutes);
 app.use("/api/dtr", dtrRoutes);
 app.use("/api/payroll", payrollRoutes);
-app.use("/api/performance", performanceRoutes);
 app.use("/api/assets", require("./routes/assets.routes"));
 app.use("/api/asset-requests", require("./routes/assetRequests.routes"));
 app.use("/api/asset-returns", require("./routes/assetReturns.routes"));
@@ -150,6 +148,7 @@ app.use("/api/exchange-rate", exchangeRateRoutes);
 app.use("/api/guide", require("./routes/guide.routes"));
 app.use("/api/system", require("./routes/system.routes"));
 app.use("/api/appraisals", require("./routes/appraisals.routes"));
+app.use("/api/leaderboard", require("./routes/leaderboard.routes"));
 
 // Reports which build is actually answering. Unauthenticated on purpose: it
 // carries no data, only the commit, and without it there is no way from

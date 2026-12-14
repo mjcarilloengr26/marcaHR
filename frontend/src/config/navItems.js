@@ -20,6 +20,10 @@ export const NAV_ITEMS = [
   // Performance Review: annual, mid-year, probationary and special reviews
   // (it took over the old Performance page and Annual Appraisal).
   { to: "/appraisals", label: "Performance Review", icon: "📈", roles: ["admin", "hr", "employee"] },
+  // Leaderboard: the year's scores (performance, attendance, manager's
+  // assessment, extended hours) and the year-end awards. Staff see their own
+  // scorecard and the published awards.
+  { to: "/leaderboard", label: "Leaderboard", icon: "🏆", roles: ["admin", "hr", "employee"] },
   { to: "/assets", label: "Company Assets", icon: "💼", roles: ["admin", "hr", "employee"] },
 
   { section: "Collaboration", icon: "🤝", roles: ["admin", "hr", "employee"] },
@@ -88,8 +92,8 @@ export function applyNavOrder(items = NAV_ITEMS, orderByKey = {}) {
   for (const g of groups) {
     if (g.sectionItem) out.push(g.sectionItem);
     const sorted = [...g.links].sort((a, b) => {
-      const pa = orderByKey[a.to];
-      const pb = orderByKey[b.to];
+      const pa = posOf(orderByKey, a.to);
+      const pb = posOf(orderByKey, b.to);
       if (pa == null && pb == null) return 0;
       if (pa == null) return 1;
       if (pb == null) return -1;
@@ -99,3 +103,9 @@ export function applyNavOrder(items = NAV_ITEMS, orderByKey = {}) {
   }
   return out;
 }
+
+// A link that moved to a new address keeps the place saved for its old one,
+// until an admin saves the menu order again: Performance Review took over
+// /performance, and the saved order still names that.
+const FORMER_KEYS = { "/appraisals": "/performance" };
+const posOf = (orderByKey, to) => orderByKey[to] ?? (FORMER_KEYS[to] ? orderByKey[FORMER_KEYS[to]] : undefined);

@@ -2208,6 +2208,7 @@ function runMigrations() {
       .then(() => ensureCustomerLinks())
       .then(() => ensureLoginNotice())
       .then(() => ensureAppraisals())
+      .then(() => ensureAwards())
       .then(() => backfillPaidInvoiceReceipts());
 }
 
@@ -2370,6 +2371,106 @@ async function backfillPaidInvoiceReceipts() {
        AND NOT EXISTS (SELECT 1 FROM invoice_receipts r WHERE r.invoice_id = i.id)`
   );
   if (rowCount > 0) console.log(`Recorded ${rowCount} payment(s) for statements marked paid before payments were tracked`);
+}
+
+// Leaderboard and year-end awards — see services/leaderboard.js.
+// award_settings: one year's weights, grace minutes and manager criteria.
+// award_ratings: the manager's assessment of one person for one year.
+// holidays: the company holiday calendar (not expected days; working one counts
+//   as extended hours).
+// award_categories: awards HR made up, each with its own criteria; managers
+//   nominate people and rate them on those (award_category_ratings).
+// awards: what HR has published, one row per winner. award_key is a built-in
+//   award or "custom:<category id>"; a department award names its department
+//   in label. A published award shows as a badge for a year.
+async function ensureAwards() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS award_settings (
+      id SERIAL PRIMARY KEY,
+      year INTEGER NOT NULL UNIQUE,
+      perf_weight INTEGER NOT NULL DEFAULT 40 CHECK (perf_weight BETWEEN 0 AND 100),
+      att_weight INTEGER NOT NULL DEFAULT 25 CHECK (att_weight BETWEEN 0 AND 100),
+      mgr_weight INTEGER NOT NULL DEFAULT 20 CHECK (mgr_weight BETWEEN 0 AND 100),
+      extra_weight INTEGER NOT NULL DEFAULT 15 CHECK (extra_weight BETWEEN 0 AND 100),
+      grace_minutes INTEGER NOT NULL DEFAULT 10 CHECK (grace_minutes BETWEEN 0 AND 120),
+      show_ranking BOOLEAN NOT NULL DEFAULT false,
+      criteria TEXT,
+      updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      updated_at TEXT
+    )`);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS award_ratings (
+      id SERIAL PRIMARY KEY,
+      year INTEGER NOT NULL,
+      employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+      ratings TEXT NOT NULL DEFAULT '{}',
+      comment TEXT,
+      rated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      rated_at TEXT,
+      UNIQUE (year, employee_id)
+    )`);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS holidays (
+      id SERIAL PRIMARY KEY,
+      date TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'regular' CHECK (kind IN ('regular','special')),
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+    )`);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS award_categories (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE,
+      icon TEXT,
+      description TEXT,
+      criteria TEXT NOT NULL DEFAULT '[]',
+      active BOOLEAN NOT NULL DEFAULT true,
+      position INTEGER NOT NULL DEFAULT 0,
+      updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      updated_at TEXT
+    )`);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS award_category_seeds (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE,
+      seeded_at TEXT
+    )`);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS award_category_ratings (
+      id SERIAL PRIMARY KEY,
+      year INTEGER NOT NULL,
+      category_id INTEGER NOT NULL REFERENCES award_categories(id) ON DELETE CASCADE,
+      employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+      ratings TEXT NOT NULL DEFAULT '{}',
+      comment TEXT,
+      rated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      rated_at TEXT,
+      UNIQUE (year, category_id, employee_id)
+    )`);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS awards (
+      id SERIAL PRIMARY KEY,
+      year INTEGER NOT NULL,
+      award_key TEXT NOT NULL,
+      label TEXT,
+      employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+      citation TEXT,
+      published_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      published_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+    )`);
+  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS uq_awards_winner ON awards (year, award_key, COALESCE(label, ''), employee_id)");
+  // Sample categories, each added once ever: one HR deletes stays deleted.
+  const { DEFAULT_CATEGORIES } = require("./services/leaderboard");
+  const seeded = new Set((await pool.query("SELECT name FROM award_category_seeds")).rows.map((r) => r.name));
+  for (const [i, c] of DEFAULT_CATEGORIES.entries()) {
+    if (seeded.has(c.name)) continue;
+    await pool.query(
+      "INSERT INTO award_categories (name, icon, description, criteria, position) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (name) DO NOTHING",
+      [c.name, c.icon, c.description, JSON.stringify(c.criteria), i + 1]
+    );
+    await pool.query("INSERT INTO award_category_seeds (name, seeded_at) VALUES ($1, to_char(now(), 'YYYY-MM-DD HH24:MI:SS')) ON CONFLICT (name) DO NOTHING", [c.name]);
+  }
 }
 
 // Rerun by the appraisal tests to check the upgrade of an older database.

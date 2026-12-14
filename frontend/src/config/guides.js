@@ -33,7 +33,7 @@ export const GUIDES = [
   {
     id: "tour",
     title: "Find your way around",
-    summary: "The sidebar: attendance, leave, payslips, expenses and where your own records live.",
+    summary: "The menu: leave, attendance, payslips, performance review, the leaderboard, expenses and where your own records live.",
     keywords: ["around", "overview", "menu", "sidebar", "where is", "what can i do", "navigate", "home", "dashboard", "first time", "new"],
     steps: [
       {
@@ -43,6 +43,16 @@ export const GUIDES = [
       { target: 'a[href="/attendance"]', title: "Attendance", text: "Clock in when you start and out when you finish. Your location is recorded with each punch." },
       { target: 'a[href="/leave"]', title: "Leave", text: "File leave and follow whether it was approved. Your remaining balance is shown as you file." },
       { target: 'a[href="/payroll"]', title: "Payroll", text: "Your payslips, period by period." },
+      {
+        target: 'a[href="/appraisals"]',
+        title: "Performance Review",
+        text: "Your reviews — annual, mid-year, probationary and special. Rate yourself when one starts, then read and sign off your evaluator's rating.",
+      },
+      {
+        target: 'a[href="/leaderboard"]',
+        title: "Leaderboard",
+        text: "Your year's scorecard — performance, attendance, your manager's assessment and extended hours — and the year-end awards.",
+      },
       { target: 'a[href="/expenses"]', title: "Expenses", text: "Claim what you spent, and liquidate a cash advance with receipts." },
       { target: 'a[href="/cash-advances"]', title: "Cash Advances", text: "Ask for money up front for a job, and see what is still to account for." },
       { target: 'a[href="/board"]', title: "Task Board", text: "What you and the team are working on." },
@@ -116,6 +126,73 @@ export const GUIDES = [
     summary: "Open a payslip for a pay period and download it.",
     keywords: ["payslip", "payslips", "payroll", "salary", "pay", "wage", "net pay", "deduction", "sss", "philhealth", "pagibig", "13th month"],
     steps: [{ route: "/payroll", title: "Your payslips", text: "Each pay period shows your gross, the deductions and your net. Older periods are under Past records." }],
+  },
+  {
+    id: "performance",
+    title: "Your performance review",
+    summary: "Rate yourself, read your evaluator's rating and sign it off; see your job description.",
+    keywords: ["performance", "performance review", "review", "appraisal", "appraisals", "my appraisal", "my review", "my rating", "my evaluation", "evaluation", "evaluate", "rating", "rate myself", "self assessment", "self-assessment", "sign off", "regularization", "regular", "probation", "probationary", "mid-year", "annual review", "kpi", "job description", "duties", "certification"],
+    steps: [
+      {
+        route: "/appraisals",
+        title: "Performance Review",
+        text: "Your reviews are here: annual, mid-year, probationary (regularization) and special. One waiting for you is at the top, under Waiting for you.",
+      },
+      {
+        route: "/appraisals",
+        roles: ["admin", "hr"],
+        target: '[data-tour="start-review"]',
+        title: "Start a review",
+        text: "Choose the type and the employee — the form for their job title is picked for you. Start for everyone runs the annual or mid-year round in one go.",
+      },
+      {
+        title: "Rate yourself",
+        text: "Give yourself 1 to 5 on each item, add notes if you like, tick the certification at the bottom and send it to your evaluator. Nobody sees it until you send it.",
+      },
+      {
+        title: "Read and sign off",
+        text: "When your evaluator sends their rating, read it, add a comment if you see something differently, and sign it off. Signing means you have read it, not that you agree with every score.",
+      },
+      {
+        route: "/",
+        target: '[data-tour="job-description"]',
+        title: "Your job description",
+        text: "What your role is for, its duties and qualifications, and anything HR added for you alone.",
+      },
+    ],
+  },
+  {
+    id: "leaderboard",
+    title: "Leaderboard and awards",
+    summary: "Your year's scorecard, the year-end awards and badges; managers rate and nominate.",
+    keywords: ["leaderboard", "leader board", "award", "awards", "year-end award", "year end award", "employee of the year", "recognition", "ranking", "rank", "my rank", "my score", "scorecard", "badge", "badges", "nominate", "nomination", "rate my team", "manager rating", "holiday calendar", "holidays", "worked on holiday", "sunday work", "extended hours", "most dedicated", "perfect attendance"],
+    steps: [
+      {
+        route: "/leaderboard",
+        title: "Leaderboard",
+        text: "Each year everyone is scored out of 100 on four things: the performance review, attendance and punctuality, the manager's assessment, and extended hours — overtime and work on Saturdays, Sundays and holidays. These are the basis of the year-end awards.",
+      },
+      {
+        route: "/leaderboard/awards",
+        title: "Awards and badges",
+        text: "The awards HR has published, with why each was won. A winner's award shows as a badge beside their name for a year.",
+      },
+      {
+        route: "/leaderboard/holidays",
+        title: "Holiday calendar",
+        text: "The company's holidays for the year. They are not counted as working days, and working one counts in your favour as extended hours.",
+      },
+      {
+        title: "If people report to you",
+        text: "Open Ratings & nominations to rate each of your people 1 to 5 on initiative, accuracy, skills, loyalty and the rest, and to nominate them for awards such as Safety Champion.",
+      },
+      {
+        route: "/leaderboard",
+        roles: ["admin", "hr"],
+        title: "Publishing the awards",
+        text: "Standings ranks everyone. Under Awards, the suggested winners are worked out from the numbers — check them, add a citation and publish. Award categories, the weights and the holiday calendar are yours to set.",
+      },
+    ],
   },
   {
     id: "assets",

@@ -13,7 +13,7 @@ export function JobDescriptionButton({ employeeId, mine, className = "btn btn-se
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={className} onClick={() => setOpen(true)}>
+      <button type="button" className={className} data-tour={mine ? "job-description" : undefined} onClick={() => setOpen(true)}>
         📄 View Job Description
       </button>
       {open && <JobDescriptionDialog employeeId={employeeId} mine={mine} onClose={() => setOpen(false)} />}

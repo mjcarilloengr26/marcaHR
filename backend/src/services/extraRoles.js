@@ -895,6 +895,51 @@ const ROLES = [
       ],
     }
   ),
+  // --- trainees ---------------------------------------------------------------
+  // "Trainee", "intern", "OJT" and "apprentice" outrank the trade in a job
+  // title, so an "Electrician Trainee" is rated as a trainee (see matchForm).
+  role(
+    "Trainee",
+    ["trainee", "intern", "ojt", "on the job trainee", "apprentice", "management trainee", "engineering trainee", "student trainee"],
+    [
+      ["Learning & Skills", [
+        "Learns the Assigned Tasks, Tools and Procedures Quickly",
+        "Applies What Was Taught Correctly, With Less Supervision Over Time",
+        "Basic Technical Knowledge of the Trade or Department",
+      ]],
+      ["Work Quality & Safety", [
+        "Completes Assigned Tasks Accurately and on Time",
+        "Follows Safety Rules, Wears PPE and Reports Hazards",
+        "Takes Care of Tools, Equipment and Materials",
+        "Keeps the Training Logbook / Daily Report Complete",
+      ]],
+      ["Attitude & Conduct", [
+        "Initiative, Curiosity and Willingness to Ask Questions",
+        "Accepts Feedback and Corrects Mistakes",
+        "Teamwork and Respect for Supervisors and Co-workers",
+        "Attendance, Punctuality & Company Rules",
+      ]],
+    ],
+    {
+      summary:
+        "Learns the work of a department or trade under the guidance of a supervisor or mentor, building the skills and habits needed to work on their own.",
+      duties: [
+        "Follow the training plan and complete the tasks assigned by the supervisor or mentor",
+        "Assist engineers, technicians or staff in their daily work",
+        "Learn and follow company procedures, quality standards and safety rules",
+        "Wear the required PPE and report hazards, incidents and near misses",
+        "Take care of tools, equipment and materials entrusted to them",
+        "Keep a training logbook or daily report of work done and lessons learned",
+        "Ask questions, accept feedback and apply it to the next task",
+      ],
+      qualifications: [
+        "Graduate or student of a related course (engineering, technical-vocational, business), or a TESDA trainee",
+        "For OJT / interns: endorsement or training agreement from the school",
+        "Willing to learn, follow instructions and work on site when assigned",
+        "Physically fit for field work where the role requires it",
+      ],
+    }
+  ),
 ];
 
 // As forms (same shape as DEFAULT_FORMS) and as { name: jd }.

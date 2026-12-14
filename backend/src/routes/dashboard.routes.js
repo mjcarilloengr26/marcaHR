@@ -18,22 +18,18 @@ router.get(
     if (req.user.role === "employee") {
       const employeeId = req.user.employee_id;
       const today = new Date().toISOString().slice(0, 10);
-      const [pendingLeaveRow, todayAttendance, latestReview] = await Promise.all([
+      const [pendingLeaveRow, todayAttendance] = await Promise.all([
         db.prepare("SELECT COUNT(*) AS c FROM leave_requests WHERE employee_id = ? AND status = 'pending'").get(employeeId),
         db.prepare("SELECT * FROM attendance WHERE employee_id = ? AND date = ?").get(employeeId, today),
-        db
-          .prepare(
-            `SELECT r.*, rc.name AS cycle_name FROM performance_reviews r
-         JOIN review_cycles rc ON rc.id = r.cycle_id
-         WHERE r.employee_id = ? AND r.status != 'draft' ORDER BY r.created_at DESC LIMIT 1`
-          )
-          .get(employeeId),
       ]);
       return res.json({
         role: "employee",
         pendingLeave: pendingLeaveRow.c,
         todayAttendance: todayAttendance || null,
-        latestReview: latestReview || null,
+        // The old Performance page is gone; ratings now come from Performance
+        // Review (/api/appraisals/my-rating). Kept as null for a website still
+        // on the previous build during a deploy.
+        latestReview: null,
       });
     }
 

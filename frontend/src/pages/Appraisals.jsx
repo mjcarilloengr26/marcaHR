@@ -153,7 +153,7 @@ export default function Appraisals() {
         {isHr && tab === "list" && (
           <div className="apr-head-actions">
             <button className="btn btn-secondary" onClick={() => setBulk(true)}>Start for everyone</button>
-            <button className="btn" onClick={() => setStarting(true)}>+ Start review</button>
+            <button className="btn" data-tour="start-review" onClick={() => setStarting(true)}>+ Start review</button>
           </div>
         )}
       </div>

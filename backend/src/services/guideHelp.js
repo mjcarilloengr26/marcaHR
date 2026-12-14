@@ -23,7 +23,7 @@ const GUIDES = [
   {
     id: "tour",
     title: "Find your way around",
-    summary: "The sidebar: attendance, leave, payslips, expenses and where your own records live.",
+    summary: "The menu: leave, attendance, payslips, performance review, the leaderboard, expenses and where your own records live.",
     keywords: ["around", "overview", "menu", "sidebar", "where is", "what can i do", "navigate", "home", "dashboard", "first time", "new", "guide", "tour", "help", "how does this work"],
   },
   {
@@ -55,6 +55,18 @@ const GUIDES = [
     title: "See your payslips",
     summary: "Open a payslip for a pay period.",
     keywords: ["payslip", "payslips", "payroll", "salary", "pay", "wage", "net pay", "deduction", "sss", "philhealth", "pagibig", "13th month"],
+  },
+  {
+    id: "performance",
+    title: "Your performance review",
+    summary: "Rate yourself, read the evaluator's rating, sign it off; job description.",
+    keywords: ["performance", "performance review", "review", "appraisal", "appraisals", "my appraisal", "my review", "my rating", "my evaluation", "evaluation", "evaluate", "rating", "rate myself", "self assessment", "self-assessment", "sign off", "regularization", "regular", "probation", "probationary", "mid-year", "annual review", "kpi", "job description", "duties", "certification"],
+  },
+  {
+    id: "leaderboard",
+    title: "Leaderboard and awards",
+    summary: "Your scorecard, year-end awards and badges; managers rate and nominate.",
+    keywords: ["leaderboard", "leader board", "award", "awards", "year-end award", "year end award", "employee of the year", "recognition", "ranking", "rank", "my rank", "my score", "scorecard", "badge", "badges", "nominate", "nomination", "rate my team", "manager rating", "holiday calendar", "holidays", "worked on holiday", "sunday work", "extended hours", "most dedicated", "perfect attendance"],
   },
   {
     id: "assets",
@@ -107,12 +119,12 @@ function byKeywords(question) {
     guide_id: id,
     answer: guide
       ? `Let me show you: ${guide.title.toLowerCase()}.`
-      : "I could not find that one. Try asking about clocking in, filing leave, your payslip, an expense claim or a cash advance.",
+      : "I could not find that one. Try asking about clocking in, filing leave, your payslip, your performance review, an expense claim or a cash advance.",
     source: "rules",
   };
 }
 
-const SYSTEM = `You are the quick guide inside the MARCA GROUP staff portal, a company system where employees clock in and out, file leave, read their payslips, claim expenses and account for cash advances, and where admin and HR run payroll, sales, projects and reports.
+const SYSTEM = `You are the quick guide inside the MARCA GROUP staff portal, a company system where employees clock in and out, file leave, read their payslips, rate themselves in performance reviews, follow the leaderboard and year-end awards, claim expenses and account for cash advances, and where admin and HR run payroll, sales, projects and reports.
 
 A member of staff asks how to do something. Choose the ONE guide from the catalog that best answers it, and write a short, warm reply (at most 25 words) saying what you are about to show them. If nothing in the catalog fits, use guide_id "none" and say in one line what the portal can help with.
 

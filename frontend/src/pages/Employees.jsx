@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import { useSort } from "../hooks/useSort";
 import SortTh from "../components/SortTh";
+import AwardBadges from "../components/AwardBadges";
 import DecimalInput from "../components/DecimalInput";
 
 const emptyForm = {
@@ -108,7 +109,8 @@ export default function Employees() {
                 <td>
                   <Link to={`/employees/${e.id}`}>
                     {e.first_name} {e.last_name}
-                  </Link>
+                  </Link>{" "}
+                  <AwardBadges employeeId={e.id} compact />
                 </td>
                 <td>{e.email}</td>
                 <td>{e.department_name || "—"}</td>
