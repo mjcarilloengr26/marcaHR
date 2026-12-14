@@ -2419,6 +2419,44 @@ body.snapshot-tv .content {
 .dtr-progress:not(:has(ol)) { min-width: 180px; gap: 3px; }
 .dtr-older { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
-/* Attendance page: quick-access buttons and where they land (clear of the top bar). */
-.attendance-jump { display: flex; gap: 8px; flex-wrap: wrap; margin: -4px 0 16px; }
-.jump-target { scroll-margin-top: 80px; }
+/* Attendance page: sub-page tabs, a segmented control in the GLIDO style —
+   a tray with the current tab raised on a card-coloured pill. */
+.attendance-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  margin: -4px 0 16px;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 12px;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+}
+.attendance-tab {
+  min-height: 40px;
+  padding: 6px 18px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.attendance-tab:hover { color: var(--text); background: var(--hover-bg-subtle); }
+.attendance-tab[aria-selected="true"] {
+  background: var(--primary-light);
+  color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary), var(--shadow-sm);
+}
+.attendance-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+@media (max-width: 600px) {
+  .attendance-tabs { display: flex; flex-wrap: nowrap; width: 100%; }
+  .attendance-tab { flex: 1; justify-content: center; padding: 6px 6px; font-size: 14px; gap: 5px; }
+}

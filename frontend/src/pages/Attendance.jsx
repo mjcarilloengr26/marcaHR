@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client";
+import CardHead from "../components/CardHead";
 import { useAppSettings } from "../context/AppSettingsContext";
 import { useAuth } from "../context/AuthContext";
 import SelfieCleanupSettings from "../components/SelfieCleanupSettings";
@@ -122,7 +124,23 @@ export default function Attendance() {
   const [backupCount, setBackupCount] = useState(0);
   const [dtrBackupCount, setDtrBackupCount] = useState(0);
   const [savingFaceSetting, setSavingFaceSetting] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  // Three sub-pages, one at a time: /attendance (default), /attendance/dtr
+  // and, for admin, /attendance/settings. Each has its own address, so a
+  // reload, the back button or a shared link lands on the same one.
+  const navigate = useNavigate();
+  const { section } = useParams();
+  const tabs = [
+    { key: "attendance", label: "🕘 Attendance", path: "/attendance" },
+    { key: "dtr", label: "📄 DTRs", path: "/attendance/dtr" },
+    ...(user.role === "admin" ? [{ key: "settings", label: "⚙️ Settings", path: "/attendance/settings" }] : []),
+  ];
+  const tab = tabs.some((t) => t.key === section) ? section : "attendance";
+  // An address this user has no sub-page for (e.g. HR on /settings) goes to
+  // the default one, so the address and the page always agree.
+  useEffect(() => {
+    if (section && !tabs.some((t) => t.key === section)) navigate("/attendance", { replace: true });
+  }, [section]);
+  const showTab = (key) => navigate(tabs.find((t) => t.key === key).path);
   const fileInputRef = useRef(null);
 
   const load = () =>
@@ -175,7 +193,39 @@ export default function Attendance() {
   const currentRows = displayed.filter((r) => r.date >= cutoffStart);
   const pastRows = displayed.filter((r) => r.date < cutoffStart);
 
-  const jumpTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const settingsCards = (
+    <>
+      <div className="card">
+        <CardHead
+          icon="userCheck"
+          tone="violet"
+          title="Facial recognition"
+          subtitle={
+            faceRecognitionEnabled
+              ? "On — employees must attach a selfie that matches their profile photo to clock in or out."
+              : "Off — employees can clock in and out without a matching selfie."
+          }
+        >
+          <button
+            type="button"
+            className={`btn btn-sm${faceRecognitionEnabled ? " btn-secondary" : ""}`}
+            onClick={toggleFaceRecognition}
+            disabled={savingFaceSetting}
+          >
+            {savingFaceSetting ? "Saving…" : faceRecognitionEnabled ? "Turn off" : "Turn on"}
+          </button>
+        </CardHead>
+      </div>
+      {user.role === "admin" && <PhotoBackupCard kind="selfies" onBackedUp={() => setBackupCount((n) => n + 1)} />}
+      <SelfieCleanupSettings isAdmin={user.role === "admin"} refreshKey={backupCount} />
+      {user.role === "admin" && <PhotoBackupCard kind="dtr" onBackedUp={() => setDtrBackupCount((n) => n + 1)} />}
+      <ErrorBoundary label="DTR clean-up settings">
+        <Suspense fallback={null}>
+          <DtrCleanupSettings isAdmin={user.role === "admin"} refreshKey={dtrBackupCount} />
+        </Suspense>
+      </ErrorBoundary>
+    </>
+  );
 
   const attendanceTable = (rows) => (
     <div className="table-wrap"><table className="sticky-head">
@@ -321,34 +371,22 @@ export default function Attendance() {
             </button>
           </div>
         )}
-        {isHr && (
-          <button type="button" className="btn btn-secondary" onClick={toggleFaceRecognition} disabled={savingFaceSetting}>
-            Facial recognition: {faceRecognitionEnabled ? "ON" : "OFF"}
-          </button>
-        )}
       </div>
 
-      {/* Quick access: the page holds two things, so jump straight to either. */}
-      <div className="attendance-jump" role="navigation" aria-label="Jump to">
-        <button type="button" className="btn btn-sm btn-secondary" onClick={() => jumpTo("attendance-records")}>
-          🕘 Attendance
-        </button>
-        <button type="button" className="btn btn-sm btn-secondary" onClick={() => jumpTo("dtr-section")}>
-          📄 DTRs
-        </button>
-        {user.role === "admin" && (
+      {/* The page holds separate things; show one at a time. Attendance first. */}
+      <div className="attendance-tabs" role="tablist" aria-label="Attendance page sections">
+        {tabs.map((t) => (
           <button
+            key={t.key}
             type="button"
-            className="btn btn-sm btn-secondary"
-            onClick={() => {
-              // Open it first, then scroll once its cards are on the page.
-              setSettingsOpen(true);
-              requestAnimationFrame(() => requestAnimationFrame(() => jumpTo("attendance-settings")));
-            }}
+            role="tab"
+            aria-selected={tab === t.key}
+            className="attendance-tab"
+            onClick={() => showTab(t.key)}
           >
-            ⚙️ Settings
+            {t.label}
           </button>
-        )}
+        ))}
       </div>
 
       {error && <div className="error-banner">{error}</div>}
@@ -358,14 +396,16 @@ export default function Attendance() {
         </div>
       )}
 
-      <div id="dtr-section" className="jump-target">
+      {tab === "dtr" && (
         <ErrorBoundary label="DTR">
-          <Suspense fallback={null}>
+          <Suspense fallback={<div className="card"><div className="empty-state">Loading…</div></div>}>
             <DtrSection />
           </Suspense>
         </ErrorBoundary>
-      </div>
+      )}
 
+      {tab === "attendance" && (
+      <>
       {isHr && (
         <div className="card form-inline">
           <div className="form-row">
@@ -380,7 +420,7 @@ export default function Attendance() {
         </div>
       )}
 
-      <div id="attendance-records" className="card jump-target">
+      <div className="card">
         <h3 style={{ margin: "0 0 8px", fontSize: 14 }}>
           This cut-off{" "}
           <span className="subtitle" style={{ fontWeight: 400, fontSize: 12 }}>· {cutoffLabel}</span>
@@ -402,24 +442,18 @@ export default function Attendance() {
         {() => attendanceTable(pastRows)}
       </PastRecords>
 
-      {isHr && (
+      {user.role === "hr" && (
         <ToolsDisclosure
-          id="attendance-settings"
-          open={settingsOpen}
-          onOpenChange={setSettingsOpen}
-          title="Backups and photo clean-up"
-          hint={user.role === "admin" ? "Download selfies and DTR pages to this computer, and set how long they are kept." : "How long selfies and DTR pages are kept."}
+          title="Settings"
+          hint="Facial recognition, and how long selfies and DTR pages are kept."
         >
-          {user.role === "admin" && <PhotoBackupCard kind="selfies" onBackedUp={() => setBackupCount((n) => n + 1)} />}
-          <SelfieCleanupSettings isAdmin={user.role === "admin"} refreshKey={backupCount} />
-          {user.role === "admin" && <PhotoBackupCard kind="dtr" onBackedUp={() => setDtrBackupCount((n) => n + 1)} />}
-          <ErrorBoundary label="DTR clean-up settings">
-            <Suspense fallback={null}>
-              <DtrCleanupSettings isAdmin={user.role === "admin"} refreshKey={dtrBackupCount} />
-            </Suspense>
-          </ErrorBoundary>
+          {settingsCards}
         </ToolsDisclosure>
       )}
+      </>
+      )}
+
+      {tab === "settings" && settingsCards}
 
       {lightbox && (
         <div className="modal-backdrop" onClick={() => setLightbox(null)}>

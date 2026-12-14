@@ -73,6 +73,7 @@ export default function App() {
         <Route path="/locations" element={<Protected roles={["admin", "hr"]} pageKey="locations"><Locations /></Protected>} />
         <Route path="/leave" element={<Protected><Leave /></Protected>} />
         <Route path="/attendance" element={<Protected><Attendance /></Protected>} />
+        <Route path="/attendance/:section" element={<Protected><Attendance /></Protected>} />
         <Route path="/payroll" element={<Protected><Payroll /></Protected>} />
         <Route path="/performance" element={<Protected><Performance /></Protected>} />
         <Route path="/assets" element={<Protected><Assets /></Protected>} />

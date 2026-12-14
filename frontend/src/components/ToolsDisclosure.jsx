@@ -16,7 +16,7 @@ export default function ToolsDisclosure({ id, title, hint, open: openProp, onOpe
   };
   return (
     <>
-      <div id={id} className="card jump-target">
+      <div id={id} className="card">
         <button
           type="button"
           className="link-btn"
