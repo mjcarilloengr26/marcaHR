@@ -334,6 +334,9 @@ function MyDtrCard({ options, refreshKey, onView, onChanged }) {
   const { formatDateTime } = useAppSettings();
   const myManager = options.groups.find((g) => g.key === "manager")?.manager || null;
   const [mine, setMine] = useState([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [showOlder, setShowOlder] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [people, setPeople] = useState(null);
   // Who the DTR is for: "me", or for others — "employee" (someone in the
   // system) or "outside" (e.g. subcontractor labor, by name).
@@ -353,9 +356,27 @@ function MyDtrCard({ options, refreshKey, onView, onChanged }) {
   const load = useCallback(() => {
     api
       .get("/dtr/mine")
-      .then(setMine)
+      .then((r) => {
+        setMine(r.rows);
+        setHasMore(r.hasMore);
+      })
       .catch((err) => setError(err.message));
   }, []);
+  // The next batch, after the last row loaded.
+  const loadMore = async () => {
+    const last = mine[mine.length - 1];
+    if (!last) return;
+    setLoadingMore(true);
+    try {
+      const r = await api.get(`/dtr/mine?before_period=${last.period_start}&before_id=${last.id}`);
+      setMine((list) => [...list, ...r.rows.filter((x) => !list.some((y) => y.id === x.id))]);
+      setHasMore(r.hasMore);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
   useEffect(() => {
     load();
   }, [load, refreshKey]);
@@ -487,6 +508,14 @@ function MyDtrCard({ options, refreshKey, onView, onChanged }) {
       setError(err.message);
     }
   };
+
+  // Sent DTRs shows the last 3 months (the cut-offs that can still be sent)
+  // plus anything older still pending or rejected; "Show older" shows the rest.
+  const oldestRecent = options.periods[options.periods.length - 1]?.start || "";
+  const isRecent = (m) => m.period_start >= oldestRecent || m.status !== "approved";
+  const recentRows = mine.filter(isRecent);
+  const olderCount = mine.length - recentRows.length;
+  const listRows = showOlder ? mine : recentRows;
 
   const statusFor = (start) => {
     if (!subjectReady) return "";
@@ -697,7 +726,14 @@ function MyDtrCard({ options, refreshKey, onView, onChanged }) {
 
       {mine.length > 0 && (
         <>
-          <h3 style={{ margin: "20px 0 8px", fontSize: 14 }}>Sent DTRs</h3>
+          <h3 style={{ margin: "20px 0 8px", fontSize: 14 }}>
+            Sent DTRs{" "}
+            <span className="subtitle" style={{ fontWeight: 400, fontSize: 12 }}>
+              {showOlder ? "· all" : "· last 3 months"}
+            </span>
+          </h3>
+          {listRows.length === 0 && <p className="subtitle" style={{ fontSize: 13 }}>Nothing in the last 3 months.</p>}
+          {listRows.length > 0 && (
           <div className="table-wrap">
             <table>
               <thead>
@@ -710,7 +746,7 @@ function MyDtrCard({ options, refreshKey, onView, onChanged }) {
                 </tr>
               </thead>
               <tbody>
-                {mine.map((m) => (
+                {listRows.map((m) => (
                   <tr key={m.id}>
                     <td>{m.period_label}</td>
                     <td>
@@ -747,6 +783,26 @@ function MyDtrCard({ options, refreshKey, onView, onChanged }) {
               </tbody>
             </table>
           </div>
+          )}
+          {(olderCount > 0 || hasMore || showOlder) && (
+            <div className="dtr-older">
+              {!showOlder && (olderCount > 0 || hasMore) && (
+                <button type="button" className="btn btn-sm btn-secondary" onClick={() => setShowOlder(true)}>
+                  Show older{olderCount > 0 ? ` (${olderCount}${hasMore ? "+" : ""})` : ""}
+                </button>
+              )}
+              {showOlder && hasMore && (
+                <button type="button" className="btn btn-sm btn-secondary" onClick={loadMore} disabled={loadingMore}>
+                  {loadingMore ? "Loading…" : "Show more"}
+                </button>
+              )}
+              {showOlder && (
+                <button type="button" className="btn btn-sm btn-secondary" onClick={() => setShowOlder(false)}>
+                  Show the last 3 months only
+                </button>
+              )}
+            </div>
+          )}
         </>
       )}
     </div>

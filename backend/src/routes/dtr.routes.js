@@ -35,7 +35,8 @@ const {
 //
 //   GET    /api/dtr/options             cut-offs to choose from, who can receive it, what this user reviews
 //   GET    /api/dtr/people              employees a DTR can be sent for ("For others")
-//   GET    /api/dtr/mine                DTRs that are this user's or that they sent for others, with their route
+//   GET    /api/dtr/mine                DTRs that are this user's or that they sent for others, with their route:
+//                                       { rows, hasMore }, 60 at a time (?before_period=&before_id= for the next)
 //   POST   /api/dtr                     send (or replace) a DTR for one cut-off
 //   GET    /api/dtr/inbox               DTRs this user can see as an approver
 //   GET    /api/dtr/settings            clean-up settings (admin, HR read-only)
@@ -67,6 +68,8 @@ const {
 const router = express.Router();
 
 const NOTE_MAX = 500;
+// Rows per batch of the Sent DTRs list.
+const MINE_PAGE = 60;
 
 const LIST_COLUMNS = `s.id, s.employee_id, s.worker_name, s.worker_company, s.route_manager_id, s.submitted_by,
   s.period_start, s.period_end, s.send_to, s.note, s.pages, s.bytes,
@@ -360,13 +363,27 @@ router.get(
   "/mine",
   requireAuth,
   asyncHandler(async (req, res) => {
+    // Newest cut-off first, MINE_PAGE at a time. "Show more" passes the last
+    // row it has (before_period + before_id) to get the next batch.
+    const params = [req.user.employee_id || null, req.user.id];
+    let after = "";
+    if (req.query.before_period !== undefined || req.query.before_id !== undefined) {
+      const id = Number(req.query.before_id);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(req.query.before_period || "")) || !Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ error: "before_period and before_id go together" });
+      }
+      after = " AND (s.period_start, s.id) < (?, ?)";
+      params.push(req.query.before_period, id);
+    }
     const rows = await db
       .prepare(
-        `SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE s.employee_id = COALESCE(?::int, -1) OR s.submitted_by = ?
-          ORDER BY s.period_start DESC, s.submitted_at DESC LIMIT 60`
+        `SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE (s.employee_id = COALESCE(?::int, -1) OR s.submitted_by = ?)${after}
+          ORDER BY s.period_start DESC, s.id DESC LIMIT ${MINE_PAGE + 1}`
       )
-      .all(req.user.employee_id || null, req.user.id);
-    res.json((await decorate(rows)).map((r) => ({ ...r, mine: Number(r.employee_id) === Number(req.user.employee_id) })));
+      .all(...params);
+    const more = rows.length > MINE_PAGE;
+    const page = (await decorate(rows.slice(0, MINE_PAGE))).map((r) => ({ ...r, mine: Number(r.employee_id) === Number(req.user.employee_id) }));
+    res.json({ rows: page, hasMore: more });
   })
 );
 
