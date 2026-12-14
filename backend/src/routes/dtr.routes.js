@@ -23,7 +23,7 @@ const {
   recipientEmails,
   recipientsFor,
   groupList,
-  groupMembers,
+  allGroupMembers,
   checkPages,
   cleanupSettings,
   validKeepMonths,
@@ -101,16 +101,15 @@ function stepLabel(step, row) {
 
 // Who a step is waiting for: [{ group, label, names }] — the manager by
 // name, or the people in each group ticked for the final approval.
-async function waitingOn(step, row, cache) {
+async function waitingOn(step, row, members) {
   if (!step) return [];
   if (step.step_key === "manager") {
     return [{ group: "manager", label: "Manager", names: row.manager_name ? [row.manager_name] : [] }];
   }
   const out = [];
   for (const g of Object.keys(GROUPS).filter((k) => (step.approver_groups || []).includes(k))) {
-    if (!cache.has(g)) cache.set(g, groupMembers(g));
     // Not the person it is for, nor whoever sent it: they cannot approve it.
-    const names = (await cache.get(g))
+    const names = ((await members())[g] || [])
       .filter((m) => Number(m.id) !== Number(row.submitted_by) && !(row.employee_id && m.name === row.employee_name))
       .map((m) => m.name);
     out.push({ group: g, label: GROUPS[g] || g, names });
@@ -121,7 +120,10 @@ async function waitingOn(step, row, cache) {
 // Adds period/send-to labels and the approval route to each row.
 async function decorate(rows) {
   if (rows.length === 0) return rows;
-  const members = new Map();
+  // HR/Finance/Admin people, fetched once and only if a row is waiting on them.
+  let membersPromise = null;
+  const members = () => (membersPromise ||= allGroupMembers());
+  if (rows.some((r) => r.status === "pending")) members().catch(() => {});
   const steps = await db
     .prepare(
       `SELECT st.submission_id, st.step_no, st.step_key, st.approver_groups, st.status, st.decided_at, st.note,
@@ -304,8 +306,13 @@ router.get(
   "/options",
   requireAuth,
   asyncHandler(async (req, res) => {
-    const choices = await periodChoices();
-    const manager = await managerOf(req.user.employee_id);
+    const [choices, manager, members, ctx, cleanup] = await Promise.all([
+      periodChoices(),
+      managerOf(req.user.employee_id),
+      allGroupMembers(),
+      reviewerOf(req.user),
+      cleanupSettings(),
+    ]);
     const groups = [];
     for (const [key, label] of Object.entries(GROUPS)) {
       if (key === "manager") {
@@ -318,12 +325,10 @@ router.get(
           manager: manager ? { id: manager.id, name: manager.name, hasLogin: Boolean(manager.has_login) } : null,
         });
       } else {
-        const people = await groupMembers(key);
+        const people = members[key] || [];
         groups.push({ key, label, recipients: people.filter((m) => m.email).length, names: people.filter((m) => Number(m.id) !== Number(req.user.id)).map((m) => m.name) });
       }
     }
-    const ctx = await reviewerOf(req.user);
-    const cleanup = await cleanupSettings();
     res.json({
       ...choices,
       groups,
@@ -544,20 +549,19 @@ router.get(
       where += " AND s.period_start = ?";
       params.push(req.query.period_start);
     }
-    const ids = await db
-      .prepare(
-        `SELECT s.id ${base} WHERE ${where}
-          ORDER BY (s.status = 'pending') DESC, s.period_start DESC, s.submitted_at DESC LIMIT 300`
-      )
-      .all(...params);
-    const order = ids.map((r) => r.id);
-    const rows = order.length
-      ? await db.prepare(`SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE s.id = ANY(?::int[])`).all(order)
-      : [];
-    rows.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-    const waiting = await db
-      .prepare(`SELECT COUNT(*)::int AS n ${base} WHERE ${visible} AND ${actionable}`)
-      .get(ctx.all, ctx.groups, me, me, req.user.id, ctx.all, me, ctx.groups);
+    const order = "(s.status = 'pending') DESC, s.period_start DESC, s.submitted_at DESC, s.id DESC";
+    const [rows, waiting] = await Promise.all([
+      db
+        .prepare(
+          `SELECT ${LIST_COLUMNS} ${LIST_FROM}
+            WHERE s.id IN (SELECT s.id ${base} WHERE ${where} ORDER BY ${order} LIMIT 300)
+            ORDER BY ${order}`
+        )
+        .all(...params),
+      db
+        .prepare(`SELECT COUNT(*)::int AS n ${base} WHERE ${visible} AND ${actionable}`)
+        .get(ctx.all, ctx.groups, me, me, req.user.id, ctx.all, me, ctx.groups),
+    ]);
     const decorated = await decorate(rows);
     res.json({
       groups: labels,

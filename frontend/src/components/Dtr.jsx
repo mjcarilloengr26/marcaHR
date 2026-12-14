@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { useAppSettings } from "../context/AppSettingsContext";
 import CardHead from "./CardHead";
+import PastRecords from "./PastRecords";
 import { compressDocumentImage } from "../utils/image";
 
 // DTR (daily time record) uploads, on the Attendance page.
@@ -335,7 +336,6 @@ function MyDtrCard({ options, refreshKey, onView, onChanged }) {
   const myManager = options.groups.find((g) => g.key === "manager")?.manager || null;
   const [mine, setMine] = useState([]);
   const [hasMore, setHasMore] = useState(false);
-  const [showOlder, setShowOlder] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [people, setPeople] = useState(null);
   // Who the DTR is for: "me", or for others — "employee" (someone in the
@@ -512,13 +512,11 @@ function MyDtrCard({ options, refreshKey, onView, onChanged }) {
     }
   };
 
-  // Sent DTRs shows the last 3 months (the cut-offs that can still be sent)
-  // plus anything older still pending or rejected; "Show older" shows the rest.
-  const oldestRecent = options.periods[options.periods.length - 1]?.start || "";
-  const isRecent = (m) => m.period_start >= oldestRecent || m.status !== "approved";
-  const recentRows = mine.filter(isRecent);
-  const olderCount = mine.length - recentRows.length;
-  const listRows = showOlder ? mine : recentRows;
+  // Same split as Expenses → Closed reports: what still needs something
+  // (waiting, or returned for changes) stays here; approved DTRs are done and
+  // move to the "Approved DTRs" card below, closed until opened.
+  const liveRows = mine.filter((m) => m.status !== "approved");
+  const approvedRows = mine.filter((m) => m.status === "approved");
 
   const statusFor = (start) => {
     if (!subjectReady) return "";
@@ -526,7 +524,60 @@ function MyDtrCard({ options, refreshKey, onView, onChanged }) {
     return m ? ` — ${STATUS_LABEL[m.status].toLowerCase()}` : "";
   };
 
+  const sentTable = (rows) => (
+    <div className="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Cut-off</th>
+            <th>Status</th>
+            <th>For</th>
+            <th>Sent</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((m) => (
+            <tr key={m.id}>
+              <td>{m.period_label}</td>
+              <td>
+                <DtrProgress dtr={m} dots={false} />
+              </td>
+              <td>
+                {m.mine ? "You" : m.employee_name}
+                {!m.mine && (
+                  <span className="subtitle" style={{ display: "block", fontSize: 12, margin: 0 }}>
+                    {m.is_outside ? m.department_name : m.submitted_by_self ? "Sent by them" : `Sent by ${m.submitted_by_name}`}
+                  </span>
+                )}
+                {m.mine && !m.submitted_by_self && m.submitted_by_name && (
+                  <span className="subtitle" style={{ display: "block", fontSize: 12, margin: 0 }}>
+                    Sent by {m.submitted_by_name}
+                  </span>
+                )}
+              </td>
+              <td>{formatDateTime(m.submitted_at)}</td>
+              <td>
+                <div className="col-actions">
+                  <button type="button" className="btn btn-sm btn-secondary" onClick={() => onView(m.id)}>
+                    View
+                  </button>
+                  {m.status !== "approved" && (
+                    <button type="button" className="btn btn-sm btn-secondary" onClick={() => withdraw(m)}>
+                      Withdraw
+                    </button>
+                  )}
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+
   return (
+    <>
     <div className="card">
       <CardHead
         icon="clipboard"
@@ -731,84 +782,36 @@ function MyDtrCard({ options, refreshKey, onView, onChanged }) {
         <>
           <h3 style={{ margin: "20px 0 8px", fontSize: 14 }}>
             Sent DTRs{" "}
-            <span className="subtitle" style={{ fontWeight: 400, fontSize: 12 }}>
-              {showOlder ? "· all" : "· last 3 months"}
-            </span>
+            <span className="subtitle" style={{ fontWeight: 400, fontSize: 12 }}>· in progress</span>
           </h3>
-          {listRows.length === 0 && <p className="subtitle" style={{ fontSize: 13 }}>Nothing in the last 3 months.</p>}
-          {listRows.length > 0 && (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Cut-off</th>
-                  <th>Status</th>
-                  <th>For</th>
-                  <th>Sent</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {listRows.map((m) => (
-                  <tr key={m.id}>
-                    <td>{m.period_label}</td>
-                    <td>
-                      <DtrProgress dtr={m} dots={false} />
-                    </td>
-                    <td>
-                      {m.mine ? "You" : m.employee_name}
-                      {!m.mine && (
-                        <span className="subtitle" style={{ display: "block", fontSize: 12, margin: 0 }}>
-                          {m.is_outside ? m.department_name : m.submitted_by_self ? "Sent by them" : `Sent by ${m.submitted_by_name}`}
-                        </span>
-                      )}
-                      {m.mine && !m.submitted_by_self && m.submitted_by_name && (
-                        <span className="subtitle" style={{ display: "block", fontSize: 12, margin: 0 }}>
-                          Sent by {m.submitted_by_name}
-                        </span>
-                      )}
-                    </td>
-                    <td>{formatDateTime(m.submitted_at)}</td>
-                    <td>
-                      <div className="col-actions">
-                        <button type="button" className="btn btn-sm btn-secondary" onClick={() => onView(m.id)}>
-                          View
-                        </button>
-                        {m.status !== "approved" && (
-                          <button type="button" className="btn btn-sm btn-secondary" onClick={() => withdraw(m)}>
-                            Withdraw
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          )}
-          {(olderCount > 0 || hasMore || showOlder) && (
-            <div className="dtr-older">
-              {!showOlder && (olderCount > 0 || hasMore) && (
-                <button type="button" className="btn btn-sm btn-secondary" onClick={() => setShowOlder(true)}>
-                  Show older{olderCount > 0 ? ` (${olderCount}${hasMore ? "+" : ""})` : ""}
-                </button>
-              )}
-              {showOlder && hasMore && (
-                <button type="button" className="btn btn-sm btn-secondary" onClick={loadMore} disabled={loadingMore}>
-                  {loadingMore ? "Loading…" : "Show more"}
-                </button>
-              )}
-              {showOlder && (
-                <button type="button" className="btn btn-sm btn-secondary" onClick={() => setShowOlder(false)}>
-                  Show the last 3 months only
-                </button>
-              )}
-            </div>
+          {liveRows.length > 0 ? (
+            sentTable(liveRows)
+          ) : (
+            <p className="subtitle" style={{ fontSize: 13 }}>Nothing waiting — your approved DTRs are under Approved DTRs below.</p>
           )}
         </>
       )}
     </div>
+
+    <PastRecords
+      title="Approved DTRs"
+      count={approvedRows.length ? `${approvedRows.length}${hasMore ? "+" : ""}` : 0}
+      hint="Approved by everyone on the route. Nothing here is waiting on anybody."
+    >
+      {() => (
+        <>
+          {sentTable(approvedRows)}
+          {hasMore && (
+            <div className="dtr-older">
+              <button type="button" className="btn btn-sm btn-secondary" onClick={loadMore} disabled={loadingMore}>
+                {loadingMore ? "Loading…" : "Show more"}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </PastRecords>
+    </>
   );
 }
 
@@ -820,8 +823,9 @@ function DtrInboxCard({ options, refreshKey, onView }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    // One load for both lists: in progress here, decided in the card below.
     const q = new URLSearchParams();
-    q.set("status", status);
+    q.set("status", "all");
     if (period) q.set("period_start", period);
     api
       .get(`/dtr/inbox?${q}`)
@@ -830,7 +834,7 @@ function DtrInboxCard({ options, refreshKey, onView }) {
         setError("");
       })
       .catch((err) => setError(err.message));
-  }, [status, period, refreshKey]);
+  }, [period, refreshKey]);
 
   const roles = options.reviewGroups.map((g) => (g === "manager" ? "the people you manage" : GROUP_LABEL[g]));
   const subtitle = data
@@ -839,7 +843,53 @@ function DtrInboxCard({ options, refreshKey, onView }) {
       }`
     : "Loading…";
 
+  const rows = data?.rows || [];
+  const liveRows = rows.filter((r) => r.status === "pending" && (status !== "mine" || r.canAct));
+  const decidedRows = rows.filter((r) => r.status !== "pending");
+  const inboxTable = (rows) => (
+    <div className="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Employee</th>
+            <th>Cut-off</th>
+            <th>Approval progress</th>
+            <th>Pages</th>
+            <th>Sent</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id}>
+              <td>
+                {r.employee_name}
+                {r.department_name && (
+                  <span className="subtitle" style={{ display: "block", fontSize: 12, margin: 0 }}>
+                    {r.department_name}
+                  </span>
+                )}
+              </td>
+              <td>{r.period_label}</td>
+              <td>
+                <DtrProgress dtr={r} />
+              </td>
+              <td>{r.images_deleted_at ? "deleted" : r.pages}</td>
+              <td>{formatDateTime(r.submitted_at)}</td>
+              <td>
+                <button type="button" className={`btn btn-sm${r.canAct ? "" : " btn-secondary"}`} onClick={() => onView(r.id)}>
+                  {r.canAct ? "Review" : "View"}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+
   return (
+    <>
     <div className="card">
       <CardHead icon="inbox" tone="violet" title="DTR submissions" subtitle={subtitle} />
       {error && <div className="error-banner">{error}</div>}
@@ -849,9 +899,6 @@ function DtrInboxCard({ options, refreshKey, onView }) {
           <select id="dtr-inbox-status" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="mine">Waiting for my approval</option>
             <option value="pending">Everything in progress</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
-            <option value="all">All</option>
           </select>
         </div>
         <div className="form-row" style={{ margin: 0 }}>
@@ -866,57 +913,66 @@ function DtrInboxCard({ options, refreshKey, onView }) {
           </select>
         </div>
       </div>
-      {data && data.rows.length === 0 && (
-        <div className="empty-state">{status === "mine" ? "No DTRs are waiting for your approval." : "No DTRs match."}</div>
-      )}
-      {data && data.rows.length > 0 && (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Employee</th>
-                <th>Cut-off</th>
-                <th>Approval progress</th>
-                <th>Pages</th>
-                <th>Sent</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {data.rows.map((r) => (
-                <tr key={r.id}>
-                  <td>
-                    {r.employee_name}
-                    {r.department_name && (
-                      <span className="subtitle" style={{ display: "block", fontSize: 12, margin: 0 }}>
-                        {r.department_name}
-                      </span>
-                    )}
-                  </td>
-                  <td>{r.period_label}</td>
-                  <td>
-                    <DtrProgress dtr={r} />
-                  </td>
-                  <td>{r.images_deleted_at ? "deleted" : r.pages}</td>
-                  <td>{formatDateTime(r.submitted_at)}</td>
-                  <td>
-                    <button type="button" className={`btn btn-sm${r.canAct ? "" : " btn-secondary"}`} onClick={() => onView(r.id)}>
-                      {r.canAct ? "Review" : "View"}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {data && liveRows.length === 0 && (
+        <div className="empty-state">
+          {status === "mine" ? "No DTRs are waiting for your approval." : "Nothing in progress."}
+          {decidedRows.length > 0 && " Approved and rejected DTRs are under Decided DTRs below."}
         </div>
       )}
+      {liveRows.length > 0 && inboxTable(liveRows)}
     </div>
+
+    <PastRecords
+      title="Decided DTRs"
+      count={decidedRows.length}
+      hint="Approved or rejected. Nothing here is waiting on anybody."
+    >
+      {() => inboxTable(decidedRows)}
+    </PastRecords>
+    </>
   );
+}
+
+// Turns a page picture by deg (90, 180, 270) for viewing — a phone photo of a
+// DTR often comes out sideways. Only the copy on screen changes; the DTR that
+// was sent stays as it is.
+async function rotatePicture(src, deg) {
+  if (!deg) return src;
+  const img = await new Promise((resolve, reject) => {
+    const i = new Image();
+    i.onload = () => resolve(i);
+    i.onerror = () => reject(new Error("Could not load the page to turn it"));
+    i.src = src;
+  });
+  const sideways = deg === 90 || deg === 270;
+  const canvas = document.createElement("canvas");
+  canvas.width = sideways ? img.naturalHeight : img.naturalWidth;
+  canvas.height = sideways ? img.naturalWidth : img.naturalHeight;
+  const ctx = canvas.getContext("2d");
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.rotate((deg * Math.PI) / 180);
+  ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+  return canvas.toDataURL("image/jpeg", 0.92);
 }
 
 function DtrViewer({ id, onClose, onDecided }) {
   const { formatDateTime } = useAppSettings();
   const [dtr, setDtr] = useState(null);
+  // Per page: how far it is turned, and the turned picture to show.
+  const [turns, setTurns] = useState({});
+  const [turned, setTurned] = useState({});
+  const turn = (p, step) => {
+    const deg = (((turns[p.page_no] || 0) + step) % 360 + 360) % 360;
+    setTurns((t) => ({ ...t, [p.page_no]: deg }));
+    rotatePicture(p.data, deg)
+      .then((url) => setTurned((t) => ({ ...t, [p.page_no]: { deg, url } })))
+      .catch((err) => setError(err.message));
+  };
+  const shown = (p) => {
+    const deg = turns[p.page_no] || 0;
+    const t = turned[p.page_no];
+    return deg && t && t.deg === deg ? t.url : p.data;
+  };
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -990,14 +1046,24 @@ function DtrViewer({ id, onClose, onDecided }) {
                 {(dtr.page_images || []).map((p) =>
                   p.data ? (
                     <figure key={p.page_no}>
-                      <a href={p.data} target="_blank" rel="noreferrer" title="Open full size">
-                        <img src={p.data} alt={`Page ${p.page_no}`} />
+                      <a href={shown(p)} target="_blank" rel="noreferrer" title="Open full size">
+                        <img src={shown(p)} alt={`Page ${p.page_no}`} />
                       </a>
                       <figcaption>
-                        Page {p.page_no} ·{" "}
-                        <a href={p.data} download={`${fileBase} - page ${p.page_no}.jpg`}>
-                          Download
-                        </a>
+                        <span>
+                          Page {p.page_no} ·{" "}
+                          <a href={shown(p)} download={`${fileBase} - page ${p.page_no}.jpg`}>
+                            Download
+                          </a>
+                        </span>
+                        <span className="dtr-rotate">
+                          <button type="button" className="btn btn-sm btn-secondary" onClick={() => turn(p, -90)} aria-label={`Rotate page ${p.page_no} left`} title="Rotate left">
+                            ⟲
+                          </button>
+                          <button type="button" className="btn btn-sm btn-secondary" onClick={() => turn(p, 90)} aria-label={`Rotate page ${p.page_no} right`} title="Rotate right">
+                            ⟳
+                          </button>
+                        </span>
                       </figcaption>
                     </figure>
                   ) : (

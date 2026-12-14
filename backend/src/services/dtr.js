@@ -109,19 +109,6 @@ async function periodChoices() {
   };
 }
 
-// Finance membership, as the Reports page decides it.
-async function isFinanceUser(user) {
-  if (!user?.employee_id) return false;
-  const row = await db
-    .prepare(
-      `SELECT e.position, d.name AS department_name FROM employees e
-       LEFT JOIN departments d ON d.id = e.department_id WHERE e.id = ?`
-    )
-    .get(user.employee_id);
-  if (!row) return false;
-  return `${row.department_name || ""} ${row.position || ""}`.toLowerCase().includes("finance");
-}
-
 // The employee's manager, when one is set: who they are and where to e-mail
 // them. A manager without a login is still e-mailed (at their employee
 // address) but cannot open the DTR in the app.
@@ -160,15 +147,20 @@ async function reviewerOf(user) {
   const groups = [];
   if (user.role === "admin") groups.push("admin");
   if (user.role === "hr") groups.push("hr");
-  if (await isFinanceUser(user)) groups.push("finance");
   let manages = false;
   if (user.employee_id) {
+    // Finance membership and "manages someone" in one round trip.
     const r = await db
       .prepare(
-        "SELECT 1 AS x FROM employees WHERE manager_id = ? UNION ALL SELECT 1 FROM dtr_submissions WHERE route_manager_id = ? LIMIT 1"
+        `SELECT
+           EXISTS (SELECT 1 FROM employees e LEFT JOIN departments d ON d.id = e.department_id
+                    WHERE e.id = ? AND lower(COALESCE(d.name, '') || ' ' || COALESCE(e.position, '')) LIKE '%finance%') AS finance,
+           (EXISTS (SELECT 1 FROM employees WHERE manager_id = ?)
+            OR EXISTS (SELECT 1 FROM dtr_submissions WHERE route_manager_id = ?)) AS manages`
       )
-      .get(user.employee_id, user.employee_id);
-    manages = Boolean(r);
+      .get(user.employee_id, user.employee_id, user.employee_id);
+    if (r?.finance) groups.push("finance");
+    manages = Boolean(r?.manages);
   }
   return { all: user.role === "admin", groups, employeeId: user.employee_id || null, manages };
 }
@@ -224,6 +216,26 @@ async function groupMembers(group) {
   return db
     .prepare(`SELECT u.id, u.email, ${name} FROM users u LEFT JOIN employees e ON e.id = u.employee_id WHERE u.role = ? ORDER BY name`)
     .all(group);
+}
+
+// Everyone in HR, Finance and Admin in one query: { hr: [...], finance: [...], admin: [...] }.
+async function allGroupMembers() {
+  const name = `COALESCE(NULLIF(TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, '')), ''), u.email) AS name`;
+  const rows = await db
+    .prepare(
+      `SELECT u.role AS grp, u.id, u.email, ${name} FROM users u LEFT JOIN employees e ON e.id = u.employee_id
+        WHERE u.role IN ('hr', 'admin')
+       UNION ALL
+       SELECT 'finance' AS grp, u.id, u.email, ${name} FROM users u
+         JOIN employees e ON e.id = u.employee_id
+         LEFT JOIN departments d ON d.id = e.department_id
+        WHERE lower(COALESCE(d.name, '') || ' ' || COALESCE(e.position, '')) LIKE '%finance%'
+       ORDER BY name`
+    )
+    .all();
+  const out = { hr: [], finance: [], admin: [] };
+  for (const r of rows) out[r.grp]?.push({ id: r.id, email: r.email, name: r.name });
+  return out;
 }
 
 async function groupEmails(group) {
@@ -412,6 +424,7 @@ module.exports = {
   buildRoute,
   canActOnStep,
   groupMembers,
+  allGroupMembers,
   recipientEmails,
   recipientsFor,
   groupList,

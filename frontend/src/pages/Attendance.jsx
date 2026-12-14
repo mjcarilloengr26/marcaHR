@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { useAppSettings } from "../context/AppSettingsContext";
 import { useAuth } from "../context/AuthContext";
 import SelfieCleanupSettings from "../components/SelfieCleanupSettings";
 import PhotoBackupCard from "../components/PhotoBackupCard";
-import DtrSection from "../components/Dtr";
-import DtrCleanupSettings from "../components/DtrCleanupSettings";
+// Loaded after the attendance table, so they never hold the page up.
+const DtrSection = lazy(() => import("../components/Dtr"));
+const DtrCleanupSettings = lazy(() => import("../components/DtrCleanupSettings"));
 import ErrorBoundary from "../components/ErrorBoundary";
+import PastRecords from "../components/PastRecords";
+import ToolsDisclosure from "../components/ToolsDisclosure";
 import { compressImageFile } from "../utils/image";
-import { compareFaces } from "../faceRecognition";
 import { useSort } from "../hooks/useSort";
 import SortTh from "../components/SortTh";
 
@@ -107,6 +109,7 @@ export default function Attendance() {
   const { user, employee } = useAuth();
   const isHr = user.role === "admin" || user.role === "hr";
   const [records, setRecords] = useState([]);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState("");
@@ -119,9 +122,15 @@ export default function Attendance() {
   const [backupCount, setBackupCount] = useState(0);
   const [dtrBackupCount, setDtrBackupCount] = useState(0);
   const [savingFaceSetting, setSavingFaceSetting] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const fileInputRef = useRef(null);
 
-  const load = () => api.get("/attendance").then(setRecords).catch((err) => setError(err.message));
+  const load = () =>
+    api
+      .get("/attendance")
+      .then(setRecords)
+      .catch((err) => setError(err.message))
+      .finally(() => setLoaded(true));
   const loadSettings = () =>
     api.get("/attendance/settings").then((s) => setFaceRecognitionEnabled(s.face_recognition_enabled)).catch(() => {});
 
@@ -152,6 +161,54 @@ export default function Attendance() {
     filtered = filtered.filter((r) => (r.employee_name || "").toLowerCase().includes(q));
   }
   const { sorted: displayed, toggleSort, arrow } = useSort(filtered, "date", "desc");
+
+  // Same split as Expenses → Closed reports: this cut-off (the 1st–15th or the
+  // 16th–end) is what people work with; earlier days move to "Past
+  // attendance", closed until opened.
+  const cutoffStart = today.slice(0, 8) + (Number(today.slice(8, 10)) <= 15 ? "01" : "16");
+  const cutoffLabel = (() => {
+    const d = new Date(`${cutoffStart}T00:00:00`);
+    const month = d.toLocaleDateString("en-US", { month: "short" });
+    const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    return cutoffStart.endsWith("01") ? `${month} 1–15` : `${month} 16–${lastDay}`;
+  })();
+  const currentRows = displayed.filter((r) => r.date >= cutoffStart);
+  const pastRows = displayed.filter((r) => r.date < cutoffStart);
+
+  const jumpTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  const attendanceTable = (rows) => (
+    <div className="table-wrap"><table className="sticky-head">
+      <thead>
+        <tr>
+          {isHr && <SortTh label="Employee" sortKey="employee_name" toggleSort={toggleSort} arrow={arrow} />}
+          <SortTh label="Date" sortKey="date" toggleSort={toggleSort} arrow={arrow} />
+          <SortTh label="Status" sortKey="status" toggleSort={toggleSort} arrow={arrow} />
+          <th>Clock in</th>
+          <th>In location</th>
+          <th>In photo</th>
+          <th>Clock out</th>
+          <th>Out location</th>
+          <th>Out photo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.id}>
+            {isHr && <td>{r.employee_name}</td>}
+            <td>{r.date}</td>
+            <td><span className={`badge badge-${r.status}`}>{r.status}</span></td>
+            <td>{r.clock_in || "—"}</td>
+            <td><LocationCell lat={r.clock_in_lat} lng={r.clock_in_lng} distance={r.clock_in_distance_m} /></td>
+            <td><PhotoCell recordId={r.id} hasPhoto={r.has_clock_in_photo} which="in" onOpen={setLightbox} onError={setError} /></td>
+            <td>{r.clock_out || "—"}</td>
+            <td><LocationCell lat={r.clock_out_lat} lng={r.clock_out_lng} distance={r.clock_out_distance_m} /></td>
+            <td><PhotoCell recordId={r.id} hasPhoto={r.has_clock_out_photo} which="out" onOpen={setLightbox} onError={setError} /></td>
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+  );
 
   const handlePhotoPick = async (e) => {
     const file = e.target.files?.[0];
@@ -187,6 +244,8 @@ export default function Attendance() {
           return;
         }
         setBusyLabel("Verifying face…");
+        // face-api.js is large: fetch it only when a selfie is actually checked.
+        const { compareFaces } = await import("../faceRecognition");
         const result = await compareFaces(employee.photo, pendingPhoto);
         if (!result.match) {
           setError(result.reason || "Your attached photo doesn't match your profile photo — clock-in/out denied.");
@@ -269,6 +328,29 @@ export default function Attendance() {
         )}
       </div>
 
+      {/* Quick access: the page holds two things, so jump straight to either. */}
+      <div className="attendance-jump" role="navigation" aria-label="Jump to">
+        <button type="button" className="btn btn-sm btn-secondary" onClick={() => jumpTo("attendance-records")}>
+          🕘 Attendance
+        </button>
+        <button type="button" className="btn btn-sm btn-secondary" onClick={() => jumpTo("dtr-section")}>
+          📄 DTRs
+        </button>
+        {isHr && (
+          <button
+            type="button"
+            className="btn btn-sm btn-secondary"
+            onClick={() => {
+              // Open it first, then scroll once its cards are on the page.
+              setSettingsOpen(true);
+              requestAnimationFrame(() => requestAnimationFrame(() => jumpTo("attendance-settings")));
+            }}
+          >
+            ⚙️ Settings
+          </button>
+        )}
+      </div>
+
       {error && <div className="error-banner">{error}</div>}
       {!isHr && faceRecognitionEnabled && (
         <div className="card" style={{ borderColor: "var(--warning)", color: "var(--warning)" }}>
@@ -276,9 +358,13 @@ export default function Attendance() {
         </div>
       )}
 
-      <ErrorBoundary label="DTR">
-        <DtrSection />
-      </ErrorBoundary>
+      <div id="dtr-section" className="jump-target">
+        <ErrorBoundary label="DTR">
+          <Suspense fallback={null}>
+            <DtrSection />
+          </Suspense>
+        </ErrorBoundary>
+      </div>
 
       {isHr && (
         <div className="card form-inline">
@@ -294,48 +380,45 @@ export default function Attendance() {
         </div>
       )}
 
-      <div className="card">
-        <div className="table-wrap"><table className="sticky-head">
-          <thead>
-            <tr>
-              {isHr && <SortTh label="Employee" sortKey="employee_name" toggleSort={toggleSort} arrow={arrow} />}
-              <SortTh label="Date" sortKey="date" toggleSort={toggleSort} arrow={arrow} />
-              <SortTh label="Status" sortKey="status" toggleSort={toggleSort} arrow={arrow} />
-              <th>Clock in</th>
-              <th>In location</th>
-              <th>In photo</th>
-              <th>Clock out</th>
-              <th>Out location</th>
-              <th>Out photo</th>
-            </tr>
-          </thead>
-          <tbody>
-            {displayed.map((r) => (
-              <tr key={r.id}>
-                {isHr && <td>{r.employee_name}</td>}
-                <td>{r.date}</td>
-                <td><span className={`badge badge-${r.status}`}>{r.status}</span></td>
-                <td>{r.clock_in || "—"}</td>
-                <td><LocationCell lat={r.clock_in_lat} lng={r.clock_in_lng} distance={r.clock_in_distance_m} /></td>
-                <td><PhotoCell recordId={r.id} hasPhoto={r.has_clock_in_photo} which="in" onOpen={setLightbox} onError={setError} /></td>
-                <td>{r.clock_out || "—"}</td>
-                <td><LocationCell lat={r.clock_out_lat} lng={r.clock_out_lng} distance={r.clock_out_distance_m} /></td>
-                <td><PhotoCell recordId={r.id} hasPhoto={r.has_clock_out_photo} which="out" onOpen={setLightbox} onError={setError} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table></div>
-        {records.length === 0 && <div className="empty-state">No attendance records yet.</div>}
-        {records.length > 0 && displayed.length === 0 && <div className="empty-state">No employees match your search.</div>}
+      <div id="attendance-records" className="card jump-target">
+        <h3 style={{ margin: "0 0 8px", fontSize: 14 }}>
+          This cut-off{" "}
+          <span className="subtitle" style={{ fontWeight: 400, fontSize: 12 }}>· {cutoffLabel}</span>
+        </h3>
+        {currentRows.length > 0 && attendanceTable(currentRows)}
+        {!loaded && <div className="empty-state">Loading…</div>}
+        {loaded && records.length === 0 && <div className="empty-state">No attendance records yet.</div>}
+        {loaded && records.length > 0 && displayed.length === 0 && <div className="empty-state">No employees match your search.</div>}
+        {loaded && displayed.length > 0 && currentRows.length === 0 && (
+          <div className="empty-state">Nothing yet this cut-off — earlier days are under Past attendance below.</div>
+        )}
       </div>
 
-      {user.role === "admin" && <PhotoBackupCard kind="selfies" onBackedUp={() => setBackupCount((n) => n + 1)} />}
-      {isHr && <SelfieCleanupSettings isAdmin={user.role === "admin"} refreshKey={backupCount} />}
-      {user.role === "admin" && <PhotoBackupCard kind="dtr" onBackedUp={() => setDtrBackupCount((n) => n + 1)} />}
+      <PastRecords
+        title="Past attendance"
+        count={pastRows.length}
+        hint="Earlier cut-offs, kept for reference."
+      >
+        {() => attendanceTable(pastRows)}
+      </PastRecords>
+
       {isHr && (
-        <ErrorBoundary label="DTR clean-up settings">
-          <DtrCleanupSettings isAdmin={user.role === "admin"} refreshKey={dtrBackupCount} />
-        </ErrorBoundary>
+        <ToolsDisclosure
+          id="attendance-settings"
+          open={settingsOpen}
+          onOpenChange={setSettingsOpen}
+          title="Backups and photo clean-up"
+          hint={user.role === "admin" ? "Download selfies and DTR pages to this computer, and set how long they are kept." : "How long selfies and DTR pages are kept."}
+        >
+          {user.role === "admin" && <PhotoBackupCard kind="selfies" onBackedUp={() => setBackupCount((n) => n + 1)} />}
+          <SelfieCleanupSettings isAdmin={user.role === "admin"} refreshKey={backupCount} />
+          {user.role === "admin" && <PhotoBackupCard kind="dtr" onBackedUp={() => setDtrBackupCount((n) => n + 1)} />}
+          <ErrorBoundary label="DTR clean-up settings">
+            <Suspense fallback={null}>
+              <DtrCleanupSettings isAdmin={user.role === "admin"} refreshKey={dtrBackupCount} />
+            </Suspense>
+          </ErrorBoundary>
+        </ToolsDisclosure>
       )}
 
       {lightbox && (
