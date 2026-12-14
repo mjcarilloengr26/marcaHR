@@ -253,7 +253,7 @@ export default function Payroll() {
   // box and the action buttons: there is nothing to select and nothing to
   // press on a run that has already been paid.
   const payrollTable = (rows, withActions) => (
-      <table className="sticky-head">
+      <div className="table-wrap"><table className="sticky-head">
         <thead>
           <tr>
             {isHr && withActions && (
@@ -328,7 +328,7 @@ export default function Payroll() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
   );
 
   return (

@@ -4,6 +4,8 @@ import { useAppSettings } from "../context/AppSettingsContext";
 import { useAuth } from "../context/AuthContext";
 import SelfieCleanupSettings from "../components/SelfieCleanupSettings";
 import PhotoBackupCard from "../components/PhotoBackupCard";
+import DtrSection from "../components/Dtr";
+import DtrCleanupSettings from "../components/DtrCleanupSettings";
 import { compressImageFile } from "../utils/image";
 import { compareFaces } from "../faceRecognition";
 import { useSort } from "../hooks/useSort";
@@ -114,6 +116,7 @@ export default function Attendance() {
   const [faceRecognitionEnabled, setFaceRecognitionEnabled] = useState(false);
   // Bumped after a selfie backup so the clean-up card recounts what is waiting.
   const [backupCount, setBackupCount] = useState(0);
+  const [dtrBackupCount, setDtrBackupCount] = useState(0);
   const [savingFaceSetting, setSavingFaceSetting] = useState(false);
   const fileInputRef = useRef(null);
 
@@ -272,6 +275,8 @@ export default function Attendance() {
         </div>
       )}
 
+      <DtrSection />
+
       {isHr && (
         <div className="card form-inline">
           <div className="form-row">
@@ -287,7 +292,7 @@ export default function Attendance() {
       )}
 
       <div className="card">
-        <table className="sticky-head">
+        <div className="table-wrap"><table className="sticky-head">
           <thead>
             <tr>
               {isHr && <SortTh label="Employee" sortKey="employee_name" toggleSort={toggleSort} arrow={arrow} />}
@@ -316,13 +321,15 @@ export default function Attendance() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {records.length === 0 && <div className="empty-state">No attendance records yet.</div>}
         {records.length > 0 && displayed.length === 0 && <div className="empty-state">No employees match your search.</div>}
       </div>
 
       {user.role === "admin" && <PhotoBackupCard kind="selfies" onBackedUp={() => setBackupCount((n) => n + 1)} />}
       {isHr && <SelfieCleanupSettings isAdmin={user.role === "admin"} refreshKey={backupCount} />}
+      {user.role === "admin" && <PhotoBackupCard kind="dtr" onBackedUp={() => setDtrBackupCount((n) => n + 1)} />}
+      {isHr && <DtrCleanupSettings isAdmin={user.role === "admin"} refreshKey={dtrBackupCount} />}
 
       {lightbox && (
         <div className="modal-backdrop" onClick={() => setLightbox(null)}>

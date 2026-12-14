@@ -59,7 +59,7 @@ export default function Dashboard() {
 
           <div className="card">
             <CardHead icon="users" tone="blue" title="Employees by department" />
-            <table className="sticky-head">
+            <div className="table-wrap"><table className="sticky-head">
               <thead>
                 <tr>
                   <th>Department</th>
@@ -74,7 +74,7 @@ export default function Dashboard() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
 
           <Funnel
@@ -101,7 +101,7 @@ export default function Dashboard() {
               <div className="empty-state">No expense items recorded yet.</div>
             )}
             {stats.expenseSummary && stats.expenseSummary.length > 0 && (
-              <table className="sticky-head">
+              <div className="table-wrap"><table className="sticky-head">
                 <thead>
                   <tr>
                     <th>Employee</th>
@@ -122,7 +122,7 @@ export default function Dashboard() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
           </div>
         </div>

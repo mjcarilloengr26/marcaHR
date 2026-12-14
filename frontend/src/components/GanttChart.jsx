@@ -352,15 +352,25 @@ export default function GanttChart({
               />
             </div>
             <div className="gantt-track" style={{ width }}>
-              {bands.map((b) => (
-                <div
-                  key={b.key}
-                  className="gantt-month"
-                  style={{ left: Math.round(b.offset * px), width: Math.round(b.span * px) }}
-                >
-                  <span>{b.label}</span>
-                </div>
-              ))}
+              {bands.map((b) => {
+                // Zoomed out ("Fit to screen" on a phone) a month can be
+                // 13px wide, and "Sep 25" was cut to "Se". Narrow bands show
+                // what fits — the first word, then its first letter — and
+                // the full label is always in the tooltip.
+                const w = Math.round(b.span * px);
+                const label = String(b.label);
+                const shown = w >= 46 ? label : w >= 30 ? label.split(" ")[0].slice(0, 3) : w >= 14 ? label.slice(0, 1) : "";
+                return (
+                  <div
+                    key={b.key}
+                    className="gantt-month"
+                    style={{ left: Math.round(b.offset * px), width: w }}
+                    title={label}
+                  >
+                    <span style={w < 30 ? { paddingLeft: 3 } : undefined}>{shown}</span>
+                  </div>
+                );
+              })}
             </div>
           </div>
 

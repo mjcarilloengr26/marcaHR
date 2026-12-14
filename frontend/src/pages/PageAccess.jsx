@@ -291,7 +291,7 @@ export default function PageAccess() {
         ) : grants.length === 0 ? (
           <div className="empty-state">No page access has been granted yet.</div>
         ) : (
-          <table className="sticky-head">
+          <div className="table-wrap"><table className="sticky-head">
             <thead>
               <tr>
                 <th style={{ width: 32 }}>
@@ -362,7 +362,7 @@ export default function PageAccess() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </div>
     </div>

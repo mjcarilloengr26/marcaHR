@@ -175,7 +175,7 @@ export default function Deals() {
       </div>
 
       <div className="card">
-        <table className="sticky-head">
+        <div className="table-wrap"><table className="sticky-head">
           <thead>
             <tr>
               <SortTh label="Title" sortKey="title" toggleSort={toggleSort} arrow={arrow} />
@@ -243,7 +243,7 @@ export default function Deals() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {deals.length === 0 && <div className="empty-state">No sales opportunities yet.</div>}
         {deals.length > 0 && sorted.length === 0 && <div className="empty-state">No opportunities match your search.</div>}
       </div>

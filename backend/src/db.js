@@ -1883,6 +1883,87 @@ async function ensureEmployeeStandingDeductions() {
   await pool.query("ALTER TABLE attendance ADD COLUMN IF NOT EXISTS selfie_backed_up_at TEXT");
   await pool.query("ALTER TABLE expense_items ADD COLUMN IF NOT EXISTS receipt_backed_up_at TEXT");
   await pool.query("ALTER TABLE attendance_settings ADD COLUMN IF NOT EXISTS selfie_require_backup INTEGER NOT NULL DEFAULT 1");
+
+  // DTR uploads (routes/dtr.routes.js). An employee photographs their daily
+  // time record for one pay cut-off — the 1st to 15th, or the 16th to the
+  // month's end — and sends it to any of their manager, Admin, HR and Finance
+  // (all by default; send_to holds the list). It then follows an approval
+  // route, one step per row in dtr_steps: the manager approves first, then
+  // any one of the Admin/HR/Finance people it was sent to gives the final
+  // approval. Each step is decided the way leave, expense reports and cash
+  // advances are: an optional note, never by the person who sent it, and a
+  // rejection at any step ends the route. One submission per person per
+  // cut-off: a pending or rejected one can be sent again, which replaces the
+  // pages and starts the route over; an approved one is final. The pictures are
+  // compressed on the phone before upload and kept in their own table, so
+  // listing submissions never reads an image. After the keep period an admin
+  // sets (6 months by default) the pictures are deleted and the submission
+  // stays as a record that it was sent and received.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS dtr_submissions (
+      id SERIAL PRIMARY KEY,
+      employee_id INTEGER REFERENCES employees(id) ON DELETE CASCADE,
+      worker_name TEXT,
+      worker_company TEXT,
+      route_manager_id INTEGER REFERENCES employees(id) ON DELETE SET NULL,
+      period_start TEXT NOT NULL,
+      period_end TEXT NOT NULL,
+      send_to TEXT[] NOT NULL CHECK (cardinality(send_to) > 0 AND send_to <@ ARRAY['admin','hr','finance','manager']::text[]),
+      note TEXT,
+      pages INTEGER NOT NULL DEFAULT 0,
+      bytes INTEGER NOT NULL DEFAULT 0,
+      original_bytes INTEGER,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+      submitted_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      submitted_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),
+      decided_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      decided_at TEXT,
+      decision_note TEXT,
+      current_step INTEGER,
+      images_deleted_at TEXT,
+      UNIQUE (employee_id, period_start),
+      CHECK (employee_id IS NOT NULL OR worker_name IS NOT NULL)
+    )`);
+  // A DTR can be sent "for others": for another employee (employee_id set,
+  // submitted_by is whoever uploaded it), or for someone not in the system
+  // such as subcontractor labor (employee_id NULL, worker_name/company set).
+  // One per outside worker per cut-off for each person who uploads them.
+  // route_manager_id is the manager who approves the first step, fixed when
+  // it is sent: the employee's own manager, or for an outside worker the
+  // manager of whoever uploaded it.
+  await pool.query(
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_dtr_outside_worker ON dtr_submissions (submitted_by, lower(worker_name), period_start) WHERE employee_id IS NULL"
+  );
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS dtr_steps (
+      id SERIAL PRIMARY KEY,
+      submission_id INTEGER NOT NULL REFERENCES dtr_submissions(id) ON DELETE CASCADE,
+      step_no INTEGER NOT NULL,
+      step_key TEXT NOT NULL CHECK (step_key IN ('manager','final')),
+      approver_groups TEXT[] NOT NULL,
+      status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting','pending','approved','rejected')),
+      decided_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      decided_at TEXT,
+      note TEXT,
+      UNIQUE (submission_id, step_no)
+    )`);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS dtr_pages (
+      id SERIAL PRIMARY KEY,
+      submission_id INTEGER NOT NULL REFERENCES dtr_submissions(id) ON DELETE CASCADE,
+      page_no INTEGER NOT NULL,
+      image_data TEXT,
+      bytes INTEGER NOT NULL DEFAULT 0,
+      backed_up_at TEXT,
+      UNIQUE (submission_id, page_no)
+    )`);
+  await pool.query("CREATE INDEX IF NOT EXISTS idx_dtr_submissions_status ON dtr_submissions (status, period_start)");
+  // On by default at 6 months, as the owner asked; the backup safeguard is
+  // there for an admin who wants a copy first, and off by default so the
+  // clean-up does what it says without a backup routine behind it.
+  await pool.query("ALTER TABLE attendance_settings ADD COLUMN IF NOT EXISTS dtr_cleanup_enabled INTEGER NOT NULL DEFAULT 1");
+  await pool.query("ALTER TABLE attendance_settings ADD COLUMN IF NOT EXISTS dtr_keep_months INTEGER NOT NULL DEFAULT 6");
+  await pool.query("ALTER TABLE attendance_settings ADD COLUMN IF NOT EXISTS dtr_require_backup INTEGER NOT NULL DEFAULT 0");
 }
 
 // Seeded once on first boot only (ON CONFLICT DO NOTHING) — after that this

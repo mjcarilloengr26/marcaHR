@@ -350,7 +350,7 @@ export default function Billing() {
       {unbilledOrders.length > 0 && (
         <div className="card">
           <CardHead icon="receipt" tone="amber" title="Orders not yet fully billed" />
-          <table className="sticky-head">
+          <div className="table-wrap"><table className="sticky-head">
             <thead>
               <tr>
                 <th>Order #</th>
@@ -401,7 +401,7 @@ export default function Billing() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
       )}
 
@@ -414,7 +414,7 @@ export default function Billing() {
             title={<>Raised automatically — {autoDrafts.length} awaiting review</>}
             subtitle="The app created these from something that happened: an order delivered, a job completed, a milestone reached, or a recurring schedule falling due. Nothing has been sent. Check the amount and the lines, then approve."
           />
-          <table className="sticky-head">
+          <div className="table-wrap"><table className="sticky-head">
             <thead>
               <tr>
                 <th>Statement #</th>
@@ -454,7 +454,7 @@ export default function Billing() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
       )}
       <div className="card">
@@ -467,7 +467,7 @@ export default function Billing() {
       </div>
 
       <div className="card">
-        <table className="sticky-head">
+        <div className="table-wrap"><table className="sticky-head">
           <thead>
             <tr>
               <SortTh label="Statement #" sortKey="invoice_number" toggleSort={toggleSort} arrow={arrow} />
@@ -557,7 +557,7 @@ export default function Billing() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {invoices.length === 0 && <div className="empty-state">No invoices yet.</div>}
         {invoices.length > 0 && sorted.length === 0 && <div className="empty-state">No invoices match your search.</div>}
       </div>
@@ -801,7 +801,7 @@ export default function Billing() {
                 );
               })()}
 
-            <table className="sticky-head">
+            <div className="table-wrap"><table className="sticky-head">
               <thead>
                 <tr>
                   <th style={{ minWidth: 200 }}>Description</th>
@@ -978,7 +978,7 @@ export default function Billing() {
                   );
                 })()}
               </tbody>
-            </table>
+            </table></div>
 
             {lines.rows.length === 0 && !linesBusy && (
               <div className="empty-state">

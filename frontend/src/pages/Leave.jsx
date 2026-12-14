@@ -363,7 +363,7 @@ export default function Leave() {
         {!balanceEmployeeId && <div className="empty-state">Select an employee to view their leave balances.</div>}
         {balanceEmployeeId && balances.length === 0 && <div className="empty-state">No leave balances found.</div>}
         {balanceEmployeeId && balances.length > 0 && (
-          <table className="sticky-head">
+          <div className="table-wrap"><table className="sticky-head">
             <thead>
               <tr>
                 <th>Type</th>
@@ -390,7 +390,7 @@ export default function Leave() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </div>
 
@@ -422,7 +422,7 @@ export default function Leave() {
       )}
 
       <div className="card">
-        <table className="sticky-head">
+        <div className="table-wrap"><table className="sticky-head">
           <thead>
             <tr>
               {isHr && (
@@ -506,7 +506,7 @@ export default function Leave() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {requests.length === 0 && <div className="empty-state">No leave requests found.</div>}
         {requests.length > 0 && sorted.length === 0 && <div className="empty-state">No leave requests match your search.</div>}
       </div>

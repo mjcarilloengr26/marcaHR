@@ -150,7 +150,7 @@ export default function Events() {
         {loading && <div className="page-loading">Loading…</div>}
         {!loading && events.length === 0 && <div className="empty-state">No events found.</div>}
         {!loading && events.length > 0 && (
-          <table className="sticky-head">
+          <div className="table-wrap"><table className="sticky-head">
             <thead>
               <tr>
                 <th>
@@ -180,7 +180,7 @@ export default function Events() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </div>
     </div>

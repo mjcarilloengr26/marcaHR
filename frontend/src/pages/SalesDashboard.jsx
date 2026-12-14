@@ -609,7 +609,7 @@ export default function SalesDashboard() {
         />
         {targets.length === 0 && <div className="empty-state">No sales employees found.</div>}
         {targets.length > 0 && (
-          <table className="sticky-head">
+          <div className="table-wrap"><table className="sticky-head">
             <thead>
               <tr>
                 <th>Employee</th>
@@ -630,7 +630,7 @@ export default function SalesDashboard() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </div>
 

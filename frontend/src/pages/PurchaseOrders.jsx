@@ -129,7 +129,7 @@ export default function PurchaseOrders() {
       </div>
 
       <div className="card">
-        <table className="sticky-head">
+        <div className="table-wrap"><table className="sticky-head">
           <thead>
             <tr>
               <SortTh label="PO #" sortKey="po_number" toggleSort={toggleSort} arrow={arrow} />
@@ -213,7 +213,7 @@ export default function PurchaseOrders() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {pos.length === 0 && <div className="empty-state">No purchase orders yet.</div>}
         {pos.length > 0 && sorted.length === 0 && <div className="empty-state">No purchase orders match your search.</div>}
       </div>

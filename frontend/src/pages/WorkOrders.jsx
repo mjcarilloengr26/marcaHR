@@ -148,7 +148,7 @@ export default function WorkOrders() {
       </div>
 
       <div className="card">
-        <table className="sticky-head">
+        <div className="table-wrap"><table className="sticky-head">
           <thead>
             <tr>
               <SortTh label="WO #" sortKey="work_order_number" toggleSort={toggleSort} arrow={arrow} />
@@ -203,7 +203,7 @@ export default function WorkOrders() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {workOrders.length === 0 && <div className="empty-state">No work orders yet.</div>}
         {workOrders.length > 0 && sorted.length === 0 && <div className="empty-state">No work orders match your search.</div>}
       </div>

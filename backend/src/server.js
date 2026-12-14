@@ -7,6 +7,7 @@ const { scheduleStaleDealDigest } = require("./services/staleDealDigest");
 const { scheduleBusinessReviews } = require("./services/businessReviewSchedule");
 const { scheduleRecurringBilling } = require("./services/billingTriggers");
 const { scheduleSelfieCleanup } = require("./services/selfieCleanup");
+const { scheduleDtrCleanup } = require("./services/dtr");
 const { firstRunSetup } = require("./firstRun");
 
 const authRoutes = require("./routes/auth.routes");
@@ -15,6 +16,7 @@ const departmentRoutes = require("./routes/departments.routes");
 const leaveRoutes = require("./routes/leave.routes");
 const attendanceRoutes = require("./routes/attendance.routes");
 const backupsRoutes = require("./routes/backups.routes");
+const dtrRoutes = require("./routes/dtr.routes");
 const payrollRoutes = require("./routes/payroll.routes");
 const performanceRoutes = require("./routes/performance.routes");
 const dashboardRoutes = require("./routes/dashboard.routes");
@@ -103,6 +105,7 @@ app.use("/api/departments", departmentRoutes);
 app.use("/api/leave", leaveRoutes);
 app.use("/api/attendance", attendanceRoutes);
 app.use("/api/backups", backupsRoutes);
+app.use("/api/dtr", dtrRoutes);
 app.use("/api/payroll", payrollRoutes);
 app.use("/api/performance", performanceRoutes);
 app.use("/api/assets", require("./routes/assets.routes"));
@@ -180,6 +183,7 @@ async function start() {
   scheduleBusinessReviews();
   scheduleRecurringBilling();
   scheduleSelfieCleanup();
+  scheduleDtrCleanup();
 }
 
 // Render's free plan stops the instance after ~15 minutes with no inbound

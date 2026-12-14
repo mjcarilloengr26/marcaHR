@@ -1395,7 +1395,104 @@ input[type="date"]::-webkit-datetime-edit-year-field {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
   }
-  .card table { min-width: 560px; }
+  /* A table is as wide as its contents and no wider. It used to be held to
+     560px, which pushed even a two-column table off the screen — "Employees
+     by department" needs 305px and lost its count column behind a swipe
+     nobody knew to make. Cells stay on one line (below), so a table that
+     does not fit still scrolls; one that fits now simply shows. */
+  .card table { min-width: 0; }
+
+  /* Every table sits in its own scroll box (.table-wrap, or the older
+     .table-scroll), so a swipe moves the data while the card's heading,
+     filters and buttons stay put. The box scrolls both ways and is capped
+     below the screen height, which is what lets the header row stay frozen:
+     a sticky header needs a box that scrolls vertically, and the card
+     scrolling sideways would never have held one. A short table never
+     reaches the cap and simply shows; at the end of a long one the swipe
+     carries on into the page. */
+  .table-wrap,
+  .table-scroll {
+    overflow: auto;
+    max-height: calc(100dvh - 150px);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Frozen header row and first column, so a figure far to the right can
+     still be read against its column name and its row's name. */
+  .table-wrap thead th,
+  .table-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--surface);
+  }
+  .table-wrap tr > :first-child:not([colspan]),
+  .table-scroll tr > :first-child:not([colspan]) {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--surface);
+    box-shadow: inset -1px 0 0 var(--border);
+    /* The frozen column wraps rather than running wide; a long name on one
+       line would leave almost no room for the columns scrolling past it. */
+    white-space: normal;
+    min-width: 96px;
+  }
+  /* The corner cell is frozen both ways, so it sits above the scrolling
+     headings as well as the frozen column. Its selector repeats the frozen
+     column's so it outranks it. */
+  .table-wrap thead tr > th:first-child:not([colspan]),
+  .table-scroll thead tr > th:first-child:not([colspan]) { z-index: 3; }
+
+  /* A table that opens with a tick-box column freezes the tick box AND the
+     column after it — a frozen column of tick boxes alone says nothing
+     about which row is which. The tick-box column gets a fixed width so
+     the second frozen column knows where to sit. */
+  :is(.table-wrap, .table-scroll) table:has(> thead > tr > th:first-child > input[type="checkbox"]) tr > :first-child {
+    width: 36px;
+    min-width: 36px;
+    max-width: 36px;
+    box-sizing: border-box;
+    padding-left: 8px;
+    padding-right: 4px;
+    white-space: nowrap;
+    box-shadow: none;
+  }
+  :is(.table-wrap, .table-scroll) table:has(> thead > tr > th:first-child > input[type="checkbox"]) tr > :nth-child(2):not([colspan]) {
+    position: sticky;
+    left: 36px;
+    z-index: 1;
+    background: var(--surface);
+    box-shadow: inset -1px 0 0 var(--border);
+    white-space: normal;
+    min-width: 96px;
+  }
+  :is(.table-wrap, .table-scroll) table:has(> thead > tr > th:first-child > input[type="checkbox"]) thead tr > th:nth-child(2):not([colspan]) { z-index: 3; }
+
+  /* Frozen cells float over the cells passing beneath them, so they repeat
+     the row's own highlight instead of showing plain surface. */
+  :is(.table-wrap, .table-scroll) tbody tr:hover > :is(:first-child, :nth-child(2)) { background: var(--row-hover); }
+  :is(.table-wrap, .table-scroll) tbody tr.row-selected > :is(:first-child, :nth-child(2)) { background: var(--hover-bg); }
+
+  /* A soft shadow on whichever side has more to see, gone once the swipe
+     reaches the end. Phones hide scrollbars, so without it a cut-off column
+     looks like the edge of the table. Pure CSS: the two surface-coloured
+     covers scroll with the content (local) and hide the shadows (scroll)
+     only when there is nothing further that way. Tinted from the text
+     colour so it shows in the dark theme too. The card keeps it for the
+     odd card whose own content runs wide. */
+  .card,
+  .table-wrap,
+  .table-scroll {
+    --scroll-shade: color-mix(in srgb, var(--text) 22%, transparent);
+    background:
+      linear-gradient(to right, var(--surface) 40%, transparent) left center / 28px 100% no-repeat local,
+      linear-gradient(to left, var(--surface) 40%, transparent) right center / 28px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, var(--scroll-shade), transparent) left center / 14px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, var(--scroll-shade), transparent) right center / 14px 100% no-repeat scroll,
+      var(--surface);
+  }
+  .card:has(.table-wrap, .table-scroll) { background: var(--surface); }
 
   /* Inventory's card is sized to its table on desktop. On a phone that would
      force the card past the screen edge, so it goes back to fitting and
@@ -2149,20 +2246,172 @@ body.snapshot-tv .content {
 .trend-table td.num, .trend-table th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .trend-up { color: var(--danger); }
 .trend-down { color: var(--success); }
-/* On a phone the growth table keeps what the comparison needs — category,
-   latest complete period, change — and drops the rest; the chart and its
-   tooltips still carry every figure. */
+/* Every column shows at every width, phones included: the previous period,
+   the latest complete one, the change, the period so far and the window
+   total. Phones used to drop three of them to fit, which left the summary
+   unable to answer "what did we spend last month?". On a narrow screen the
+   table scrolls sideways instead, with the category column and the header
+   row frozen (see the phone rules for .table-scroll) so each figure stays
+   tied to its category. */
 @media (max-width: 600px) {
-  .trend-table .hide-sm { display: none; }
-  /* Every other card table keeps a 560px floor and scrolls sideways; this
-     one has been cut down to fit, so it should not. */
-  .card table.trend-table { min-width: 0; }
-  .trend-table td, .trend-table th { padding-left: 6px; padding-right: 6px; }
-  .trend-table td, .trend-table th,
-  .trend-table td.num, .trend-table th.num { white-space: normal; }
+  .trend-table td, .trend-table th { padding-left: 8px; padding-right: 8px; }
 }
-/* A tablet, or a laptop with the sidebar open, fits everything but the
-   window total, which the chart already shows. */
-@media (max-width: 1100px) {
-  .trend-table .hide-md { display: none; }
+
+/* DTR uploads (components/Dtr.jsx). Thumbnails of the pages about to be
+   sent, then a large tap target to add one — on a phone that opens the
+   camera or the gallery. */
+.dtr-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
 }
+.dtr-page-thumb { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.dtr-page-thumb img {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  object-position: top;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+.dtr-page-thumb figcaption {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.dtr-add-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 140px;
+  padding: 12px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary);
+  border: 2px dashed var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.dtr-add-page:hover { border-color: var(--primary); background: var(--row-hover); }
+.dtr-add-page span { font-size: 26px; }
+.dtr-pages:has(.dtr-page-thumb) .dtr-add-page { aspect-ratio: 3 / 4; min-height: 0; }
+
+.modal.dtr-viewer { width: min(760px, 100%); max-height: 92vh; overflow-y: auto; }
+.dtr-viewer-pages { display: flex; flex-direction: column; gap: 14px; }
+.dtr-viewer-pages figure { margin: 0; }
+.dtr-viewer-pages img {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+}
+.dtr-viewer-pages figcaption { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+/* DTR: who it is for, the approval route picker and its milestones. */
+.dtr-for { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; padding: 3px; gap: 2px; margin-bottom: 12px; }
+.dtr-for label { display: inline-flex; align-items: center; padding: 6px 16px; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.dtr-for label.active { background: var(--primary); color: #fff; }
+.dtr-for input { position: absolute; opacity: 0; pointer-events: none; }
+.dtr-for label:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.dtr-others { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
+.dtr-for-kind { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; }
+.dtr-for-kind label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.dtr-existing { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.dtr-send-to { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px 12px; margin: 14px 0 12px; min-width: 0; }
+.dtr-send-to legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
+.dtr-send-to label { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; cursor: pointer; }
+.dtr-send-to label input { margin-top: 2px; }
+.dtr-send-to small { display: block; color: var(--text-muted); font-size: 12px; }
+.dtr-send-to .dtr-disabled { cursor: default; opacity: 0.75; }
+.dtr-send-to-finals { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 8px 0 0 0; }
+.dtr-send-to-finals > .subtitle { flex-basis: 100%; }
+.dtr-approval { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.dtr-steps { list-style: none; display: flex; align-items: flex-start; gap: 4px; margin: 12px 0 0; padding: 14px 10px; overflow-x: auto;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-sm); }
+.dtr-approval .dtr-steps { margin-top: 0; }
+.dtr-step { flex: 1 1 0; min-width: 76px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.dtr-step-track { display: flex; align-items: center; width: 100%; }
+.dtr-step-line { flex: 1; height: 2px; background: var(--border); }
+.dtr-step-line[data-on="1"] { background: var(--primary); }
+.dtr-step-line[data-hide="1"] { opacity: 0; }
+.dtr-step-dot { flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700;
+  background: var(--row-hover, #f1f3f7); color: var(--text-muted); }
+.dtr-step[data-state="done"] .dtr-step-dot { background: var(--primary); color: #fff; }
+.dtr-step[data-state="current"] .dtr-step-dot { background: var(--primary-light); color: var(--primary); box-shadow: 0 0 0 2px var(--primary); }
+.dtr-step[data-state="rejected"] .dtr-step-dot { background: var(--danger); color: #fff; }
+.dtr-step-label { font-size: 12px; line-height: 1.25; color: var(--text-muted); }
+.dtr-step[data-state="current"] .dtr-step-label, .dtr-step[data-state="rejected"] .dtr-step-label { font-weight: 600; color: var(--text); }
+.dtr-step-sub { font-size: 11px; line-height: 1.2; color: var(--text-muted); margin-top: -4px; }
+.dtr-signoffs { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; box-shadow: var(--shadow-sm); }
+.dtr-signoffs h4 { margin: 0 0 6px; font-size: 14px; }
+.dtr-stamp { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 4px; font-size: 13px; color: var(--text-muted); }
+.dtr-stamp strong { color: var(--text); font-weight: 600; }
+.dtr-stamp-icon { flex-shrink: 0; width: 15px; height: 15px; margin-top: 2px; border-radius: 50%; display: grid; place-items: center; font-size: 9px; font-weight: 700; color: #fff; background: var(--success); }
+.dtr-stamp[data-tone="no"] .dtr-stamp-icon { background: var(--danger); }
+.dtr-stamp[data-tone="wait"] .dtr-stamp-icon { background: var(--warning); }
+.dtr-returned { border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent); background: color-mix(in srgb, var(--warning) 10%, transparent); border-radius: 12px; padding: 10px 14px; }
+.dtr-returned p { margin: 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--warning); }
+.dtr-returned q { display: block; margin-top: 4px; font-size: 15px; }
+.dtr-step-note { margin: 0; font-size: 13px; color: var(--text-muted); }
+.dtr-waiting { margin: 0; padding: 10px 14px; border-radius: 12px; font-size: 14px; font-weight: 500; color: var(--warning); background: color-mix(in srgb, var(--warning) 10%, transparent); }
+.dtr-waiting[data-level="late"] { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+
+/* DTR: compact approval progress in table rows. */
+.dtr-progress { display: flex; flex-direction: column; gap: 4px; min-width: 220px; }
+.dtr-progress ol { list-style: none; display: flex; margin: 0; padding: 0; }
+.dtr-progress li { position: relative; flex: 1 1 0; min-width: 52px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.dtr-progress li::before { content: ""; position: absolute; top: 8px; left: -50%; width: 100%; height: 2px; background: var(--border); }
+.dtr-progress li:first-child::before { display: none; }
+.dtr-progress li[data-state="done"]::before, .dtr-progress li[data-state="current"]::before, .dtr-progress li[data-state="rejected"]::before { background: var(--primary); }
+.dtr-progress-dot { position: relative; z-index: 1; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700;
+  background: var(--surface); border: 2px solid var(--border); color: #fff; }
+.dtr-progress li[data-state="done"] .dtr-progress-dot { background: var(--primary); border-color: var(--primary); }
+.dtr-progress li[data-state="current"] .dtr-progress-dot { border-color: var(--primary); background: var(--primary-light); }
+.dtr-progress li[data-state="current"] .dtr-progress-dot::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
+.dtr-progress li[data-state="rejected"] .dtr-progress-dot { background: var(--danger); border-color: var(--danger); }
+.dtr-progress li[data-state="stopped"] .dtr-progress-dot { border-style: dashed; }
+.dtr-progress-label { font-size: 10.5px; line-height: 1.2; color: var(--text-muted); text-align: center; white-space: nowrap; }
+.dtr-progress li[data-state="current"] .dtr-progress-label { color: var(--text); font-weight: 700; }
+.dtr-progress li[data-state="rejected"] .dtr-progress-label { color: var(--danger); font-weight: 700; }
+.dtr-progress-text { font-size: 12px; color: var(--text-muted); white-space: normal; }
+.dtr-progress-text[data-status="rejected"] { color: var(--danger); }
+.dtr-progress-text[data-status="approved"] { color: var(--success); }
+
+/* DTR: who it is waiting for. */
+.dtr-waiting-for { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-radius: 12px;
+  background: var(--primary-light); border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent); }
+.dtr-waiting-pill { flex-shrink: 0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #fff; background: var(--primary); border-radius: 999px; padding: 3px 10px; }
+.dtr-waiting-who { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13.5px; align-items: baseline; }
+.dtr-waiting-who small { flex-basis: 100%; color: var(--text-muted); font-size: 12px; }
+.dtr-waiting-group strong { color: var(--primary); }
+.dtr-waiting-for.compact { display: inline; padding: 0; border: 0; background: none; font-size: inherit; }
+.dtr-waiting-for.compact strong { color: var(--text); }
+.dtr-step-now { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--primary); margin-top: -3px; }
+
+.dtr-progress-panel { margin: 4px 0 14px; }
+.dtr-progress-panel h3 { margin: 0 0 6px; font-size: 14px; }
+.dtr-progress-panel h3 span { font-weight: 400; color: var(--text-muted); }
+.dtr-progress-lead { margin: 0 0 8px; font-size: 13px; }
+.dtr-progress-panel .dtr-steps { margin-top: 0; }
+@media (max-width: 600px) {
+  .dtr-steps { padding: 12px 4px; gap: 0; }
+  .dtr-step { min-width: 58px; }
+  .dtr-step-dot { width: 28px; height: 28px; font-size: 12px; }
+  .dtr-step-label { font-size: 11px; }
+  .dtr-waiting-for { padding: 8px 10px; }
+  .dtr-signoffs { padding: 8px 10px; }
+}
+.dtr-progress > .badge { align-self: flex-start; }
+.dtr-progress { min-width: 250px; }
+.dtr-progress li { min-width: 60px; }
+.dtr-progress-label { white-space: normal; max-width: 70px; }
+.dtr-progress:not(:has(ol)) { min-width: 180px; gap: 3px; }

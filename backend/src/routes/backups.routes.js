@@ -13,7 +13,7 @@ const { createZipStream, MAX_ENTRIES, MAX_BYTES } = require("../services/zipStre
 //   GET /api/backups/:kind/summary?scope=new|range&from=&to=   what a backup would hold
 //   GET /api/backups/:kind?scope=new|range&from=&to=           the ZIP itself
 //
-// kind: selfies | receipts.
+// kind: selfies | receipts | dtr (DTR pages, dated by their cut-off).
 // scope=new (the default) is everything not in an earlier backup;
 // scope=range is everything dated from..to, backed up before or not.
 //
@@ -55,6 +55,19 @@ const KINDS = {
                   a.supplier_name, a.receipt_name, a.receipt_data, r.title AS report_title, r.status AS report_status,
                   e.first_name || ' ' || e.last_name AS employee_name`,
   },
+  dtr: {
+    label: "DTR page",
+    stamp: "backed_up_at",
+    table: "dtr_pages",
+    dateCol: "s.period_start",
+    from: `FROM dtr_pages a JOIN dtr_submissions s ON s.id = a.submission_id LEFT JOIN employees e ON e.id = s.employee_id`,
+    has: `(a.image_data IS NOT NULL)`,
+    files: `1`,
+    bytes: `COALESCE(octet_length(a.image_data), 0)`,
+    rows: `SELECT a.id, a.page_no, a.image_data, s.id AS submission_id, s.period_start, s.period_end, s.send_to,
+                  s.status, s.submitted_at,
+                  COALESCE(e.first_name || ' ' || e.last_name, s.worker_name || COALESCE(' (' || s.worker_company || ')', '')) AS employee_name`,
+  },
 };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -63,7 +76,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 // backup holds.
 function scopeOf(req) {
   const kind = KINDS[req.params.kind];
-  if (!kind) return { error: "Backups are for selfies or receipts" };
+  if (!kind) return { error: "Backups are for selfies, receipts or DTRs" };
   const scope = req.query.scope === "range" ? "range" : "new";
   let where = `${kind.has}`;
   const params = [];
@@ -172,10 +185,13 @@ router.get(
     const index = [];
     const stampIds = [];
     const isSelfies = req.params.kind === "selfies";
+    const isDtr = req.params.kind === "dtr";
     index.push(
       isSelfies
         ? ["file", "attendance_id", "employee", "date", "photo", "clock_in", "clock_out", "status"]
-        : ["file", "item_id", "report_id", "report", "report_status", "employee", "expense_date", "category", "description", "amount", "receipt_ref", "supplier", "original_file_name"]
+        : isDtr
+          ? ["file", "dtr_id", "employee", "cut_off_from", "cut_off_to", "page", "sent_to", "status", "sent_at_utc"]
+          : ["file", "item_id", "report_id", "report", "report_status", "employee", "expense_date", "category", "description", "amount", "receipt_ref", "supplier", "original_file_name"]
     );
 
     try {
@@ -200,6 +216,13 @@ router.get(
               index.push([file, r.id, r.employee_name, r.date, `clock-${which}`, r.clock_in, r.clock_out, r.status]);
             }
             if (String(r.date) < today) stampIds.push(r.id);
+          } else if (isDtr) {
+            const month = String(r.period_start).slice(0, 7);
+            const { type, data } = decodeDataUrl(r.image_data);
+            const file = `dtr/${month}/${r.period_start} to ${r.period_end} ${clean(r.employee_name)} - page ${r.page_no} #${r.submission_id}.${extFor(type)}`;
+            await zip.add(file, data);
+            index.push([file, r.submission_id, r.employee_name, r.period_start, r.period_end, r.page_no, (r.send_to || []).join(" "), r.status, r.submitted_at]);
+            stampIds.push(r.id);
           } else {
             const month = String(r.expense_date).slice(0, 7);
             const { type, data } = decodeDataUrl(r.receipt_data);

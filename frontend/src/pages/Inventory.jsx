@@ -436,7 +436,7 @@ export default function Inventory() {
       )}
 
       <div className="card card-wide">
-        <table className="sticky-head">
+        <div className="table-wrap"><table className="sticky-head">
           <thead>
             <tr>
               <th style={{ width: 32 }}>
@@ -507,7 +507,7 @@ export default function Inventory() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {items.length === 0 && <div className="empty-state">No inventory items found.</div>}
       </div>
 
@@ -752,7 +752,7 @@ export default function Inventory() {
         <div className="modal-backdrop" onClick={() => setHistoryItem(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h2>Movement history — {historyItem.name}</h2>
-            <table className="sticky-head" className="sticky-head">
+            <div className="table-wrap"><table className="sticky-head" className="sticky-head">
               <thead>
                 <tr>
                   <th>Date</th>
@@ -773,7 +773,7 @@ export default function Inventory() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
             {history.length === 0 && <div className="empty-state">No movements recorded yet.</div>}
             <div className="modal-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setHistoryItem(null)}>Close</button>

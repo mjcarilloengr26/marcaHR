@@ -981,7 +981,7 @@ export default function Assets() {
       />
 
       <div className="card card-wide">
-        <table className="sticky-head">
+        <div className="table-wrap"><table className="sticky-head">
           <thead>
             <tr>
               {isHr && (
@@ -1104,7 +1104,7 @@ export default function Assets() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {assets.length === 0 && (
           <div className="empty-state">
             {isHr

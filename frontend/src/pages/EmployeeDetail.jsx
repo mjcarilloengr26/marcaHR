@@ -294,7 +294,7 @@ export default function EmployeeDetail() {
           {assets.length === 0 ? (
             <div className="empty-state">Nothing issued to this employee.</div>
           ) : (
-            <table className="sticky-head" className="sticky-head">
+            <div className="table-wrap"><table className="sticky-head" className="sticky-head">
               <thead>
                 <tr>
                   <th>Asset</th>
@@ -327,7 +327,7 @@ export default function EmployeeDetail() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
           <div style={{ marginTop: 12 }}>
             <Link to="/assets" className="link-btn">Open the asset register →</Link>

@@ -23,6 +23,11 @@ const TEXT = {
     what: "expense receipts",
     unit: "receipt",
   },
+  dtr: {
+    title: "Back up DTRs to this computer",
+    what: "DTR pages",
+    unit: "page",
+  },
 };
 
 function sizeLabel(bytes) {

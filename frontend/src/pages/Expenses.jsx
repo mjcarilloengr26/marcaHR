@@ -1474,7 +1474,7 @@ function ReportDetail({ id, isHr, flaggedItems = [], options = { types: [], titl
             )}
 
             <h2>Expense items</h2>
-            <table className="sticky-head" style={{ marginBottom: 12 }}>
+            <div className="table-wrap"><table className="sticky-head" style={{ marginBottom: 12 }}>
               <thead>
                 <tr>
                   <th>Date</th>
@@ -1536,7 +1536,7 @@ function ReportDetail({ id, isHr, flaggedItems = [], options = { types: [], titl
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
             {report.items.length === 0 && <div className="empty-state">No items yet.</div>}
 
             {canEdit && (

@@ -91,7 +91,7 @@ export default function Employees() {
       </div>
 
       <div className="card">
-        <table className="sticky-head">
+        <div className="table-wrap"><table className="sticky-head">
           <thead>
             <tr>
               <SortTh label="Name" sortKey="last_name" toggleSort={toggleSort} arrow={arrow} />
@@ -127,7 +127,7 @@ export default function Employees() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {employees.length === 0 && <div className="empty-state">No employees found.</div>}
       </div>
 

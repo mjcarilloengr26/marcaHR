@@ -145,7 +145,7 @@ export default function Locations() {
       </form>
 
       <div className="card">
-        <table className="sticky-head">
+        <div className="table-wrap"><table className="sticky-head">
           <thead>
             <tr>
               <th>Name</th>
@@ -184,7 +184,7 @@ export default function Locations() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {locations.length === 0 && <div className="empty-state">No locations yet — add one above, then assign employees to it from their profile.</div>}
       </div>
     </div>

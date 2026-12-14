@@ -147,7 +147,7 @@ export default function Customers() {
       </div>
 
       <div className="card">
-        <table className="sticky-head">
+        <div className="table-wrap"><table className="sticky-head">
           <thead>
             <tr>
               <SortTh label="Customer" sortKey="name" toggleSort={toggleSort} arrow={arrow} />
@@ -184,7 +184,7 @@ export default function Customers() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {loading && <div className="empty-state">Loading customers…</div>}
         {!loading && sorted.length === 0 && <div className="empty-state">No customers match your search.</div>}
       </div>
@@ -358,7 +358,7 @@ export default function Customers() {
 
                 <h3>Invoices ({sheet.invoices?.length || 0})</h3>
                 {sheet.invoices?.length ? (
-                  <table className="sticky-head">
+                  <div className="table-wrap"><table className="sticky-head">
                     <thead>
                       <tr><th>Number</th><th>Issued</th><th>Amount</th><th>Status</th></tr>
                     </thead>
@@ -372,14 +372,14 @@ export default function Customers() {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </table></div>
                 ) : (
                   <p>None yet.</p>
                 )}
 
                 <h3>Projects ({sheet.projects?.length || 0})</h3>
                 {sheet.projects?.length ? (
-                  <table className="sticky-head">
+                  <div className="table-wrap"><table className="sticky-head">
                     <thead>
                       <tr><th>Code</th><th>Name</th><th>Contract</th><th>Status</th></tr>
                     </thead>
@@ -393,7 +393,7 @@ export default function Customers() {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </table></div>
                 ) : (
                   <p>None yet.</p>
                 )}

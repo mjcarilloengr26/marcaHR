@@ -66,7 +66,7 @@ export default function Departments() {
       </form>
 
       <div className="card">
-        <table className="sticky-head">
+        <div className="table-wrap"><table className="sticky-head">
           <thead>
             <tr>
               <th>Name</th>
@@ -89,7 +89,7 @@ export default function Departments() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {departments.length === 0 && <div className="empty-state">No departments yet.</div>}
       </div>
     </div>

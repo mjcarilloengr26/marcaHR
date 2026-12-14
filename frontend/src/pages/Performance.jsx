@@ -148,7 +148,7 @@ This cannot be undone. A cycle that already has reviews against it cannot be del
       {isHr && (
         <div className="card">
           <CardHead icon="calendar" tone="violet" title="Review cycles" />
-          <table className="sticky-head">
+          <div className="table-wrap"><table className="sticky-head">
             <thead>
               <tr>
                 <th>Cycle</th>
@@ -181,14 +181,14 @@ This cannot be undone. A cycle that already has reviews against it cannot be del
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           {cycles.length === 0 && <div className="empty-state">No review cycles yet — create one to start scheduling reviews.</div>}
         </div>
       )}
 
       <div className="card">
         <CardHead icon="star" tone="blue" title="Reviews" />
-        <table className="sticky-head">
+        <div className="table-wrap"><table className="sticky-head">
           <thead>
             <tr>
               {isHr && <th>Employee</th>}
@@ -220,7 +220,7 @@ This cannot be undone. A cycle that already has reviews against it cannot be del
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {reviews.length === 0 && <div className="empty-state">No reviews yet.</div>}
       </div>
 

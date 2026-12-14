@@ -206,7 +206,7 @@ export default function BrandingSettings() {
                   <span className="brand-mark" style={{ width: 44, height: 44, fontSize: 20 }}>M</span>
                 )}
               </div>
-              <div style={{ display: "flex", gap: 10 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
                 <button type="button" className="btn" disabled={saving} onClick={() => fileInputRef.current?.click()}>
                   {saving ? "Uploading…" : "Upload logo"}
                 </button>
@@ -478,16 +478,16 @@ export default function BrandingSettings() {
             <span className="subtitle" style={{ fontSize: 12, display: "block", marginBottom: 6 }}>
               These are replaced when the email is sent:
             </span>
-            <table className="sticky-head">
+            <div className="table-wrap"><table className="sticky-head">
               <tbody>
                 {emailDefaults.placeholders.map(([token, meaning]) => (
                   <tr key={token}>
                     <td style={{ width: 160, fontFamily: "monospace" }}>{token}</td>
-                    <td className="subtitle" style={{ margin: 0 }}>{meaning}</td>
+                    <td className="subtitle" style={{ margin: 0, whiteSpace: "normal", minWidth: 160 }}>{meaning}</td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         )}
 

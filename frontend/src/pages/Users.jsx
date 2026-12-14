@@ -96,7 +96,7 @@ export default function Users() {
       </div>
 
       <div className="card">
-        <table className="sticky-head">
+        <div className="table-wrap"><table className="sticky-head">
           <thead>
             <tr>
               <SortTh label="Email" sortKey="email" toggleSort={toggleSort} arrow={arrow} />
@@ -118,7 +118,7 @@ export default function Users() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {users.length === 0 && <div className="empty-state">No users yet.</div>}
         {users.length > 0 && sorted.length === 0 && <div className="empty-state">No users match your search.</div>}
       </div>
