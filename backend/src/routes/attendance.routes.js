@@ -398,6 +398,44 @@ router.post(
   })
 );
 
+// HR/admin take back a clock-out made by mistake today (a double tap, or
+// clocking out on arrival), so the employee can clock out again at the end of
+// the day. Today only: a past day has no clock-out button to come back to —
+// explain those on the leaderboard instead. The clock-in is kept.
+router.post(
+  "/:id/undo-clock-out",
+  requireAuth,
+  requireRole("admin", "hr"),
+  asyncHandler(async (req, res) => {
+    const reason = String(req.body?.reason ?? "").trim();
+    if (reason.length < 5) return res.status(400).json({ error: "Say why the clock-out is being undone, e.g. tapped by mistake." });
+    if (reason.length > 500) return res.status(400).json({ error: "Keep the reason under 500 characters." });
+    const record = await db
+      .prepare(
+        `SELECT a.id, a.employee_id, a.date, a.clock_in, a.clock_out, e.first_name || ' ' || e.last_name AS name
+           FROM attendance a JOIN employees e ON e.id = a.employee_id WHERE a.id = ?`
+      )
+      .get(req.params.id);
+    if (!record) return res.status(404).json({ error: "Attendance record not found" });
+    if (record.date !== (await localToday())) return res.status(400).json({ error: "Only today's clock-out can be undone." });
+    if (!record.clock_out) return res.status(400).json({ error: `${record.name} has not clocked out today.` });
+    // Guarded on the clock-out being read, so a fresh clock-out made meanwhile is never wiped.
+    const done = await db
+      .prepare(
+        `UPDATE attendance SET clock_out = NULL, clock_out_lat = NULL, clock_out_lng = NULL, clock_out_accuracy = NULL,
+           clock_out_distance_m = NULL, clock_out_photo = NULL WHERE id = ? AND clock_out = ?`
+      )
+      .run(record.id, record.clock_out);
+    if (!done.changes) return res.status(409).json({ error: "The record changed meanwhile — reload and try again." });
+    await logRequestEvent(req, "attendance_clock_out_undo", {
+      entityType: "attendance",
+      entityId: Number(record.id),
+      details: { employee: record.name, employee_id: record.employee_id, date: record.date, cleared_clock_out: record.clock_out, reason },
+    });
+    res.json(await db.prepare(`SELECT ${ROW_COLUMNS} FROM attendance WHERE id = ?`).get(record.id));
+  })
+);
+
 // HR/admin manually record or edit attendance for anyone
 router.post(
   "/",

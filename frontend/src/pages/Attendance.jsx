@@ -234,6 +234,21 @@ export default function Attendance() {
     </>
   );
 
+  // HR: take back a clock-out tapped by mistake today, so they can clock out again later.
+  const [undoing, setUndoing] = useState(null); // { record, reason, busy, error }
+  const undoClockOut = (r) => setUndoing({ record: r, reason: "Clocked out by mistake", busy: false, error: "" });
+  const confirmUndo = async (e) => {
+    e.preventDefault();
+    setUndoing((u) => ({ ...u, busy: true, error: "" }));
+    try {
+      await api.post(`/attendance/${undoing.record.id}/undo-clock-out`, { reason: undoing.reason });
+      setUndoing(null);
+      await load();
+    } catch (err) {
+      setUndoing((u) => ({ ...u, busy: false, error: err.message }));
+    }
+  };
+
   const attendanceTable = (rows) => (
     <div className="table-wrap"><table className="sticky-head">
       <thead>
@@ -258,7 +273,16 @@ export default function Attendance() {
             <td>{r.clock_in || "—"}</td>
             <td><LocationCell lat={r.clock_in_lat} lng={r.clock_in_lng} distance={r.clock_in_distance_m} /></td>
             <td><PhotoCell recordId={r.id} hasPhoto={r.has_clock_in_photo} which="in" onOpen={setLightbox} onError={setError} /></td>
-            <td>{r.clock_out || "—"}</td>
+            <td>
+              {r.clock_out || "—"}
+              {isHr && r.clock_out && r.date === today && (
+                <div>
+                  <button type="button" className="link-btn" onClick={() => undoClockOut(r)}>
+                    Undo clock-out
+                  </button>
+                </div>
+              )}
+            </td>
             <td><LocationCell lat={r.clock_out_lat} lng={r.clock_out_lng} distance={r.clock_out_distance_m} /></td>
             <td><PhotoCell recordId={r.id} hasPhoto={r.has_clock_out_photo} which="out" onOpen={setLightbox} onError={setError} /></td>
           </tr>
@@ -284,6 +308,20 @@ export default function Attendance() {
   const clearPendingPhoto = () => {
     setPendingPhoto(null);
     setPendingPhotoName("");
+  };
+
+  // Clock in / out ask first, so a stray tap never records a time.
+  const [confirmPunch, setConfirmPunch] = useState(null); // "clock-in" | "clock-out" | null
+  const tz = timezone || "Asia/Manila";
+  const nowLabel = () =>
+    new Date().toLocaleString("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  // Minutes since today's clock-in, to warn about clocking out right after it.
+  const minutesSinceIn = () => {
+    const t = todayRecord?.clock_in;
+    if (!t) return null;
+    const [h, m] = t.split(":").map(Number);
+    const [nh, nm] = new Date().toLocaleTimeString("en-GB", { timeZone: tz, hour12: false }).split(":").map(Number);
+    return nh * 60 + nm - (h * 60 + m);
   };
 
   const punch = async (endpoint) => {
@@ -366,12 +404,12 @@ export default function Attendance() {
                 📎 {faceRecognitionEnabled ? "Attach selfie (required)" : "Attach photo"}
               </button>
             )}
-            <button className="btn" data-tour="clock-in" onClick={() => punch("clock-in")} disabled={busy || (todayRecord && todayRecord.clock_in)}>
+            <button className="btn" data-tour="clock-in" onClick={() => setConfirmPunch("clock-in")} disabled={busy || (todayRecord && todayRecord.clock_in)}>
               {busy ? busyLabel : "Clock in"}
             </button>
             <button
               className="btn btn-secondary"
-              onClick={() => punch("clock-out")}
+              onClick={() => setConfirmPunch("clock-out")}
               disabled={busy || !todayRecord || todayRecord.clock_out}
             >
               {busy ? busyLabel : "Clock out"}
@@ -379,6 +417,66 @@ export default function Attendance() {
           </div>
         )}
       </div>
+
+      {undoing && (
+        <div className="modal-backdrop" onClick={() => !undoing.busy && setUndoing(null)}>
+          <form className="modal" role="dialog" aria-modal="true" aria-labelledby="undo-out-title" onClick={(e) => e.stopPropagation()} onSubmit={confirmUndo} style={{ width: "min(460px, 100%)" }}>
+            <h2 id="undo-out-title">Undo {undoing.record.employee_name}'s clock-out?</h2>
+            <p>
+              Today's clock-out at <strong>{undoing.record.clock_out}</strong> is removed, with its location and photo. The clock-in at{" "}
+              <strong>{undoing.record.clock_in || "—"}</strong> stays, and they can clock out again when they leave.
+            </p>
+            <div className="form-row">
+              <label htmlFor="undo-out-reason">Reason (kept in the audit log)</label>
+              <input id="undo-out-reason" value={undoing.reason} required minLength={5} maxLength={500} autoFocus onChange={(e) => setUndoing({ ...undoing, reason: e.target.value })} />
+            </div>
+            {undoing.error && <div className="error-banner">{undoing.error}</div>}
+            <div className="modal-actions">
+              <button type="button" className="btn btn-secondary" disabled={undoing.busy} onClick={() => setUndoing(null)}>
+                Cancel
+              </button>
+              <button className="btn" disabled={undoing.busy}>
+                {undoing.busy ? "Undoing…" : "Undo clock-out"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {confirmPunch && (
+        <div className="modal-backdrop" onClick={() => setConfirmPunch(null)}>
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="punch-confirm-title" onClick={(e) => e.stopPropagation()} style={{ width: "min(420px, 100%)" }}>
+            <h2 id="punch-confirm-title">{confirmPunch === "clock-in" ? "Clock in now?" : "Clock out now?"}</h2>
+            <p>
+              <strong>{nowLabel()}</strong> will be recorded as your {confirmPunch === "clock-in" ? "clock-in" : "clock-out"}, with your location
+              {pendingPhoto ? " and the attached photo" : ""}.
+            </p>
+            {confirmPunch === "clock-out" && minutesSinceIn() !== null && minutesSinceIn() < 60 && (
+              <div className="error-banner">
+                You clocked in only {Math.max(0, minutesSinceIn())} minute{minutesSinceIn() === 1 ? "" : "s"} ago, at {todayRecord.clock_in.slice(0, 5)}. Clock out only
+                when you leave for the day — it cannot be done twice.
+              </div>
+            )}
+            <div className="modal-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => setConfirmPunch(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn"
+                autoFocus
+                onClick={() => {
+                  const which = confirmPunch;
+                  setConfirmPunch(null);
+                  punch(which);
+                }}
+              >
+                {confirmPunch === "clock-in" ? "Yes, clock in" : "Yes, clock out"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* The page holds separate things; show one at a time. Attendance first. */}
       <PageTabs

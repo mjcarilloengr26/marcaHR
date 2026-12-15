@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-14T22:27:43.706Z",
-   "subject": "Explain missed clock-ins/outs on the leaderboard, award months rule (off by default), past leave/attendance folds, review start include/exclude, asset folds\n\n- Leaderboard: managers (own people) and HR explain days with no clock-in or\n  no clock-out (portal down, overtime past midnight) with a reason and the real\n  times; counted on the leaderboard only, clock records/DTRs/payroll untouched;\n  removable; audited\n- Awards: optional months-with-the-company rule per year (off by default);\n  when on, newer staff are ranked but not suggested, nominated or awarded\n- Standings score columns centred under their headers; award list wraps\n- Leave: this month + pending, earlier leave folded under Past leave;\n  Attendance folds by month the same way\n- Start reviews for everyone: tick/untick who to include\n- Company assets: requests default to pending; Show/Hide on requests,\n  returns and issued records\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-15T00:18:05.337Z",
+   "subject": "Attendance: HR/admin undo of today's clock-out; confirm before clock in and out\n\n- HR and admin can undo a clock-out made by mistake today (reason required,\n  audited; clock-in kept; guarded against a newer clock-out) so the employee\n  can clock out again later\n- Clock in / Clock out ask for confirmation with the time to be recorded;\n  clocking out within an hour of clocking in shows a warning\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "8ae8d40",
+   "date": "2026-12-15T06:27:44+08:00",
+   "subject": "Explain missed clock-ins/outs on the leaderboard, award months rule (off by default), past leave/attendance folds, review start include/exclude, asset folds"
   },
   {
    "commit": "8323a68",
