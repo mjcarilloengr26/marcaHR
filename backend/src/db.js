@@ -1666,6 +1666,11 @@ async function ensureEmployeeStandingDeductions() {
   // is how often it is paid out, and they are not always the same.
   await pool.query("ALTER TABLE employees ADD COLUMN IF NOT EXISTS salary_basis TEXT NOT NULL DEFAULT 'monthly'");
 
+  // Birthday, YYYY-MM-DD. Drives the greeting card the employee sees after
+  // signing in on their birthday. Set by HR; only HR/admin and the employee
+  // themselves get it back (full employee rows go nowhere else).
+  await pool.query("ALTER TABLE employees ADD COLUMN IF NOT EXISTS birth_date TEXT");
+
   // Who the money was actually paid to. Kept per expense item rather than per
   // report because a single liquidation routinely covers several suppliers,
   // and a TIN is only meaningful next to the specific purchase it belongs to.

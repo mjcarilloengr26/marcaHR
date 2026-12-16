@@ -7,6 +7,7 @@ import { useAppSettings } from "../context/AppSettingsContext";
 import ThemeToggle from "./ThemeToggle";
 import TextSizePicker from "./TextSizePicker";
 import ClockZonePicker, { readClockZonePref, resolveClockZone } from "./ClockZonePicker";
+import BirthdayCard from "./BirthdayCard";
 
 // Built per timezone rather than once at module load, so changing the setting
 // re-renders the clock in the new zone instead of needing a page reload.
@@ -372,6 +373,7 @@ export default function Layout({ children }) {
           </div>
         </header>
         <main className="content">{children}</main>
+        <BirthdayCard companyName={companyName} />
       </div>
     </div>
   );

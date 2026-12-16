@@ -43,6 +43,17 @@ const remember = (id) => {
   }
 };
 
+// Whether the guide is open, or about to open on its own. Other sign-in
+// dialogs (the birthday card) wait for it rather than stacking on top.
+let guideBusy = false;
+export const GUIDE_CHANGE = "quick-guide-change";
+export const isGuideBusy = () => guideBusy;
+const setGuideBusy = (busy) => {
+  if (guideBusy === busy) return;
+  guideBusy = busy;
+  window.dispatchEvent(new Event(GUIDE_CHANGE));
+};
+
 export default function QuickGuide() {
   const { user } = useAuth();
   const location = useLocation();
@@ -73,6 +84,12 @@ export default function QuickGuide() {
     const t = setTimeout(() => setOpenId((open) => open ?? auto), 900);
     return () => clearTimeout(t);
   }, [auto]);
+
+  const busy = !!user && (!!openId || (!!auto && !hasSeen(auto)));
+  useEffect(() => {
+    setGuideBusy(busy);
+  }, [busy]);
+  useEffect(() => () => setGuideBusy(false), []);
 
   // Close it the moment the session ends — an idle logout can land mid-tour,
   // and a card describing the portal has no business sitting over the sign-in

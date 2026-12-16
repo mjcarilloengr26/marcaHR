@@ -2921,3 +2921,31 @@ p[data-bad="1"] { color: var(--danger); }
 .lb-explain-person { border-top: 1px solid var(--border); padding: 10px 0; }
 .lb-explain-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .lb-explain .subtitle, .lb-explain-head .subtitle { margin: 0; }
+
+/* ---- Birthdays (components/BirthdayCard.jsx) ---------------------------- */
+.bday-ask { width: min(440px, 100%); }
+.bday-ask h2 { margin: 6px 0 4px; font-size: calc(20px * var(--font-scale)); }
+.bday-ask-icon { font-size: 40px; line-height: 1; }
+.bday-ask input[type="date"] { width: 100%; }
+.bday-note { margin: 8px 0 0; font-size: calc(12px * var(--font-scale)); }
+.bday-backdrop { z-index: 60; }
+.bday-confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 62; }
+.bday-card {
+  position: relative;
+  z-index: 61;
+  width: min(440px, 100%);
+  text-align: center;
+  padding: 30px 26px 22px;
+  animation: bday-pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.bday-card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: linear-gradient(90deg, #f94144, #f9c74f, #43aa8b, #4d96ff, #9b5de5); }
+.bday-card h2 { margin: 8px 0 10px; font-size: calc(26px * var(--font-scale)); }
+.bday-card p { margin: 0 0 8px; color: var(--text); line-height: 1.5; }
+.bday-card .bday-from { color: var(--text-muted); font-size: calc(13px * var(--font-scale)); }
+.bday-cake { font-size: 64px; line-height: 1; animation: bday-bob 1.6s ease-in-out infinite; }
+.bday-actions { justify-content: center; }
+@keyframes bday-pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes bday-bob { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-6px) rotate(4deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .bday-card, .bday-cake { animation: none; }
+}

@@ -16,6 +16,7 @@ const emptyForm = {
   position: "",
   manager_id: "",
   hire_date: "",
+  birth_date: "",
   base_salary: "",
   salary_basis: "monthly",
   address: "",
@@ -200,6 +201,10 @@ export default function Employees() {
               <div className="form-row">
                 <label>Hire date</label>
                 <input type="date" value={form.hire_date} onChange={handleChange("hire_date")} />
+              </div>
+              <div className="form-row">
+                <label>Birthday</label>
+                <input type="date" value={form.birth_date} onChange={handleChange("birth_date")} />
               </div>
               <div className="form-row">
                 <label>Base salary</label>

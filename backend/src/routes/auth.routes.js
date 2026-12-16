@@ -5,6 +5,7 @@ const { signToken, requireAuth } = require("../middleware/auth");
 const asyncHandler = require("../middleware/asyncHandler");
 const { logEvent, logRequestEvent } = require("../services/auditLog");
 const { activeGrantsForUser } = require("../services/pageAccess");
+const { checkBirthDate } = require("../services/birthDate");
 
 const router = express.Router();
 
@@ -81,6 +82,28 @@ router.post(
       .run(termsVersion, req.user.id);
     await logRequestEvent(req, "accept_terms", { entityType: "user", entityId: req.user.id, details: { terms_version: termsVersion } });
     res.json({ terms_accepted: true });
+  })
+);
+
+// The employee's own birthday, from the "When's your birthday?" prompt shown
+// after sign-in to anyone whose profile has none. Only while it is empty: once
+// set, a change goes through HR (Employees → profile), so the greeting cannot
+// be moved around at will. A guarded UPDATE keeps two tabs from racing.
+router.put(
+  "/birth-date",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = await db.prepare("SELECT employee_id FROM users WHERE id = ?").get(req.user.id);
+    if (!user?.employee_id) return res.status(400).json({ error: "This sign-in is not linked to an employee profile." });
+    const bd = checkBirthDate(req.body?.birth_date);
+    if (bd.error) return res.status(400).json({ error: bd.error });
+    if (!bd.value) return res.status(400).json({ error: "Enter your birthday." });
+    const info = await db
+      .prepare("UPDATE employees SET birth_date = ? WHERE id = ? AND (birth_date IS NULL OR birth_date = '')")
+      .run(bd.value, user.employee_id);
+    if (!info.changes) return res.status(409).json({ error: "Your birthday is already on your profile. Ask HR to change it." });
+    await logRequestEvent(req, "set_own_birth_date", { entityType: "employee", entityId: user.employee_id });
+    res.json({ birth_date: bd.value });
   })
 );
 

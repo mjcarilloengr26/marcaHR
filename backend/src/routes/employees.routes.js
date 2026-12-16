@@ -10,6 +10,7 @@ const {
   getPayrollSettings,
 } = require("../services/payrollCalc");
 const { refreshDraftPayrollFor } = require("../services/payrollDrafts");
+const { checkBirthDate } = require("../services/birthDate");
 
 const SALARY_BASES = ["monthly", "semi_monthly"];
 
@@ -25,6 +26,7 @@ const EMPLOYEE_FIELDS = [
   "position",
   "manager_id",
   "hire_date",
+  "birth_date",
   "status",
   "base_salary",
   "salary_basis",
@@ -178,6 +180,11 @@ router.post(
     if (body.salary_basis !== undefined && !SALARY_BASES.includes(body.salary_basis)) {
       return res.status(400).json({ error: `salary_basis must be one of: ${SALARY_BASES.join(", ")}` });
     }
+    if (body.birth_date !== undefined) {
+      const bd = checkBirthDate(body.birth_date);
+      if (bd.error) return res.status(400).json({ error: bd.error });
+      body.birth_date = bd.value;
+    }
     const cols = EMPLOYEE_FIELDS.filter((f) => body[f] !== undefined);
     const placeholders = cols.map(() => "?").join(", ");
     const values = cols.map((f) => body[f]);
@@ -217,7 +224,13 @@ router.put(
     if (body.salary_basis !== undefined && !SALARY_BASES.includes(body.salary_basis)) {
       return res.status(400).json({ error: `salary_basis must be one of: ${SALARY_BASES.join(", ")}` });
     }
+    if (body.birth_date !== undefined) {
+      const bd = checkBirthDate(body.birth_date);
+      if (bd.error) return res.status(400).json({ error: bd.error });
+      body.birth_date = bd.value;
+    }
     // Employees editing themselves can only update contact info, not salary/status/dept/manager.
+    // Their own birthday goes through PUT /auth/birth-date (the sign-in prompt).
     const allowedFields =
       req.user.role === "admin" || req.user.role === "hr"
         ? EMPLOYEE_FIELDS

@@ -12,6 +12,10 @@ import AwardBadges from "../components/AwardBadges";
 // Matches the register: only "active" means the company's property is still out.
 const ASSET_STATUS_BADGE = { active: "active", returned: "approved", replaced: "draft" };
 
+// "15 March 1990", read as a calendar date (no timezone shift).
+const fmtBirthday = (d) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
 export default function EmployeeDetail() {
   const { money } = useAppSettings();
   const { id } = useParams();
@@ -153,6 +157,7 @@ export default function EmployeeDetail() {
             <div><strong>Location (GPS attendance)</strong><div>{employee.location_name || "—"}</div></div>
             <div><strong>Manager</strong><div>{employee.manager_name || "—"}</div></div>
             <div><strong>Hire date</strong><div>{employee.hire_date || "—"}</div></div>
+            <div><strong>Birthday</strong><div>{employee.birth_date ? fmtBirthday(employee.birth_date) : "—"}</div></div>
             <div><strong>Status</strong><div><span className={`badge badge-${employee.status}`}>{employee.status}</span></div></div>
             <div>
               <strong>Base salary</strong>
@@ -261,6 +266,13 @@ export default function EmployeeDetail() {
               <input type="date" value={form.hire_date || ""} onChange={handleChange("hire_date")} />
               <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", display: "block" }}>
                 Attendance and payroll are only meaningful from this date onwards.
+              </span>
+            </div>
+            <div className="form-row">
+              <label>Birthday</label>
+              <input type="date" value={form.birth_date || ""} onChange={handleChange("birth_date")} />
+              <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", display: "block" }}>
+                They get a greeting card on the day. Empty: they are asked at their next sign-in.
               </span>
             </div>
             <div className="form-row">
