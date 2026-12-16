@@ -4,6 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>MARCA GROUP</title>
+    <!-- The MARCA mark in the browser tab. Without these the tab showed
+         Vercel's default triangle. Swapped at runtime for the logo set under
+         Branding (utils/favicon.js), so a new logo shows without a redeploy. -->
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <script>
       // Applied before first paint so the page never flashes the wrong theme.
       // Dark is the default: anything but an explicit stored "light" goes

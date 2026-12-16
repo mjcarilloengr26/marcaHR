@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../api/client";
 import { useAppSettings } from "../context/AppSettingsContext";
+import { setFavicon } from "../utils/favicon";
 
 export default function Login() {
   const { user, login } = useAuth();
@@ -26,6 +27,7 @@ export default function Login() {
       .get("/branding")
       .then((data) => {
         setLogoData(data.logo_data);
+        setFavicon(data.logo_data);
         if (data.company_name) setCompanyName(data.company_name);
       })
       .catch(() => {});

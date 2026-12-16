@@ -8,6 +8,7 @@ import ThemeToggle from "./ThemeToggle";
 import TextSizePicker from "./TextSizePicker";
 import ClockZonePicker, { readClockZonePref, resolveClockZone } from "./ClockZonePicker";
 import BirthdayCard from "./BirthdayCard";
+import { setFavicon } from "../utils/favicon";
 
 // Built per timezone rather than once at module load, so changing the setting
 // re-renders the clock in the new zone instead of needing a page reload.
@@ -217,6 +218,7 @@ export default function Layout({ children }) {
         .get("/branding")
         .then((data) => {
           setLogoData(data.logo_data);
+          setFavicon(data.logo_data);
           if (data.company_name) setCompanyName(data.company_name);
         })
         .catch(() => {});
