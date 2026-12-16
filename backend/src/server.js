@@ -4,6 +4,7 @@ const cors = require("cors");
 
 const db = require("./db");
 const { scheduleStaleDealDigest } = require("./services/staleDealDigest");
+const { scheduleBirthdayEmails } = require("./services/birthdayEmail");
 const { scheduleBusinessReviews } = require("./services/businessReviewSchedule");
 const { scheduleRecurringBilling } = require("./services/billingTriggers");
 const { scheduleSelfieCleanup } = require("./services/selfieCleanup");
@@ -193,6 +194,7 @@ async function start() {
   scheduleRecurringBilling();
   scheduleSelfieCleanup();
   scheduleDtrCleanup();
+  scheduleBirthdayEmails();
 }
 
 // Render's free plan stops the instance after ~15 minutes with no inbound
