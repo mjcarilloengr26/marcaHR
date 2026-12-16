@@ -62,6 +62,9 @@ export const api = {
   put: (path, body) => request(path, { method: "PUT", body }),
   patch: (path, body) => request(path, { method: "PATCH", body }),
   del: (path) => request(path, { method: "DELETE" }),
+  // Same as del. Several pages call api.delete; without this they threw
+  // "api.delete is not a function" and the button did nothing.
+  delete: (path) => request(path, { method: "DELETE" }),
 };
 
 // For file downloads (e.g. Excel export) — the JSON-only `request` helper above
