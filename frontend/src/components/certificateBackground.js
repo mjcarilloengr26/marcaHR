@@ -7,8 +7,9 @@
 // Layers, back to front: ivory paper; a guilloche band between the gold and
 // navy frames; corner ornaments; a faint rosette and logo watermark in the
 // middle; a gold seal with ribbons, bottom left (the signature sits bottom
-// right). Everything stays 0.3 in inside the paper edge, where printers
-// cannot reach.
+// right). The paper tone runs to the edge of the sheet; the frame sits
+// 0.2 in in, about as close as most printers reach. Earlier it sat at 0.3 in
+// with white paper outside it, which printed as a white strip round the page.
 
 const W = 1100;
 const H = 850;
@@ -96,7 +97,7 @@ function seal(cx, cy, company) {
 
 // logo: an image URL or data URL for the watermark, or null for none.
 export function certificateBackgroundSvg({ logo = null, company = "MARCA Eastwood Industria Corporation" } = {}) {
-  const outer = 30; // navy rule, 0.3 in from the edge
+  const outer = 20; // navy rule, 0.2 in from the edge
   const band = 30; // guilloche band depth
   const inner = outer + band + 8;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -117,8 +118,7 @@ export function certificateBackgroundSvg({ logo = null, company = "MARCA Eastwoo
     <clipPath id="bandClip"><path clip-rule="evenodd" d="M${outer} ${outer}H${W - outer}V${H - outer}H${outer}Z M${outer + band} ${outer + band}V${H - outer - band}H${W - outer - band}V${outer + band}Z"/></clipPath>
   </defs>
 
-  <rect width="${W}" height="${H}" fill="#ffffff"/>
-  <rect x="${outer}" y="${outer}" width="${W - 2 * outer}" height="${H - 2 * outer}" fill="url(#paper)"/>
+  <rect width="${W}" height="${H}" fill="url(#paper)"/>
 
   <g clip-path="url(#bandClip)">
     <rect x="${outer}" y="${outer}" width="${W - 2 * outer}" height="${H - 2 * outer}" fill="url(#bandFill)"/>
@@ -145,6 +145,6 @@ export function certificateBackgroundSvg({ logo = null, company = "MARCA Eastwoo
   </g>
   ${logo ? `<image href="${esc(logo)}" xlink:href="${esc(logo)}" x="${W / 2 - 150}" y="${H / 2 - 145}" width="300" height="300" opacity="0.05" preserveAspectRatio="xMidYMid meet"/>` : ""}
 
-  ${seal(185, 655, company)}
+  ${seal(178, 662, company)}
 </svg>`;
 }

@@ -13,6 +13,10 @@ import { certificateBackgroundSvg } from "./certificateBackground";
 
 export const CERT_COMPANY = "MARCA Eastwood Industria Corporation";
 const SIGNATORY = { name: "Mark John Carillo", title: "President-CEO" };
+// The President-CEO's thank-you, printed above his signature when the award
+// has no citation of HR's own (empty, or only the pre-filled score summary).
+// Same words as the Word template and the Word export (backend).
+export const CEO_MESSAGE = `Thank you for your dedication, your hard work and the excellence you bring to ${CERT_COMPANY}. Your commitment inspires all of us, and we are proud to have you on our team.`;
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -43,10 +47,29 @@ function nameSize(name) {
   return 27;
 }
 
+// The score summaries the portal pre-fills as a citation when HR publishes a
+// suggested winner (services/leaderboard.js suggest(), and the award
+// nominations). Certificates leave these out and print the standard line
+// instead; a citation HR wrote in their own words still prints. Keep in step
+// with the other copy (backend routes/leaderboard.routes.js).
+const RESULT_TEXT = [
+  /^Overall \d/i,
+  /^Performance \d/i,
+  /^\d+ of \d+ days present/i,
+  /^\d+(\.\d+)?% on time/i,
+  /^\d+(\.\d+)? extended hours/i,
+  /^Manager's assessment [\d.]+ of 5/i,
+  /^Hired \d{4}-\d{2}-\d{2}; overall/i,
+  /^[^:]{1,80}: overall [\d.]+$/i,
+  /^[\d.]+ of 5 on \d+ criteria/i,
+];
+const isResultText = (s) => RESULT_TEXT.some((re) => re.test(String(s || "").trim()));
+
 const awardTitle = (a) => `${a.title}${a.label ? ` — ${a.label}` : ""} ${a.year}`;
 
 function sheet(award, { logo, timezone }) {
-  const citation = award.citation?.trim() || `For outstanding dedication, excellence and commitment to the values of ${CERT_COMPANY}.`;
+  const own = award.citation?.trim();
+  const citation = (own && !isResultText(own) ? own : "") || CEO_MESSAGE;
   const { day, monthYear } = givenOn(award.published_at, timezone);
   return `<section class="sheet">
     <div class="bg">${certificateBackgroundSvg({ logo, company: CERT_COMPANY })}</div>
@@ -81,7 +104,7 @@ export function certificatesHtml({ awards, logo, timezone }) {
   .sheet { width: 11in; height: 8.5in; margin: 0.3in auto; background: #fff; position: relative; overflow: hidden; box-shadow: 0 6px 24px rgba(0,0,0,.18); page-break-after: always; break-after: page; }
   .sheet:last-of-type { page-break-after: auto; break-after: auto; }
   .bg, .bg svg { position: absolute; inset: 0; width: 11in; height: 8.5in; display: block; }
-  .text { position: absolute; left: 0.95in; right: 0.95in; top: 0.8in; bottom: 0.8in; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .text { position: absolute; left: 0.85in; right: 0.85in; top: 0.7in; bottom: 0.7in; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
   .logo { width: 0.88in; height: 0.88in; object-fit: contain; margin-bottom: 0.03in; }
   .company { font-weight: 700; font-size: 11pt; letter-spacing: 0.22em; color: #0b1f5c; margin-bottom: 0.09in; }
   h1 { margin: 0; font-size: 42pt; letter-spacing: 0.16em; color: #0b1f5c; line-height: 1.05; }

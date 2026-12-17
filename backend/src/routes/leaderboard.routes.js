@@ -543,12 +543,34 @@ const DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingm
 const CERT_COMPANY = "MARCA Eastwood Industria Corporation";
 // With non-breaking spaces: a citation wraps before the name, never inside it.
 const CERT_COMPANY_NB = CERT_COMPANY.replace(/ /g, "\u00A0");
+// The President-CEO's thank-you, used when the award has no citation of HR's
+// own. Must match the template's placeholder text (and the print version in
+// frontend components/AwardCertificate.jsx).
+const CEO_MESSAGE = `Thank you for your dedication, your hard work and the excellence you bring to ${CERT_COMPANY}. Your commitment inspires all of us, and we are proud to have you on our team.`;
 
 function ordinal(n) {
   const s = ["th", "st", "nd", "rd"];
   const v = n % 100;
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }
+
+// The score summaries the portal pre-fills as a citation when HR publishes a
+// suggested winner (services/leaderboard.js suggest(), and the award
+// nominations). Certificates leave these out and print the standard line
+// instead; a citation HR wrote in their own words still prints. Keep in step
+// with the other copy (frontend components/AwardCertificate.jsx).
+const RESULT_TEXT = [
+  /^Overall \d/i,
+  /^Performance \d/i,
+  /^\d+ of \d+ days present/i,
+  /^\d+(\.\d+)?% on time/i,
+  /^\d+(\.\d+)? extended hours/i,
+  /^Manager's assessment [\d.]+ of 5/i,
+  /^Hired \d{4}-\d{2}-\d{2}; overall/i,
+  /^[^:]{1,80}: overall [\d.]+$/i,
+  /^[\d.]+ of 5 on \d+ criteria/i,
+];
+const isResultText = (s) => RESULT_TEXT.some((re) => re.test(String(s || "").trim()));
 
 const fileSafe = (s) => String(s || "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
 
@@ -583,8 +605,8 @@ router.get(
     const buf = await fillDocx(fs.readFileSync(CERT_TEMPLATE), {
       "[Employee Name]": row.name,
       "[Award Title] [Year]": `${title} ${row.year}`,
-      [`[For outstanding dedication, excellence and commitment to the values of ${CERT_COMPANY_NB}.]`]: (
-        String(row.citation || "").trim() || `For outstanding dedication, excellence and commitment to the values of ${CERT_COMPANY}.`
+      [`[${CEO_MESSAGE.split(CERT_COMPANY).join(CERT_COMPANY_NB)}]`]: (
+        (isResultText(row.citation) ? "" : String(row.citation || "").trim()) || CEO_MESSAGE
       ).split(CERT_COMPANY).join(CERT_COMPANY_NB),
       "[17th]": ordinal(day),
       "[December 2026]": monthYear,
