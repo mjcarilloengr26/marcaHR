@@ -6,6 +6,8 @@ import CardHead from "../components/CardHead";
 import PageTabs from "../components/PageTabs";
 import { RatingPicker } from "../components/Appraisal";
 import AwardBadges, { refreshBadges } from "../components/AwardBadges";
+import { printCertificate, printCertificates } from "../components/AwardCertificate";
+import { useAppSettings } from "../context/AppSettingsContext";
 
 // Leaderboard — the year's standings and the year-end awards.
 //
@@ -475,7 +477,21 @@ function MyYear({ data }) {
 
 // --- awards -------------------------------------------------------------------
 
-function AwardCards({ awards, onWithdraw }) {
+// HR and admin only (canManage): print the certificate, or export it as an
+// editable Word file. The server refuses anyone else.
+function AwardCards({ awards, onWithdraw, canManage = false, onError }) {
+  const { timezone } = useAppSettings();
+  const [busy, setBusy] = useState(null);
+  async function exportWord(a) {
+    setBusy(a.id);
+    try {
+      await downloadFile(`/leaderboard/awards/${a.id}/certificate`, `Certificate-${a.name}-${a.year}.docx`.replace(/\s+/g, "-"));
+    } catch (err) {
+      onError?.(err.message);
+    } finally {
+      setBusy(null);
+    }
+  }
   return (
     <div className="lb-awards">
       {awards.map((a) => (
@@ -491,6 +507,16 @@ function AwardCards({ awards, onWithdraw }) {
             <div className="lb-award-winner">{a.name}</div>
             <div className="subtitle">{[a.position, a.department].filter(Boolean).join(" · ")}</div>
             {a.citation && <p className="lb-citation">“{a.citation}”</p>}
+            {canManage && (
+              <div className="lb-cert-actions">
+                <button type="button" className="link-btn" onClick={() => printCertificate(a, { timezone })} title="Opens the certificate in a new tab to print or save as PDF">
+                  🖨 Print / PDF
+                </button>
+                <button type="button" className="link-btn" onClick={() => exportWord(a)} disabled={busy === a.id} title="Download the certificate as an editable Word file">
+                  {busy === a.id ? "Preparing…" : "⬇ Word"}
+                </button>
+              </div>
+            )}
             {onWithdraw && (
               <button className="link-btn lb-withdraw" onClick={() => onWithdraw(a)}>
                 Withdraw
@@ -504,6 +530,7 @@ function AwardCards({ awards, onWithdraw }) {
 }
 
 function Awards({ data, year, reload }) {
+  const { timezone } = useAppSettings();
   const [publishing, setPublishing] = useState(null);
   const [error, setError] = useState("");
   const published = data.awards;
@@ -528,13 +555,31 @@ function Awards({ data, year, reload }) {
       <div className="card">
         <CardHead icon="star" tone="amber" title={`Awards ${year}`} subtitle="Each award shows as a badge beside the winner's name for a year from when it is published">
           {data.can_manage && (
-            <button className="btn" onClick={() => setPublishing({})}>
-              + Publish an award
-            </button>
+            <>
+              {published.length > 0 && (
+                <button
+                  className="btn btn-secondary"
+                  title="Every certificate for this year in one tab, one per page, to print or save as one PDF"
+                  onClick={() => printCertificates(published, { timezone })}
+                >
+                  🖨 Print all ({published.length})
+                </button>
+              )}
+              <button
+                className="btn btn-secondary"
+                title="A blank certificate in Word, for awards given outside the portal"
+                onClick={() => downloadFile("/leaderboard/certificate-template", "MARCA-Award-Certificate-Template.docx").catch((err) => setError(err.message))}
+              >
+                Blank certificate (Word)
+              </button>
+              <button className="btn" onClick={() => setPublishing({})}>
+                + Publish an award
+              </button>
+            </>
           )}
         </CardHead>
         {published.length ? (
-          <AwardCards awards={published} onWithdraw={data.can_manage ? withdraw : null} />
+          <AwardCards awards={published} onWithdraw={data.can_manage ? withdraw : null} canManage={data.can_manage} onError={setError} />
         ) : (
           <div className="empty-state">{data.can_manage ? "Nothing published for this year yet. Pick from the suggested winners below." : "The awards for this year have not been announced yet."}</div>
         )}

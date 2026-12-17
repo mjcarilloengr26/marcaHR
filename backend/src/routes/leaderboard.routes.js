@@ -3,7 +3,11 @@ const db = require("../db");
 const { requireAuth, requireRole } = require("../middleware/auth");
 const asyncHandler = require("../middleware/asyncHandler");
 const { logRequestEvent } = require("../services/auditLog");
+const fs = require("fs");
+const path = require("path");
 const L = require("../services/leaderboard");
+const { fillDocx } = require("../services/docxFill");
+const { appTimezone } = require("../services/timezone");
 
 // Leaderboard and year-end awards. The scoring is in services/leaderboard.js.
 //
@@ -523,6 +527,73 @@ router.post(
       details: { year, award: award.title, label, employee: emp.name, citation: citation || null },
     });
     res.status(201).json({ id: Number(info.lastInsertRowid), awards: await published(year) });
+  })
+);
+
+// --- certificates (HR and admin only) ----------------------------------------
+//
+// The Word template (templates/award-certificate.docx) blank, for one-off
+// awards, or filled in for a published award. Either way it stays editable in
+// Word. Served here rather than from the website's public folder, so only HR
+// and admins can get it.
+
+const CERT_TEMPLATE = path.join(__dirname, "..", "..", "templates", "award-certificate.docx");
+const DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+// The certificate names the corporation, not the portal's branding name.
+const CERT_COMPANY = "MARCA Eastwood Industria Corporation";
+// With non-breaking spaces: a citation wraps before the name, never inside it.
+const CERT_COMPANY_NB = CERT_COMPANY.replace(/ /g, "\u00A0");
+
+function ordinal(n) {
+  const s = ["th", "st", "nd", "rd"];
+  const v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+}
+
+const fileSafe = (s) => String(s || "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+
+router.get(
+  "/certificate-template",
+  requireAuth,
+  requireRole("admin", "hr"),
+  asyncHandler(async (req, res) => {
+    res.setHeader("Content-Type", DOCX_TYPE);
+    res.setHeader("Content-Disposition", 'attachment; filename="MARCA-Award-Certificate-Template.docx"');
+    res.send(fs.readFileSync(CERT_TEMPLATE));
+  })
+);
+
+router.get(
+  "/awards/:id/certificate",
+  requireAuth,
+  requireRole("admin", "hr"),
+  asyncHandler(async (req, res) => {
+    const row = await db
+      .prepare(
+        `SELECT a.*, e.first_name || ' ' || e.last_name AS name FROM awards a JOIN employees e ON e.id = a.employee_id WHERE a.id = ?`
+      )
+      .get(req.params.id);
+    if (!row) return res.status(404).json({ error: "Award not found" });
+    const info = await L.awardInfo(row.award_key);
+    const title = `${info?.title || row.award_key}${row.label ? ` — ${row.label}` : ""}`;
+    const tz = await appTimezone();
+    const when = new Date(`${String(row.published_at).replace(" ", "T")}Z`);
+    const day = Number(when.toLocaleDateString("en-US", { day: "numeric", timeZone: tz }));
+    const monthYear = when.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: tz });
+    const buf = await fillDocx(fs.readFileSync(CERT_TEMPLATE), {
+      "[Employee Name]": row.name,
+      "[Award Title] [Year]": `${title} ${row.year}`,
+      [`[For outstanding dedication, excellence and commitment to the values of ${CERT_COMPANY_NB}.]`]: (
+        String(row.citation || "").trim() || `For outstanding dedication, excellence and commitment to the values of ${CERT_COMPANY}.`
+      ).split(CERT_COMPANY).join(CERT_COMPANY_NB),
+      "[17th]": ordinal(day),
+      "[December 2026]": monthYear,
+    });
+    const file = `Certificate-${fileSafe(row.name)}-${fileSafe(info?.title || row.award_key)}-${row.year}.docx`;
+    await logRequestEvent(req, "award_certificate_export", { entityType: "award", entityId: row.id, details: { employee: row.name, award: title, year: row.year } });
+    res.setHeader("Content-Type", DOCX_TYPE);
+    res.setHeader("Content-Disposition", `attachment; filename="${file}"`);
+    res.send(buf);
   })
 );
 

@@ -2949,3 +2949,6 @@ p[data-bad="1"] { color: var(--danger); }
 @media (prefers-reduced-motion: reduce) {
   .bday-card, .bday-cake { animation: none; }
 }
+
+/* Award certificate actions (Leaderboard → Awards, HR/admin only) */
+.lb-cert-actions { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px; }
