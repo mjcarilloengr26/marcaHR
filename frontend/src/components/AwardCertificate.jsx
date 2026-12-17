@@ -27,12 +27,14 @@ function ordinal(n) {
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }
 
-// "17th" and "December 2026", from when the award was published (stored in
+// "19th" and "December 2026": HR's certificate date for the year when set
+// (award.cert_date, YYYY-MM-DD), else when the award was published (stored in
 // UTC), read in the company's timezone.
-function givenOn(publishedAt, timezone) {
-  const d = publishedAt ? new Date(`${String(publishedAt).replace(" ", "T")}Z`) : new Date();
+function givenOn(publishedAt, timezone, certDate) {
+  const set = /^\d{4}-\d{2}-\d{2}$/.test(certDate || "");
+  const d = set ? new Date(`${certDate}T12:00:00Z`) : publishedAt ? new Date(`${String(publishedAt).replace(" ", "T")}Z`) : new Date();
   const when = Number.isNaN(d.getTime()) ? new Date() : d;
-  const tz = timezone || "Asia/Manila";
+  const tz = set ? "UTC" : timezone || "Asia/Manila";
   const day = Number(when.toLocaleDateString("en-US", { day: "numeric", timeZone: tz }));
   const monthYear = when.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: tz });
   return { day: ordinal(day), monthYear };
@@ -70,7 +72,7 @@ const awardTitle = (a) => `${a.title}${a.label ? ` — ${a.label}` : ""} ${a.yea
 function sheet(award, { logo, timezone }) {
   const own = award.citation?.trim();
   const citation = (own && !isResultText(own) ? own : "") || CEO_MESSAGE;
-  const { day, monthYear } = givenOn(award.published_at, timezone);
+  const { day, monthYear } = givenOn(award.published_at, timezone, award.cert_date);
   return `<section class="sheet">
     <div class="bg">${certificateBackgroundSvg({ logo, company: CERT_COMPANY })}</div>
     <div class="text">

@@ -162,7 +162,8 @@ router.get(
         rest_day_hours: r.rest_day_hours,
       }));
     if (isHr(req)) {
-      return res.json({ ...data, awards, years, catalog, categories, rateable, can_manage: true, can_rate: true });
+      const cert_date = await certificateDate(year);
+      return res.json({ ...data, awards, years, catalog, categories, rateable, cert_date, can_manage: true, can_rate: true });
     }
     const mine = me ? data.rows.find((r) => Number(r.employee_id) === me) || null : null;
     // Never another person's manager ratings, except for the manager who gave them.
@@ -572,7 +573,47 @@ const RESULT_TEXT = [
 ];
 const isResultText = (s) => RESULT_TEXT.some((re) => re.test(String(s || "").trim()));
 
+// The date on a year's certificates, as YYYY-MM-DD, or null (each certificate
+// then uses its award's publish date).
+async function certificateDate(year) {
+  const row = await db.prepare("SELECT given_on FROM award_certificate_dates WHERE year = ?").get(year);
+  return row ? row.given_on : null;
+}
+
 const fileSafe = (s) => String(s || "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+
+router.put(
+  "/certificate-date",
+  requireAuth,
+  requireRole("admin", "hr"),
+  asyncHandler(async (req, res) => {
+    const year = validYear(req.body?.year);
+    if (!year) return res.status(400).json({ error: "Invalid year" });
+    const raw = req.body?.date;
+    const before = await certificateDate(year);
+    if (raw === null || raw === "") {
+      await db.prepare("DELETE FROM award_certificate_dates WHERE year = ?").run(year);
+    } else {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(raw));
+      const d = m && new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+      if (!m || !d || d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3]) {
+        return res.status(400).json({ error: "Choose a valid date." });
+      }
+      if (Math.abs(+m[1] - year) > 1) return res.status(400).json({ error: `Choose a date near ${year}.` });
+      await db
+        .prepare(
+          `INSERT INTO award_certificate_dates (year, given_on, updated_by) VALUES (?, ?, ?)
+           ON CONFLICT (year) DO UPDATE SET given_on = EXCLUDED.given_on, updated_by = EXCLUDED.updated_by,
+             updated_at = to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+           RETURNING year`
+        )
+        .run(year, String(raw), req.user.id);
+    }
+    const after = await certificateDate(year);
+    await logRequestEvent(req, "award_certificate_date", { entityType: "award_year", entityId: year, details: { year, from: before, to: after } });
+    res.json({ cert_date: after });
+  })
+);
 
 router.get(
   "/certificate-template",
@@ -598,8 +639,10 @@ router.get(
     if (!row) return res.status(404).json({ error: "Award not found" });
     const info = await L.awardInfo(row.award_key);
     const title = `${info?.title || row.award_key}${row.label ? ` — ${row.label}` : ""}`;
-    const tz = await appTimezone();
-    const when = new Date(`${String(row.published_at).replace(" ", "T")}Z`);
+    // HR's certificate date for the year, else the day the award was published.
+    const set = await certificateDate(row.year);
+    const tz = set ? "UTC" : await appTimezone();
+    const when = set ? new Date(`${set}T12:00:00Z`) : new Date(`${String(row.published_at).replace(" ", "T")}Z`);
     const day = Number(when.toLocaleDateString("en-US", { day: "numeric", timeZone: tz }));
     const monthYear = when.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: tz });
     const buf = await fillDocx(fs.readFileSync(CERT_TEMPLATE), {

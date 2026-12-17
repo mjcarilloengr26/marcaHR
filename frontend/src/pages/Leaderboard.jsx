@@ -529,11 +529,50 @@ function AwardCards({ awards, onWithdraw, canManage = false, onError }) {
   );
 }
 
+// HR and admin: the date printed on this year's certificates ("Given this
+// 19th day of December 2026"), usually the awarding ceremony. Left blank, each
+// certificate shows the day its award was published.
+function CertificateDate({ year, value, onSaved, onError }) {
+  const [date, setDate] = useState(value || "");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setDate(value || ""), [value]);
+  async function save(next) {
+    setBusy(true);
+    try {
+      await api.put("/leaderboard/certificate-date", { year, date: next || null });
+      onSaved();
+    } catch (err) {
+      onError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const changed = (date || "") !== (value || "");
+  return (
+    <div className="lb-cert-date">
+      <label htmlFor="lb-cert-date">Date on certificates</label>
+      <input id="lb-cert-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} disabled={busy} />
+      {changed && (
+        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => save(date)}>
+          Save
+        </button>
+      )}
+      {value && !changed && (
+        <button type="button" className="link-btn" disabled={busy} onClick={() => save(null)} title="Each certificate then shows the day its award was published">
+          Use publish dates
+        </button>
+      )}
+      <span className="muted">{value ? "Printed on every certificate for this year." : "Not set: each certificate shows the day its award was published."}</span>
+    </div>
+  );
+}
+
 function Awards({ data, year, reload }) {
   const { timezone } = useAppSettings();
   const [publishing, setPublishing] = useState(null);
   const [error, setError] = useState("");
-  const published = data.awards;
+  // Each award carries the year's certificate date, for print and Print all.
+  const published = data.awards.map((a) => ({ ...a, cert_date: data.cert_date || null }));
   const isPublished = (key, label, id) =>
     published.some((a) => a.award_key === key && (a.label || null) === (label || null) && (id === undefined || Number(a.employee_id) === Number(id)));
 
@@ -578,6 +617,7 @@ function Awards({ data, year, reload }) {
             </>
           )}
         </CardHead>
+        {data.can_manage && published.length > 0 && <CertificateDate year={year} value={data.cert_date} onSaved={reload} onError={setError} />}
         {published.length ? (
           <AwardCards awards={published} onWithdraw={data.can_manage ? withdraw : null} canManage={data.can_manage} onError={setError} />
         ) : (

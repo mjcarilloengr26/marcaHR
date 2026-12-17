@@ -2952,3 +2952,6 @@ p[data-bad="1"] { color: var(--danger); }
 
 /* Award certificate actions (Leaderboard → Awards, HR/admin only) */
 .lb-cert-actions { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px; }
+.lb-cert-date { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 14px; font-size:14px; }
+.lb-cert-date label { font-weight:600; }
+.lb-cert-date input[type="date"] { width:auto; }

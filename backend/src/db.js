@@ -2444,6 +2444,17 @@ async function ensureAwards() {
       published_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
     )`);
   await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS uq_awards_winner ON awards (year, award_key, COALESCE(label, ''), employee_id)");
+  // The date printed on a year's award certificates ("Given this 19th day of
+  // December 2026"), usually the awarding ceremony. Set by HR; without one a
+  // certificate uses the day its award was published. Kept apart from
+  // awards.published_at, which also times the badge and orders the list.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS award_certificate_dates (
+      year INTEGER PRIMARY KEY,
+      given_on TEXT NOT NULL,
+      updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      updated_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+    )`);
   // A manager's (or HR's) explanation for a day the clock did not record —
   // the portal was down, or a clock-out was missed because overtime ran past
   // midnight. Read by the leaderboard only: the attendance record itself, the
