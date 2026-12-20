@@ -1026,11 +1026,21 @@ input[type="date"]::-webkit-datetime-edit-year-field {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Wraps: on a phone the "Move to…" picker grows (touch screens get 16px text
+   so iOS does not zoom) and View / Edit / Remove used to be pushed out past
+   the card's edge. They stay together and drop to their own line instead. */
 .board-card-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+.board-card-buttons {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
 }
 .board-card-move {
   font-size: max(12px, calc(11px * var(--font-scale)));
@@ -1039,7 +1049,8 @@ input[type="date"]::-webkit-datetime-edit-year-field {
   border-radius: 6px;
   background: var(--surface);
   color: var(--text-muted);
-  max-width: 60%;
+  min-width: 0;
+  max-width: 100%;
 }
 .board-card-delete {
   font-size: max(12px, calc(11px * var(--font-scale)));

@@ -278,17 +278,19 @@ export default function Board() {
                         ))}
                     </select>
                   )}
-                  <button className="link-btn" onClick={() => setViewingCard(card)}>
-                    View
-                  </button>
-                  {canManageCard(card) && (
-                    <button className="link-btn" onClick={() => openEditCard(card)}>
-                      Edit
+                  <span className="board-card-buttons">
+                    <button className="link-btn" onClick={() => setViewingCard(card)}>
+                      View
                     </button>
-                  )}
-                  <button className="link-btn board-card-delete" onClick={() => deleteCard(card)}>
-                    Remove
-                  </button>
+                    {canManageCard(card) && (
+                      <button className="link-btn" onClick={() => openEditCard(card)}>
+                        Edit
+                      </button>
+                    )}
+                    <button className="link-btn board-card-delete" onClick={() => deleteCard(card)}>
+                      Remove
+                    </button>
+                  </span>
                 </div>
               </div>
             ))}
