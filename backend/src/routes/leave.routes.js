@@ -16,6 +16,25 @@ function daysBetween(start, end) {
   return Math.round(ms / (1000 * 60 * 60 * 24)) + 1;
 }
 
+// What a request covers and costs. 'full' is every date from start to end;
+// 'am' / 'pm' is the morning or afternoon of one date and costs half a day.
+// A website still on the previous build sends no day_part, which is 'full' —
+// exactly what it meant before half days existed.
+const DAY_PARTS = ["full", "am", "pm"];
+function leaveSpan(start, end, dayPart) {
+  const part = dayPart === undefined || dayPart === null || dayPart === "" ? "full" : String(dayPart);
+  if (!DAY_PARTS.includes(part)) return { error: "Choose whole day, morning or afternoon." };
+  if (part !== "full") {
+    if (end && end !== start) {
+      return { error: "A half-day leave is for one date only — make the start and end date the same." };
+    }
+    return { day_part: part, days: 0.5, end: start };
+  }
+  const days = daysBetween(start, end);
+  if (!(days > 0)) return { error: "end_date must be on or after start_date" };
+  return { day_part: "full", days, end };
+}
+
 // Accepts a base64 data URL (image or PDF, compressed/as-is client-side) or
 // null. Caps the stored size defensively even though express.json()'s limit
 // already bounds the whole request.
@@ -270,13 +289,16 @@ router.post(
   asyncHandler(async (req, res) => {
     const body = req.body || {};
     const employee_id = req.user.role === "employee" ? req.user.employee_id : body.employee_id;
-    const { leave_type_id, start_date, end_date, reason } = body;
+    const { leave_type_id, start_date, reason } = body;
+    const isHalf = body.day_part === "am" || body.day_part === "pm";
 
-    if (!employee_id || !leave_type_id || !start_date || !end_date) {
+    if (!employee_id || !leave_type_id || !start_date || (!body.end_date && !isHalf)) {
       return res.status(400).json({ error: "employee_id, leave_type_id, start_date and end_date are required" });
     }
-    const days = daysBetween(start_date, end_date);
-    if (days <= 0) return res.status(400).json({ error: "end_date must be on or after start_date" });
+    const span = leaveSpan(start_date, body.end_date, body.day_part);
+    if (span.error) return res.status(400).json({ error: span.error });
+    const { days, day_part } = span;
+    const end_date = span.end;
 
     // The allowance is keyed to the year the leave starts in, which is the same
     // year the approval will later deduct from.
@@ -310,10 +332,10 @@ router.post(
     const attachment = parseAttachment(body);
     const info = await db
       .prepare(
-        `INSERT INTO leave_requests (employee_id, leave_type_id, start_date, end_date, days, reason, status, attachment_name, attachment_type, attachment_data)
-       VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`
+        `INSERT INTO leave_requests (employee_id, leave_type_id, start_date, end_date, days, day_part, reason, status, attachment_name, attachment_type, attachment_data)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`
       )
-      .run(employee_id, leave_type_id, start_date, end_date, days, reason || null, attachment.name, attachment.type, attachment.data);
+      .run(employee_id, leave_type_id, start_date, end_date, days, day_part, reason || null, attachment.name, attachment.type, attachment.data);
 
     const created = await db.prepare("SELECT * FROM leave_requests WHERE id = ?").get(info.lastInsertRowid);
     const leaveType = await db.prepare("SELECT name FROM leave_types WHERE id = ?").get(leave_type_id);
@@ -323,6 +345,7 @@ router.post(
       start_date,
       end_date,
       days,
+      day_part,
     });
 
     res.status(201).json(created);
@@ -403,6 +426,7 @@ router.put(
         start_date: request.start_date,
         end_date: request.end_date,
         status,
+        day_part: request.day_part,
       });
     }
 
@@ -428,9 +452,17 @@ router.put(
 
     const body = req.body || {};
     const start_date = body.start_date || request.start_date;
-    const end_date = body.end_date || request.end_date;
-    const days = daysBetween(start_date, end_date);
-    if (days <= 0) return res.status(400).json({ error: "end_date must be on or after start_date" });
+    const requestedPart = body.day_part !== undefined ? body.day_part : request.day_part;
+    const halfResubmit = requestedPart === "am" || requestedPart === "pm";
+    // A half day moved to a new date carries its end along with it.
+    const span = leaveSpan(
+      start_date,
+      halfResubmit && !body.end_date ? start_date : body.end_date || request.end_date,
+      requestedPart
+    );
+    if (span.error) return res.status(400).json({ error: span.error });
+    const { days, day_part } = span;
+    const end_date = span.end;
 
     // Resubmitting puts the request back in the queue, so it has to clear the
     // same bar as a fresh one — the type or the dates may have been edited on
@@ -464,7 +496,7 @@ router.put(
 
     await db
       .prepare(
-        `UPDATE leave_requests SET leave_type_id = ?, start_date = ?, end_date = ?, days = ?, reason = ?,
+        `UPDATE leave_requests SET leave_type_id = ?, start_date = ?, end_date = ?, days = ?, day_part = ?, reason = ?,
      status = 'pending', reviewed_by = NULL, review_note = NULL,
      attachment_name = COALESCE(?, attachment_name), attachment_type = COALESCE(?, attachment_type), attachment_data = COALESCE(?, attachment_data)
      WHERE id = ?`
@@ -474,6 +506,7 @@ router.put(
         start_date,
         end_date,
         days,
+        day_part,
         body.reason !== undefined ? body.reason : request.reason,
         attachment?.name || null,
         attachment?.type || null,
@@ -489,6 +522,7 @@ router.put(
       start_date: updated.start_date,
       end_date: updated.end_date,
       days: updated.days,
+      day_part: updated.day_part,
     });
 
     res.json(updated);

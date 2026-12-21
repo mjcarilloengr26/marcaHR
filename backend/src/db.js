@@ -1304,6 +1304,18 @@ async function ensureUnpaidLeaveFlag() {
   await pool.query("UPDATE leave_types SET is_unpaid = true WHERE name ~* 'no[[:space:]]*pay' AND is_unpaid = false");
 }
 
+// Half-day leave. 'full' covers every day from start to end; 'am' and 'pm' are
+// half of a single day (start_date = end_date) and count as 0.5 against the
+// allowance. Every row filed before this existed was whole days.
+async function ensureLeaveDayPart() {
+  await pool.query("ALTER TABLE leave_requests ADD COLUMN IF NOT EXISTS day_part TEXT NOT NULL DEFAULT 'full'");
+  await pool.query(`DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'leave_requests_day_part_check') THEN
+      ALTER TABLE leave_requests ADD CONSTRAINT leave_requests_day_part_check CHECK (day_part IN ('full','am','pm'));
+    END IF;
+  END $$`);
+}
+
 async function ensureTaskUpdateStamp() {
   await pool.query("ALTER TABLE project_tasks ADD COLUMN IF NOT EXISTS updated_at TEXT");
   await pool.query(
@@ -2182,6 +2194,7 @@ function runMigrations() {
       .then(() => ensureWorkingWeek())
       .then(() => ensureTaskUpdateStamp())
       .then(() => ensureUnpaidLeaveFlag())
+      .then(() => ensureLeaveDayPart())
       .then(() => ensurePayrollTimeSettings())
       .then(() => ensurePayrollNightDifferential())
       .then(() => ensurePayrollDeductionBreakdown())

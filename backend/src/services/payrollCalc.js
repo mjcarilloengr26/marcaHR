@@ -182,7 +182,7 @@ async function computeAttendanceForPeriod(employeeId, start, end, settings) {
 async function unpaidLeaveForPeriod(employeeId, start, end, creditByDate, attendanceBasis) {
   const rows = await db
     .prepare(
-      `SELECT r.start_date, r.end_date
+      `SELECT r.start_date, r.end_date, r.day_part
        FROM leave_requests r JOIN leave_types lt ON lt.id = r.leave_type_id
        WHERE r.employee_id = ? AND r.status = 'approved' AND lt.is_unpaid = true
          AND r.start_date <= ? AND r.end_date >= ?`
@@ -190,27 +190,32 @@ async function unpaidLeaveForPeriod(employeeId, start, end, creditByDate, attend
     .all(employeeId, end, start);
 
   const DAY = 86400000;
-  const dates = new Set();
+  // date -> share of that day on unpaid leave: 1, or 0.5 for a half day.
+  const dates = new Map();
   for (const r of rows) {
+    const share = r.day_part === "am" || r.day_part === "pm" ? 0.5 : 1;
     // A request can begin before the period and end after it, so it is clipped
     // to the days this payslip actually covers.
     const from = r.start_date > start ? r.start_date : start;
     const to = r.end_date < end ? r.end_date : end;
     for (let t = Date.parse(`${from}T00:00:00Z`); t <= Date.parse(`${to}T00:00:00Z`); t += DAY) {
       const d = new Date(t).toISOString().slice(0, 10);
-      if (!isWeekend(d)) dates.add(d);
+      if (!isWeekend(d)) dates.set(d, Math.min(1, (dates.get(d) || 0) + share));
     }
   }
 
   let days = 0;
-  for (const d of dates) {
+  for (const [d, share] of dates) {
     // How much that day was paid before this deduction. On 'fixed' a day with
     // no record is implicitly a full paid day; on 'worked_days' it earned
     // nothing, so there is nothing left to take away.
     const credited = creditByDate.has(d) ? creditByDate.get(d) : attendanceBasis === "worked_days" ? 0 : 1;
-    days += credited;
+    // Only the unpaid share comes off. On a half day the other half is meant
+    // to be worked: whatever of it was missed, the attendance shortfall has
+    // already charged, so what remains to take is the credit above that half.
+    days += Math.max(0, credited - (1 - share));
   }
-  return { days: Math.round(days * 1000) / 1000, dates: [...dates].sort() };
+  return { days: Math.round(days * 1000) / 1000, dates: [...dates.keys()].sort() };
 }
 
 async function getPayrollSettings() {

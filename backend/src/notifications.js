@@ -40,23 +40,31 @@ function guarded(fn) {
   };
 }
 
-const notifyLeaveSubmitted = guarded(async ({ employee_id, leave_type_name, start_date, end_date, days }) => {
+// A half day is worded as one, not as "0.5 day(s) ... 2026-12-22 to 2026-12-22".
+const HALF_LABEL = { am: "morning", pm: "afternoon" };
+function leaveWhen(start_date, end_date, day_part) {
+  if (HALF_LABEL[day_part]) return `${start_date}, ${HALF_LABEL[day_part]} only`;
+  return `${start_date} to ${end_date}`;
+}
+
+const notifyLeaveSubmitted = guarded(async ({ employee_id, leave_type_name, start_date, end_date, days, day_part }) => {
   const emp = await getEmployee(employee_id);
   if (!emp) return;
+  const amount = HALF_LABEL[day_part] ? `a half day (${HALF_LABEL[day_part]})` : `${days} day(s)`;
   sendMail({
     to: await getHrEmails(),
     subject: `New leave request — ${fullName(emp)}`,
-    text: `${fullName(emp)} requested ${days} day(s) of ${leave_type_name} leave, ${start_date} to ${end_date}.\n\nReview it in ${await companyName()}.`,
+    text: `${fullName(emp)} requested ${amount} of ${leave_type_name} leave, ${leaveWhen(start_date, end_date, day_part)}.\n\nReview it in ${await companyName()}.`,
   });
 });
 
-const notifyLeaveStatusChanged = guarded(async ({ employee_id, leave_type_name, start_date, end_date, status }) => {
+const notifyLeaveStatusChanged = guarded(async ({ employee_id, leave_type_name, start_date, end_date, status, day_part }) => {
   const emp = await getEmployee(employee_id);
   if (!emp) return;
   sendMail({
     to: emp.email,
     subject: `Your leave request was ${status}`,
-    text: `Hi ${emp.first_name},\n\nYour ${leave_type_name} leave request (${start_date} to ${end_date}) was ${status}.`,
+    text: `Hi ${emp.first_name},\n\nYour ${leave_type_name} leave request (${leaveWhen(start_date, end_date, day_part)}) was ${status}.`,
   });
 });
 

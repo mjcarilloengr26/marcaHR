@@ -9,7 +9,16 @@ import CardHead from "../components/CardHead";
 import PastRecords from "../components/PastRecords";
 import { useAppSettings } from "../context/AppSettingsContext";
 
-const emptyForm = { employee_id: "", leave_type_id: "", start_date: "", end_date: "", reason: "" };
+const emptyForm = { employee_id: "", leave_type_id: "", day_part: "full", start_date: "", end_date: "", reason: "" };
+
+// Half-day leave: 'am' / 'pm' is the morning or afternoon of one date, worth
+// 0.5 day. Rows filed before half days existed have no day_part — whole days.
+const HALF_LABEL = { am: "Morning", pm: "Afternoon" };
+const isHalfDay = (part) => part === "am" || part === "pm";
+function leaveDates(r) {
+  if (isHalfDay(r.day_part)) return `${r.start_date} · ${HALF_LABEL[r.day_part]} half`;
+  return `${r.start_date} → ${r.end_date}`;
+}
 
 function AttachmentCell({ name, data }) {
   if (!data) return <span>—</span>;
@@ -157,6 +166,7 @@ export default function Leave() {
     setForm({
       employee_id: request.employee_id,
       leave_type_id: request.leave_type_id,
+      day_part: isHalfDay(request.day_part) ? request.day_part : "full",
       start_date: request.start_date,
       end_date: request.end_date,
       reason: request.reason || "",
@@ -172,6 +182,8 @@ export default function Leave() {
     try {
       const payload = {
         ...form,
+        // A half day is one date; the end follows the start.
+        end_date: isHalfDay(form.day_part) ? form.start_date : form.end_date,
         attachment_name: attachment?.name,
         attachment_type: attachment?.type,
         attachment_data: attachment?.data,
@@ -254,7 +266,7 @@ export default function Leave() {
   };
 
   const deleteRequest = async (r) => {
-    if (!confirm(`Delete ${r.employee_name}'s ${r.leave_type_name} (${r.start_date} → ${r.end_date})?` + daysWording([r]))) {
+    if (!confirm(`Delete ${r.employee_name}'s ${r.leave_type_name} (${leaveDates(r)})?` + daysWording([r]))) {
       return;
     }
     setDeletingId(r.id);
@@ -379,8 +391,8 @@ export default function Leave() {
               )}
               {isHr && <td>{r.employee_name}</td>}
               <td>{r.leave_type_name}</td>
-              <td>{r.start_date} → {r.end_date}</td>
-              <td>{r.days}</td>
+              <td>{leaveDates(r)}</td>
+              <td>{Number(r.days)}</td>
               <td>{r.reason || "—"}</td>
               <td><AttachmentCell name={r.attachment_name} data={r.attachment_data} /></td>
               <td><span className={`badge badge-${r.status}`}>{r.status}</span></td>
@@ -627,16 +639,35 @@ export default function Leave() {
                 </span>
               )}
             </div>
-            <div className="grid grid-2">
-              <div className="form-row">
-                <label>Start date</label>
-                <input type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} required />
-              </div>
-              <div className="form-row">
-                <label>End date</label>
-                <input type="date" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} required />
-              </div>
+            <div className="form-row">
+              <label>Length</label>
+              <select value={form.day_part} onChange={(e) => setForm({ ...form, day_part: e.target.value })}>
+                <option value="full">Whole day(s)</option>
+                <option value="am">Half day — morning</option>
+                <option value="pm">Half day — afternoon</option>
+              </select>
             </div>
+            {isHalfDay(form.day_part) ? (
+              <div className="form-row">
+                <label>Date</label>
+                <input type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} required />
+                <span className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))" }}>
+                  {form.day_part === "am" ? "Off in the morning, at work in the afternoon." : "At work in the morning, off in the afternoon."}{" "}
+                  Counts as 0.5 day.
+                </span>
+              </div>
+            ) : (
+              <div className="grid grid-2">
+                <div className="form-row">
+                  <label>Start date</label>
+                  <input type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} required />
+                </div>
+                <div className="form-row">
+                  <label>End date</label>
+                  <input type="date" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} required />
+                </div>
+              </div>
+            )}
             <div className="form-row">
               <label>Reason</label>
               <textarea rows={3} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />

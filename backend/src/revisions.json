@@ -2,8 +2,53 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-15T00:18:05.337Z",
-   "subject": "Attendance: HR/admin undo of today's clock-out; confirm before clock in and out\n\n- HR and admin can undo a clock-out made by mistake today (reason required,\n  audited; clock-in kept; guarded against a newer clock-out) so the employee\n  can clock out again later\n- Clock in / Clock out ask for confirmation with the time to be recorded;\n  clocking out within an hour of clocking in shows a warning\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-21T04:42:53.423Z",
+   "subject": "Half-day leave: file a morning or afternoon half day (0.5 day)\n\nLeave requests get a day_part (full / am / pm). A half day is one date and\ncounts 0.5 against the allowance; approval, cancel and resubmit move 0.5.\nUnpaid half days deduct half a day in payroll, the attendance placeholder\nnames the half, and HR's e-mail words it as a half day. Requests without\nday_part (old website) stay whole days.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "d713a58",
+   "date": "2026-12-20T21:06:43+08:00",
+   "subject": "Task board on phones: keep View / Edit / Remove inside the card"
+  },
+  {
+   "commit": "778a9f3",
+   "date": "2026-12-17T11:34:08+08:00",
+   "subject": "Certificates: a date per year (\"Given this 19th day of December 2026\")"
+  },
+  {
+   "commit": "0fb8413",
+   "date": "2026-12-17T11:24:20+08:00",
+   "subject": "Certificates: full-page design, no score text, CEO thank-you message"
+  },
+  {
+   "commit": "51736ee",
+   "date": "2026-12-17T11:17:22+08:00",
+   "subject": "Award certificates: print, Print all, Word export (HR/admin only)"
+  },
+  {
+   "commit": "2a777d5",
+   "date": "2026-12-16T18:25:15+08:00",
+   "subject": "Browser tab icon: MARCA logo instead of Vercel's triangle"
+  },
+  {
+   "commit": "643d220",
+   "date": "2026-12-16T17:06:03+08:00",
+   "subject": "Birthday greeting e-mail"
+  },
+  {
+   "commit": "0414880",
+   "date": "2026-12-16T17:00:42+08:00",
+   "subject": "Birthdays: ask on sign-in, greeting card with confetti"
+  },
+  {
+   "commit": "1207565",
+   "date": "2026-12-16T10:56:42+08:00",
+   "subject": "Fix Withdraw and Remove buttons: add api.delete"
+  },
+  {
+   "commit": "193fc4c",
+   "date": "2026-12-15T08:18:05+08:00",
+   "subject": "Attendance: HR/admin undo of today's clock-out; confirm before clock in and out"
   },
   {
    "commit": "8ae8d40",

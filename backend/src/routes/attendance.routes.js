@@ -284,7 +284,7 @@ router.get(
       // Attendance page it reads as though they failed to show up. Pull the
       // covering leave, if any, so the placeholder can say what it actually is.
       let placeholderSql = `SELECT e.id AS employee_id, (e.first_name || ' ' || e.last_name) AS employee_name,
-                                  lt.name AS leave_type_name
+                                  lt.name AS leave_type_name, lr.day_part AS leave_day_part
                            FROM employees e
                            LEFT JOIN leave_requests lr
                              ON lr.employee_id = e.id
@@ -320,7 +320,9 @@ router.get(
           clock_out_distance_m: null,
           has_clock_in_photo: false,
           has_clock_out_photo: false,
-          note: m.leave_type_name ? `On ${m.leave_type_name}` : null,
+          note: m.leave_type_name
+            ? `On ${m.leave_type_name}${m.leave_day_part === "am" ? " (morning)" : m.leave_day_part === "pm" ? " (afternoon)" : ""}`
+            : null,
         });
       }
     }
