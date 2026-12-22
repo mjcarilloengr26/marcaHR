@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-22T07:49:27.262Z",
-   "subject": "Phones: lists as cards, side menu fixes\n\n- Leave, Attendance, Payroll and Performance Review lists stack into one\n  card per row on phones (table.stack-on-phone; column names copied onto\n  cells by components/stackTables.js). The tables were 730-1,650px wide in a\n  320px box: row buttons sat a long swipe away and the frozen first column\n  slid over the text under it. Empty dash-only fields are left off the cards.\n- Side menu: a close button (the open menu covered the hamburger), 44px rows,\n  hover only on hover-capable devices (iPhone kept the last tap lit),\n  overscroll contained, room for Safari's bottom toolbar.\n- Quick guide moves into the side menu on phones/tablets; the floating button\n  always covered something as the page scrolled.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-22T08:58:19.632Z",
+   "subject": "Side menu: only the current page is lit on touch screens\n\nOn an iPhone the menu still showed Leave lit after tapping Payroll (build\n2b02dce). Gating :hover behind (hover: hover) was not enough: Safari keeps a\ntouched or focused link in that state once the menu slides shut around it.\nOn (hover: none) every state of a non-current link is now flattened to\nplain, the tapped link is blurred before the menu closes, and the grey tap\nflash is off. Desktop keeps its mouse-hover shade.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "2b02dce",
+   "date": "2026-12-22T15:49:27+08:00",
+   "subject": "Phones: lists as cards, side menu fixes"
   },
   {
    "commit": "3b62803",

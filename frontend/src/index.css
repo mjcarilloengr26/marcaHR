@@ -210,15 +210,29 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   font-size: calc(13.5px * var(--font-scale));
   font-weight: 500;
   transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* Hover only where there is a pointer to hover with. On an iPhone a tap leaves
-   :hover stuck on the link, so the next time the menu opened the last page
-   tapped still looked lit up beside the current one. */
+/* Hover only where there is a pointer to hover with. */
 @media (hover: hover) {
   .nav-link:hover { background: var(--sidebar-bg-raised); color: #fff; }
+  .nav-link:active { transform: scale(0.98); }
 }
-.nav-link:active { transform: scale(0.98); }
+/* On a touch screen the only lit link is the page you are on. An iPhone kept a
+   page tapped earlier looking selected (Leave, after tapping Payroll): Safari
+   leaves a touched or focused link in that state once the menu has slid shut
+   around it, and gating :hover alone did not clear it. Every state but
+   .active is flattened here. */
+@media (hover: none) {
+  .nav-link:not(.active),
+  .nav-link:not(.active):is(:hover, :focus, :focus-visible, :active) {
+    background: transparent;
+    color: #b6bcca;
+    box-shadow: none;
+    outline: none;
+    transform: none;
+  }
+}
 .nav-link.active {
   background: var(--primary);
   color: #fff;

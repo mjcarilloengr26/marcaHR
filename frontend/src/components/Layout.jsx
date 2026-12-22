@@ -323,7 +323,12 @@ export default function Layout({ children }) {
                 to={item.to}
                 end={item.to === "/"}
                 className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}
-                onClick={() => setMenuOpen(false)}
+                onClick={(e) => {
+                  // Let go of the tapped link so Safari has nothing to keep
+                  // lit once the menu closes around it.
+                  e.currentTarget.blur();
+                  setMenuOpen(false);
+                }}
               >
                 <span className="nav-icon">{item.icon}</span>
                 <span>{t(item.label)}</span>
