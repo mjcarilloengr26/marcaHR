@@ -224,7 +224,10 @@ function Standings({ data, reload }) {
         </div>
       )}
 
-      <div className="card">
+      {/* card-wide: on a narrow desktop the standings table is wider than the
+          page, and the card has to grow with it or the Details buttons sit
+          outside it. */}
+      <div className="card card-wide">
         <CardHead icon="trend" tone="violet" title={`Standings ${data.year}`} subtitle={`${ranked.length} ranked of ${data.rows.length} active employees`} />
         <Basis data={data} />
         {data.rows.length === 0 ? (

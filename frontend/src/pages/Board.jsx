@@ -218,7 +218,12 @@ export default function Board() {
               <h2>{column.name}</h2>
               <span className="board-count">{column.cards.length}</span>
               {isHr && (
-                <button className="link-btn board-column-delete" onClick={() => deleteColumn(column.id)}>
+                <button
+                  className="link-btn board-column-delete"
+                  onClick={() => deleteColumn(column.id)}
+                  aria-label={`Delete column ${column.name}`}
+                  title="Delete column"
+                >
                   ×
                 </button>
               )}

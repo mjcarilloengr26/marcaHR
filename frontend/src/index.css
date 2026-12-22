@@ -989,6 +989,13 @@ input[type="date"]::-webkit-datetime-edit-year-field {
   color: var(--danger);
   font-size: calc(18px * var(--font-scale));
   line-height: 1;
+  /* The × alone was an 11×16 target — easy to miss on a phone. */
+  min-width: 32px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
 }
 .board-card {
   background: var(--surface);
@@ -1317,7 +1324,7 @@ input[type="date"]::-webkit-datetime-edit-year-field {
 
 /* Same condition as the main phone block below, so a landscape phone does not
    keep one component on the desktop layout while everything else has moved. */
-@media (max-width: 768px),
+@media (max-width: 900px),
        (max-width: 1024px) and (max-height: 600px) and (orientation: landscape) {
   .meter-row {
     grid-template-columns: 1fr;
@@ -1362,13 +1369,22 @@ input[type="date"]::-webkit-datetime-edit-year-field {
   font-weight: 600;
 }
 
-/* A phone held sideways is 812px wide and so used to land on the desktop
+@media (max-width: 600px) {
+  .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+}
+
+/* Portrait tablets (an iPad is 768–834px wide) take this layout too. With the
+   sidebar in its column they had under 600px left, and fourteen pages —
+   Employees, Payroll, Assets, Inventory and the sales lists among them —
+   scrolled sideways as a whole, buttons and headings included.
+
+   A phone held sideways is 812px wide and so used to land on the desktop
    layout: the sidebar took back its column, Inventory's card sized itself to
    its table at 1113px while Events sat at 517px, and the content area scrolled
    sideways dragging the headings with it. Matching a short landscape viewport
    as well puts a phone on the phone layout whichever way it is turned. The
    width bound keeps a genuinely wide, short desktop window out of it. */
-@media (max-width: 768px),
+@media (max-width: 900px),
        (max-width: 1024px) and (max-height: 600px) and (orientation: landscape) {
   .sidebar {
     position: fixed;
@@ -1403,7 +1419,8 @@ input[type="date"]::-webkit-datetime-edit-year-field {
     gap: 10px;
   }
 
-  .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+  /* One column only on a phone held upright; a portrait tablet keeps the two
+     the 900px rule above gives it. */
 
   /* On a phone the page itself must never move sideways — a table wider than
      the screen used to drag the heading and the toolbar off with it. The page
@@ -2134,6 +2151,17 @@ body.snapshot-tv .content {
   box-shadow: var(--shadow-md);
 }
 .guide-fab:hover { background: var(--hover-bg); }
+/* On a phone or a portrait tablet the labelled pill sat on top of whatever was
+   at the bottom-left — a sort heading on Payroll, Delete on Appraisal forms,
+   "Assign tasks" on Gantt — and swallowed the tap. There it is a small round
+   button, and the page gets room at the end so anything can be scrolled out
+   from under it. */
+@media (max-width: 900px),
+       (max-width: 1024px) and (max-height: 600px) and (orientation: landscape) {
+  .guide-fab { width: 44px; height: 44px; padding: 0; justify-content: center; left: 12px; bottom: 12px; font-size: 20px; }
+  .guide-fab-text { display: none; }
+  .content { padding-bottom: 72px; }
+}
 
 /* Above the phone's slide-out sidebar (100) and its backdrop (99): the ring
    and the hand point at links inside that drawer, and underneath it they were
@@ -2494,9 +2522,13 @@ body.snapshot-tv .content {
   line-height: 20px;
   text-align: center;
 }
+/* On a phone the tabs fill the width and wrap onto a second line when they do
+   not fit. They used to be held to one line, so Leaderboard's four tabs ran
+   350px past the screen edge (and Attendance's Settings 46px), out of reach
+   because the page itself cannot scroll sideways. */
 @media (max-width: 600px) {
-  .attendance-tabs { display: flex; flex-wrap: nowrap; width: 100%; }
-  .attendance-tab { flex: 1; justify-content: center; padding: 6px 6px; font-size: calc(14px * var(--font-scale)); gap: 5px; }
+  .attendance-tabs { display: flex; flex-wrap: wrap; width: 100%; }
+  .attendance-tab { flex: 1 1 auto; justify-content: center; padding: 6px 10px; font-size: calc(14px * var(--font-scale)); gap: 5px; }
 }
 
 /* Gantt create link — the public page (pages/GanttLink.jsx) and the review
@@ -2549,6 +2581,10 @@ body.snapshot-tv .content {
    page wider than the screen. 16px on touch screens stops it everywhere. */
 @media (pointer: coarse) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: calc(16px * var(--font-scale)) !important; }
+  /* Text buttons standing on their own — column sort headings, a row's
+     Details, a "Past …" toggle — were 21–24px tall; taller targets for a
+     finger. Ones inside running text are left as they are. */
+  :is(th, td, .card) > .link-btn { min-height: 32px; }
 }
 
 /* Inventory links — the employee page (pages/InventoryLink.jsx) and the

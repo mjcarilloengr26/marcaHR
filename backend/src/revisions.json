@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-21T04:42:53.423Z",
-   "subject": "Half-day leave: file a morning or afternoon half day (0.5 day)\n\nLeave requests get a day_part (full / am / pm). A half day is one date and\ncounts 0.5 against the allowance; approval, cancel and resubmit move 0.5.\nUnpaid half days deduct half a day in payroll, the attendance placeholder\nnames the half, and HR's e-mail words it as a half day. Requests without\nday_part (old website) stay whole days.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-22T05:29:03.739Z",
+   "subject": "Screens: tabs, buttons and menu fit phones and tablets\n\n- Page tabs wrap on phones (Leaderboard's ran 350px off screen, Attendance\n  Settings 46px) instead of being held to one line.\n- Portrait tablets (up to 900px) use the phone layout: slide-out menu and\n  tables that scroll inside their card. At 820px fourteen pages scrolled\n  sideways as a whole, headings and buttons included.\n- Quick guide is a small round button on phones/tablets and pages get room\n  at the end, so it no longer swallows taps on buttons underneath.\n- Larger touch targets: Task Board column x, sort headings, Details, Past\n  toggles. Leaderboard standings card grows with its table.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "58a0a72",
+   "date": "2026-12-21T12:42:53+08:00",
+   "subject": "Half-day leave: file a morning or afternoon half day (0.5 day)"
   },
   {
    "commit": "d713a58",

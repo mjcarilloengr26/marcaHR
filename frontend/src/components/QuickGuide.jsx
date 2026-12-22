@@ -115,8 +115,9 @@ export default function QuickGuide() {
           className="guide-fab"
           onClick={() => start("tour")}
           title="A quick walk through this portal"
+          aria-label="Quick guide"
         >
-          <span aria-hidden="true">👋</span> Quick guide
+          <span aria-hidden="true">👋</span> <span className="guide-fab-text">Quick guide</span>
         </button>
       )}
       {guide && steps.length > 0 && (
