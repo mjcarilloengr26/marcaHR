@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-22T08:58:19.632Z",
-   "subject": "Side menu: only the current page is lit on touch screens\n\nOn an iPhone the menu still showed Leave lit after tapping Payroll (build\n2b02dce). Gating :hover behind (hover: hover) was not enough: Safari keeps a\ntouched or focused link in that state once the menu slides shut around it.\nOn (hover: none) every state of a non-current link is now flattened to\nplain, the tapped link is blurred before the menu closes, and the grey tap\nflash is off. Desktop keeps its mouse-hover shade.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-22T22:41:31.279Z",
+   "subject": "Update pop-up: reach phones and old shortcuts\n\nA phone shortcut kept showing an old build without the pop-up helping.\n- Checks again when the page is restored (pageshow, back-forward cache) and\n  on moving to another page (at most once a minute), not only on a timer.\n- Update now loads ?_v=<build> instead of a plain reload, which a phone can\n  answer from its saved copy; ?_v= is taken out of the address on load.\n- If the same old build comes back, says the update did not load and offers\n  www.marca-group.com instead of repeating the button. Closing it snoozes.\n- Off marca-group.com (a deploy's fixed vercel.app address) the live site's\n  version.json is asked too; Update now then goes to www.marca-group.com.\n- ship.mjs serves version.json with no-store and CORS * so that works.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "12a0eef",
+   "date": "2026-12-22T16:58:19+08:00",
+   "subject": "Side menu: only the current page is lit on touch screens"
   },
   {
    "commit": "2b02dce",

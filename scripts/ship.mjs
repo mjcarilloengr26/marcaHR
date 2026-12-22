@@ -149,7 +149,25 @@ if (doFrontend) {
   // on /billing loads the page instead of a 404.
   writeFileSync(
     join(output, "config.json"),
-    JSON.stringify({ version: 3, routes: [{ handle: "filesystem" }, { src: "/(.*)", dest: "/index.html" }] }, null, 2)
+    JSON.stringify(
+      {
+        version: 3,
+        routes: [
+          // version.json is how an open portal learns of a newer build. Never
+          // cached, and readable from any origin: a page opened from an old
+          // deploy's fixed vercel.app address asks the live site with it.
+          {
+            src: "/version\\.json",
+            headers: { "Cache-Control": "no-store, max-age=0", "Access-Control-Allow-Origin": "*" },
+            continue: true,
+          },
+          { handle: "filesystem" },
+          { src: "/(.*)", dest: "/index.html" },
+        ],
+      },
+      null,
+      2
+    )
   );
   // npx's own --yes, before the package name: without it npx stops to ask
   // "Need to install vercel… Ok to proceed? (y)" whenever its cache has no

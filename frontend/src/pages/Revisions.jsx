@@ -59,7 +59,7 @@ export default function Revisions() {
               <code className="rev-code">{released.build}</code>
               <span className="subtitle">Released {buildTimeLocal(released.built_at)}</span>
               {newer && (
-                <button type="button" className="btn btn-primary btn-sm" onClick={updateNow}>Update now</button>
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => updateNow(released)}>Update now</button>
               )}
             </>
           ) : (
