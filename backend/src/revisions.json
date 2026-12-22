@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-22T05:29:03.739Z",
-   "subject": "Screens: tabs, buttons and menu fit phones and tablets\n\n- Page tabs wrap on phones (Leaderboard's ran 350px off screen, Attendance\n  Settings 46px) instead of being held to one line.\n- Portrait tablets (up to 900px) use the phone layout: slide-out menu and\n  tables that scroll inside their card. At 820px fourteen pages scrolled\n  sideways as a whole, headings and buttons included.\n- Quick guide is a small round button on phones/tablets and pages get room\n  at the end, so it no longer swallows taps on buttons underneath.\n- Larger touch targets: Task Board column x, sort headings, Details, Past\n  toggles. Leaderboard standings card grows with its table.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-22T07:49:27.262Z",
+   "subject": "Phones: lists as cards, side menu fixes\n\n- Leave, Attendance, Payroll and Performance Review lists stack into one\n  card per row on phones (table.stack-on-phone; column names copied onto\n  cells by components/stackTables.js). The tables were 730-1,650px wide in a\n  320px box: row buttons sat a long swipe away and the frozen first column\n  slid over the text under it. Empty dash-only fields are left off the cards.\n- Side menu: a close button (the open menu covered the hamburger), 44px rows,\n  hover only on hover-capable devices (iPhone kept the last tap lit),\n  overscroll contained, room for Safari's bottom toolbar.\n- Quick guide moves into the side menu on phones/tablets; the floating button\n  always covered something as the page scrolled.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "3b62803",
+   "date": "2026-12-22T13:29:04+08:00",
+   "subject": "Screens: tabs, buttons and menu fit phones and tablets"
   },
   {
    "commit": "58a0a72",

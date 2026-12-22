@@ -89,7 +89,7 @@ export default function Appraisals() {
 
   const table = (list, { showEmployee = true } = {}) => (
     <div className="table-wrap apr-table-wrap">
-      <table className="sticky-head apr-table">
+      <table className="sticky-head apr-table stack-on-phone">
         <thead>
           <tr>
             {showEmployee && <th>Employee</th>}
@@ -226,7 +226,7 @@ export default function Appraisals() {
                       <div className="empty-state">No reviews for {year} yet. Start one, or start them for everyone.</div>
                     ) : (
                       <div className="table-wrap">
-                        <table>
+                        <table className="stack-on-phone">
                           <thead>
                             <tr>
                               <th>Role / Position</th>

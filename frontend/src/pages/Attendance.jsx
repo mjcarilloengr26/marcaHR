@@ -250,7 +250,7 @@ export default function Attendance() {
   };
 
   const attendanceTable = (rows) => (
-    <div className="table-wrap"><table className="sticky-head">
+    <div className="table-wrap"><table className="sticky-head stack-on-phone">
       <thead>
         <tr>
           {isHr && <SortTh label="Employee" sortKey="employee_name" toggleSort={toggleSort} arrow={arrow} />}

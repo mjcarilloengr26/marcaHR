@@ -47,6 +47,9 @@ const remember = (id) => {
 // dialogs (the birthday card) wait for it rather than stacking on top.
 let guideBusy = false;
 export const GUIDE_CHANGE = "quick-guide-change";
+// Fired by the side menu's "Quick guide" link — on a phone the corner button is
+// not shown, so the menu is where the guide is started from.
+export const GUIDE_START = "quick-guide-start";
 export const isGuideBusy = () => guideBusy;
 const setGuideBusy = (busy) => {
   if (guideBusy === busy) return;
@@ -66,6 +69,11 @@ export default function QuickGuide() {
     setIndex(0);
     setOpenId(id);
   }, []);
+  useEffect(() => {
+    const onStart = () => start("tour");
+    window.addEventListener(GUIDE_START, onStart);
+    return () => window.removeEventListener(GUIDE_START, onStart);
+  }, [start]);
   const close = useCallback(() => {
     setOpenId((id) => {
       if (id) remember(id);

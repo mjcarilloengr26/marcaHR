@@ -348,7 +348,7 @@ export default function Leave() {
     const allSelected = isHr && rows.length > 0 && picked === rows.length;
     const someSelected = picked > 0;
     return (
-      <div className="table-wrap"><table className="sticky-head">
+      <div className="table-wrap"><table className="sticky-head stack-on-phone">
         <thead>
           <tr>
             {isHr && (

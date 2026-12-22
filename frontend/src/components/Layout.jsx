@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../api/client";
@@ -9,6 +9,8 @@ import TextSizePicker from "./TextSizePicker";
 import ClockZonePicker, { readClockZonePref, resolveClockZone } from "./ClockZonePicker";
 import BirthdayCard from "./BirthdayCard";
 import { setFavicon } from "../utils/favicon";
+import { useStackTableLabels } from "./stackTables";
+import { GUIDE_START } from "./QuickGuide";
 
 // Built per timezone rather than once at module load, so changing the setting
 // re-renders the clock in the new zone instead of needing a page reload.
@@ -172,6 +174,8 @@ export default function Layout({ children }) {
   const { user, employee, logout } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const contentRef = useRef(null);
+  useStackTableLabels(contentRef);
   const { t } = useAppSettings();
   const [logoData, setLogoData] = useState(null);
   const [companyName, setCompanyName] = useState("MARCA GROUP");
@@ -300,6 +304,11 @@ export default function Layout({ children }) {
             <span className="brand-mark">{companyName.trim().charAt(0).toUpperCase() || "M"}</span>
           )}
           <span>{companyName}</span>
+          {/* On a phone the open menu covers the ☰ that opened it, so it carries
+              its own way out; tapping the dimmed page still works too. */}
+          <button type="button" className="sidebar-close" aria-label="Close menu" onClick={() => setMenuOpen(false)}>
+            ✕
+          </button>
         </div>
         <nav>
           {visibleNavItems.map((item) =>
@@ -322,6 +331,19 @@ export default function Layout({ children }) {
             )
           )}
         </nav>
+        {/* Phones only: there the floating guide button sat on top of whatever
+            was under it, so the guide is started from the menu instead. */}
+        <button
+          type="button"
+          className="nav-link sidebar-guide"
+          onClick={() => {
+            setMenuOpen(false);
+            setTimeout(() => window.dispatchEvent(new Event(GUIDE_START)), 250);
+          }}
+        >
+          <span className="nav-icon">👋</span>
+          <span>{t("Quick guide")}</span>
+        </button>
         <TextSizePicker className="text-size-picker-menu" label />
         {/* Which build this page is running. On a phone there is no console to
             check, and "did the fix reach me?" is otherwise unanswerable. */}
@@ -349,6 +371,7 @@ export default function Layout({ children }) {
           <button
             className="menu-toggle"
             aria-label="Toggle navigation menu"
+            aria-expanded={menuOpen}
             onClick={() => setMenuOpen((open) => !open)}
           >
             ☰
@@ -374,7 +397,7 @@ export default function Layout({ children }) {
             </button>
           </div>
         </header>
-        <main className="content">{children}</main>
+        <main className="content" ref={contentRef}>{children}</main>
         <BirthdayCard companyName={companyName} />
       </div>
     </div>
