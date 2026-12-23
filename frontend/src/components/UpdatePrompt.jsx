@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { buildTimeLocal, fetchReleased, isNewer, onCanonicalSite, openLiveSite, settleUpdate, updateNow } from "../utils/version";
+import { fetchReleased, isNewer, onCanonicalSite, openLiveSite, settleUpdate, updateNow } from "../utils/version";
 
 const CHECK_EVERY = 5 * 60 * 1000;
 // Moving between pages asks again, but not more often than this.
@@ -12,17 +12,19 @@ const SNOOZE_KEY = "hr_app_update_snooze";
 // whether an "Update now" just failed to bring in the new build.
 const UPDATE_DID_NOT_TAKE = settleUpdate();
 
-// A portal left open keeps running the build it loaded. When a newer one is
-// released, say so and let the person take it when it suits them: reloading
-// on our own could throw away a form they are halfway through.
-//
-// Phones are why it asks so often: a shortcut or a tab the browser restores
-// from memory can bring back a page loaded days ago, with its timers asleep the
-// whole time. So it also asks whenever the page is shown again (including a
-// restore from the back-forward cache) and when the person moves to another page.
+// "Update now" pop-up, laid out like the UPS 1935 portal's (owner request
+// 23-Dec-2026). A portal opened from a home-screen shortcut keeps running the
+// build it first loaded, often for days, so a fix only reached people who
+// deleted the shortcut and made it again. The page asks which build is live:
+// when it opens, every 5 minutes, whenever it is shown again (a shortcut
+// brought back from the background, or a back-forward cache restore), on
+// moving to another page, and at once when the page's own code files have gone
+// (a page left open across a deploy). It never reloads by itself, since that
+// could throw away a form someone is filling in; "Later" asks again in 30 min.
 export default function UpdatePrompt() {
   const [released, setReleased] = useState(null);
   const [stuck, setStuck] = useState(UPDATE_DID_NOT_TAKE);
+  const [busy, setBusy] = useState(false);
   const lastCheck = useRef(0);
   const { pathname } = useLocation();
 
@@ -40,14 +42,24 @@ export default function UpdatePrompt() {
     const timer = setInterval(check, CHECK_EVERY);
     const onVisible = () => document.visibilityState === "visible" && check();
     const onShow = (e) => e.persisted && check();
+    // A page left open across a deploy asks for code files the new build no
+    // longer has: ask at once rather than wait for the timer.
+    const onError = (e) => {
+      const why = String(("reason" in e ? e.reason?.message || e.reason : e.message) ?? "");
+      if (/dynamically imported module|Importing a module script failed|Loading chunk|ChunkLoadError/i.test(why)) check();
+    };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", check);
     window.addEventListener("pageshow", onShow);
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onError);
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", check);
       window.removeEventListener("pageshow", onShow);
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onError);
     };
   }, [check]);
 
@@ -56,38 +68,34 @@ export default function UpdatePrompt() {
   }, [pathname, check]);
 
   if (stuck) {
-    // "Update now" ran and the same old build came back: this address keeps
-    // handing out an old copy. The live site at its own address is current.
+    // "Update now" ran and the same old build came back.
+    const close = () => {
+      // Updating just failed here; offering it again a second later would
+      // only repeat that. Ask again after the usual snooze.
+      sessionStorage.setItem(SNOOZE_KEY, JSON.stringify({ build: "*", until: Date.now() + SNOOZE }));
+      setReleased(null);
+      setStuck(false);
+    };
     return (
-      <div className="modal-backdrop update-prompt-backdrop">
-        <div className="modal update-prompt" role="dialog" aria-modal="true" aria-labelledby="update-prompt-title">
-          <div className="update-prompt-icon" aria-hidden="true">⚠️</div>
-          <h2 id="update-prompt-title">The update did not load</h2>
-          <p>
-            This page is still on build <code>{__BUILD_ID__}</code>. Open the portal at <strong>www.marca-group.com</strong> to get the
-            latest version{onCanonicalSite() ? "" : " — you may need to sign in again there"}.
-          </p>
-          <p className="subtitle" style={{ margin: 0 }}>
-            If this keeps happening from a home-screen shortcut, tap the button below, then save that page to your home screen again.
-          </p>
-          <div className="modal-actions">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => {
-                // Updating here just failed; offering it again a second later
-                // would only repeat that. Ask again after the usual snooze.
-                sessionStorage.setItem(SNOOZE_KEY, JSON.stringify({ build: "*", until: Date.now() + SNOOZE }));
-                setReleased(null);
-                setStuck(false);
-              }}
-            >
-              Close
-            </button>
-            <button type="button" className="btn btn-primary" onClick={openLiveSite} autoFocus>Open www.marca-group.com</button>
-          </div>
+      <UpdateCard title="The update did not load" onClose={close}>
+        <p>
+          This page is still on the old version. Close the portal completely (swipe it away from your open apps), then open it again
+          from your shortcut.
+        </p>
+        {!onCanonicalSite() && (
+          <p className="update-card-note">This shortcut opens an older copy of the portal. Open www.marca-group.com and save that page to your home screen instead.</p>
+        )}
+        <div className="update-card-actions">
+          {onCanonicalSite() ? (
+            <button type="button" className="btn btn-primary update-card-main" onClick={close} autoFocus>OK</button>
+          ) : (
+            <>
+              <button type="button" className="btn btn-secondary" onClick={close}>Close</button>
+              <button type="button" className="btn btn-primary update-card-main" onClick={openLiveSite} autoFocus>Open www.marca-group.com</button>
+            </>
+          )}
         </div>
-      </div>
+      </UpdateCard>
     );
   }
 
@@ -96,29 +104,53 @@ export default function UpdatePrompt() {
     sessionStorage.setItem(SNOOZE_KEY, JSON.stringify({ build: released.build, until: Date.now() + SNOOZE }));
     setReleased(null);
   };
+  const update = () => {
+    setBusy(true);
+    updateNow(released);
+  };
   return (
-    <div className="modal-backdrop update-prompt-backdrop">
-      <div className="modal update-prompt" role="dialog" aria-modal="true" aria-labelledby="update-prompt-title">
-        <div className="update-prompt-icon" aria-hidden="true">🚀</div>
-        <h2 id="update-prompt-title">New update available</h2>
-        <p>
-          A newer version of the portal was released on <strong>{buildTimeLocal(released.built_at)}</strong>. Update now to get the
-          latest features and fixes — it only takes a moment.
-        </p>
-        {released.elsewhere && (
-          <p>
-            This shortcut opens an older copy of the portal. <strong>Update now</strong> takes you to www.marca-group.com, where you may
-            need to sign in again.
-          </p>
-        )}
-        <p className="subtitle" style={{ margin: 0 }}>
-          Finish or save anything you are typing first. You are on build <code>{__BUILD_ID__}</code>; the new one is <code>{released.build}</code>.
-        </p>
-        <div className="modal-actions">
-          <button type="button" className="btn btn-secondary" onClick={later}>Later</button>
-          <button type="button" className="btn btn-primary" onClick={() => updateNow(released)} autoFocus>Update now</button>
+    <UpdateCard title="A new version of the portal is ready">
+      <p>Update now to get the latest fixes. Anything you have typed on this page and not yet saved will be lost, so save it first or tap Later.</p>
+      {released.elsewhere && (
+        <p className="update-card-note">This shortcut opens an older copy of the portal. Update now takes you to www.marca-group.com, where you may need to sign in again.</p>
+      )}
+      <div className="update-card-actions">
+        <button type="button" className="btn btn-secondary" onClick={later} disabled={busy}>Later</button>
+        <button type="button" className="btn btn-primary update-card-main" onClick={update} disabled={busy} autoFocus>
+          <RefreshIcon spinning={busy} /> {busy ? "Updating…" : "Update now"}
+        </button>
+      </div>
+      <p className="update-card-build">
+        Build <code>{__BUILD_ID__}</code> → <code>{released.build}</code>
+      </p>
+    </UpdateCard>
+  );
+}
+
+function UpdateCard({ title, children, onClose }) {
+  return (
+    <div className="modal-backdrop update-card-backdrop" onKeyDown={(e) => e.key === "Escape" && onClose?.()}>
+      <div className="update-card" role="alertdialog" aria-modal="true" aria-labelledby="update-card-title">
+        <div className="update-card-head">
+          <span className="update-card-icon" aria-hidden="true">
+            <RefreshIcon />
+          </span>
+          <h2 id="update-card-title">{title}</h2>
         </div>
+        {children}
       </div>
     </div>
+  );
+}
+
+function RefreshIcon({ spinning = false }) {
+  return (
+    <svg className={spinning ? "update-spin" : undefined} width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 12a9 9 0 0 1 15.5-6.2L21 8" />
+      <path d="M21 3v5h-5" />
+      <path d="M21 12a9 9 0 0 1-15.5 6.2L3 16" />
+      <path d="M3 21v-5h5" />
+    </svg>
   );
 }

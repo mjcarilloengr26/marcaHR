@@ -2749,11 +2749,43 @@ body.snapshot-tv .content {
 .il-photo-grid figcaption { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: calc(12px * var(--font-scale)); color: var(--text-muted); }
 .il-photo-chip { margin-left: 6px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text); font-size: max(12px, calc(11px * var(--font-scale))); cursor: pointer; }
 /* Update pop-up and the Builds & Revisions page. */
-.update-prompt-backdrop { z-index: 2000; }
-.update-prompt { max-width: 440px; text-align: left; }
-.update-prompt-icon { font-size: calc(30px * var(--font-scale)); line-height: 1; margin-bottom: 6px; }
-.update-prompt h2 { margin: 0 0 8px; }
-.update-prompt p { margin: 0 0 10px; line-height: 1.5; }
+/* "Update now" pop-up, laid out like the UPS 1935 portal's: a small card, a
+   round refresh badge beside the title, and the two buttons on one line with
+   Update now taking the room (it must not wrap on a phone). */
+.update-card-backdrop { z-index: 2000; padding: 16px; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+.update-card {
+  width: 100%;
+  max-width: 384px;
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 24px 60px rgba(15, 18, 25, 0.35);
+  animation: update-pop 0.18s ease-out;
+}
+.update-card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.update-card-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--primary);
+  font-size: 20px;
+}
+.update-card h2 { margin: 0; font-size: calc(19px * var(--font-scale)); font-weight: 700; line-height: 1.25; }
+.update-card p { margin: 0 0 14px; line-height: 1.5; font-size: calc(15px * var(--font-scale)); }
+.update-card .update-card-note { color: var(--text-muted); font-size: calc(13.5px * var(--font-scale)); }
+.update-card-actions { display: flex; gap: 8px; }
+.update-card-actions .btn { white-space: nowrap; flex: 0 0 auto; justify-content: center; min-height: 44px; }
+.update-card-actions .update-card-main { flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 8px; }
+.update-card .update-card-build { margin: 12px 0 0; text-align: center; color: var(--text-muted); font-size: calc(12px * var(--font-scale)); }
+.update-spin { animation: update-spin 0.9s linear infinite; }
+@keyframes update-spin { to { transform: rotate(360deg); } }
+@keyframes update-pop { from { transform: scale(0.94); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .update-card, .update-spin { animation: none; } }
 .rev-builds { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 16px; }
 .rev-build { display: grid; gap: 6px; align-content: start; justify-items: start; margin: 0; }
 .rev-label { font-size: calc(12px * var(--font-scale)); text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
@@ -2947,7 +2979,7 @@ body.snapshot-tv .content {
 }
 
 @media print {
-  aside, .topbar, .sidebar-backdrop, .apr-actions, .apr-head-actions, .apr-page > .link-btn, .apr-ask, .apr-notice, .apr-info .btn, .update-prompt, .quick-guide-btn { display: none !important; }
+  aside, .topbar, .sidebar-backdrop, .apr-actions, .apr-head-actions, .apr-page > .link-btn, .apr-ask, .apr-notice, .apr-info .btn, .update-card-backdrop, .quick-guide-btn { display: none !important; }
   .apr-page .card { box-shadow: none; break-inside: avoid; }
   .apr-page .apr-sheet-card { break-inside: auto; }
   .apr-page .apr-sheet tr { break-inside: avoid; }
