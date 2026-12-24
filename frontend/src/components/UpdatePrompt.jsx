@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { fetchReleased, isNewer, onCanonicalSite, openLiveSite, settleUpdate, updateNow } from "../utils/version";
+import { buildTimeLocal, fetchReleased, isNewer, onCanonicalSite, openLiveSite, settleUpdate, updateNow } from "../utils/version";
 
 const CHECK_EVERY = 5 * 60 * 1000;
 // Moving between pages asks again, but not more often than this.
@@ -122,6 +122,7 @@ export default function UpdatePrompt() {
       </div>
       <p className="update-card-build">
         Build <code>{__BUILD_ID__}</code> → <code>{released.build}</code>
+        {released.built_at && <><br />Released {buildTimeLocal(released.built_at)}</>}
       </p>
     </UpdateCard>
   );

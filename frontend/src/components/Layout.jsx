@@ -11,6 +11,7 @@ import BirthdayCard from "./BirthdayCard";
 import { setFavicon } from "../utils/favicon";
 import { useStackTableLabels } from "./stackTables";
 import { GUIDE_START } from "./QuickGuide";
+import { buildTimeLocal } from "../utils/version";
 
 // Built per timezone rather than once at module load, so changing the setting
 // re-renders the clock in the new zone instead of needing a page reload.
@@ -361,13 +362,14 @@ export default function Layout({ children }) {
             letterSpacing: "0.02em",
             userSelect: "text",
           }}
-          title={`Built ${__BUILD_TIME__}`}
+          title={`Built ${buildTimeLocal(__BUILD_TIME__)} (${__BUILD_TIME__})`}
         >
           {user?.role === "admin" ? (
             <NavLink to="/revisions" style={{ color: "inherit" }} onClick={() => setMenuOpen(false)}>build {__BUILD_ID__}</NavLink>
           ) : (
             <>build {__BUILD_ID__}</>
           )}
+          <div>{buildTimeLocal(__BUILD_TIME__)}</div>
         </div>
       </aside>
       {menuOpen && <div className="sidebar-backdrop" onClick={() => setMenuOpen(false)} />}

@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-23T03:49:43.227Z",
-   "subject": "Update pop-up laid out like the UPS 1935 portal's\n\nOwner request: the same \"Update now\" as the UPS portal.\n- Small card, round refresh badge beside \"A new version of the portal is\n  ready\", Later and Update now on one line with Update now taking the room\n  (checked at 320px wide and every text size).\n- Warns that unsaved typing is lost; Update now shows a spinning Updating.\n- Asks at once when the page's own code files are gone after a deploy\n  (dynamic import failures), not only on the timer.\n- The update-did-not-load card tells people to swipe the portal away and\n  reopen it from the shortcut; off marca-group.com it still offers the live\n  site.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-24T14:07:24.390Z",
+   "subject": "Show build time in side menu and update pop-up\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "f7d6aac",
+   "date": "2026-12-23T11:49:43+08:00",
+   "subject": "Update pop-up laid out like the UPS 1935 portal's"
   },
   {
    "commit": "fd001fc",
