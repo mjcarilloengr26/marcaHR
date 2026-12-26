@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-26T09:45:55.840Z",
-   "subject": "Petty cash fund (M3): vouchers, replenishment, counts\n\n- Funds with a custodian, float, cost centre and low-cash alert; set up, topped up, cash returned and closed by Finance/Admin\n- Opening float, top-ups and replenishments are payment requests on the usual approval route (manager signs replenishments); custodian is the payee\n- Vouchers (PCV-year-0001) with receipt or reason, expense category, project (required for SOP), cost centre; capped at cash on hand\n- Replenishment bundles open vouchers and locks them; cancelling frees them; voiding the payment takes the cash back\n- Cash counts against the books; over/short needs a note and e-mails Finance/Admin; low-cash e-mail on crossing\n- Vouchers count as project spend (margin, commission) and cost-centre spend\n- Payments: Petty cash tab for custodians and Finance/Admin/HR; replenishment requests list their vouchers and receipts; audit-logged\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-26T10:30:32.085Z",
+   "subject": "Waiting for me: one approvals list across the app, on the Overview\n\n- Overview button with a counter for Admin, HR, Finance and managers; opens Approvals, everything this person can approve now by their own role\n- Lists payment requests, DTRs, leave, cash advances, expense reports, purchase orders and asset requests, oldest first, with how long each has waited\n- Approval delegation rules (manager step of payment requests and DTRs, recorded as signed on the manager's behalf); its screen comes next\n- Overdue-approval reminder written but not scheduled yet\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "a428f38",
+   "date": "2026-12-26T17:45:56+08:00",
+   "subject": "Petty cash fund (M3): vouchers, replenishment, counts"
   },
   {
    "commit": "9aa5c73",

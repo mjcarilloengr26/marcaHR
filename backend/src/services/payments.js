@@ -3,6 +3,7 @@ const { companyName } = require("./branding");
 const { sendMail } = require("../mailer");
 const { appTimezone } = require("./timezone");
 const { logEvent } = require("./auditLog");
+const D = require("./delegation");
 
 // Payments: request for payment (RFP) -> approval route -> disbursement.
 //
@@ -80,6 +81,10 @@ async function actorOf(user) {
       .get(user.employee_id);
     ctx.finance = Boolean(r?.finance);
   }
+  // The manager steps this user may sign: their own, and those of anyone
+  // they stand in for today (approval delegation).
+  ctx.actsFor = await D.actsFor(ctx.employeeId);
+  ctx.managerIds = ctx.employeeId ? [Number(ctx.employeeId), ...ctx.actsFor] : [];
   // Finance and Admin run payments; HR follows every peso too (read only).
   ctx.seesAll = ctx.admin || ctx.finance || ctx.hr;
   ctx.pays = ctx.admin || ctx.finance;
@@ -98,7 +103,7 @@ function isOwner(ctx, row) {
 function fitsStep(ctx, row, step) {
   if (!step) return false;
   if (ctx.admin) return true;
-  if (step.step_key === "manager") return ctx.employeeId != null && Number(row.route_manager_id) === Number(ctx.employeeId);
+  if (step.step_key === "manager") return (ctx.managerIds || []).includes(Number(row.route_manager_id));
   if (step.step_key === "finance") return ctx.finance;
   return false;
 }
@@ -111,6 +116,10 @@ async function stepPeople(step, row) {
     people = await db
       .prepare(`SELECT u.id, ${name} AS name, COALESCE(u.email, e.email) AS email FROM employees e LEFT JOIN users u ON u.employee_id = e.id WHERE e.id = ?`)
       .all(row.route_manager_id || 0);
+    // Whoever stands in for the manager today can sign too, and is told.
+    for (const d of await D.delegatesOf(row.route_manager_id)) {
+      if (d.user_id && !people.some((p) => Number(p.id) === Number(d.user_id))) people.push({ id: d.user_id, name: `${d.name} (for the manager)`, email: d.email });
+    }
   } else if (step.step_key === "finance") {
     // Finance staff and every Admin: an Admin can do all Finance does in
     // payments and disbursements, so they are told when Finance is needed —

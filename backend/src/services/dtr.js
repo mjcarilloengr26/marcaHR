@@ -162,7 +162,10 @@ async function reviewerOf(user) {
     if (r?.finance) groups.push("finance");
     manages = Boolean(r?.manages);
   }
-  return { all: user.role === "admin", groups, employeeId: user.employee_id || null, manages };
+  // Approval delegation: the managers this user stands in for today.
+  const actsFor = await require("./delegation").actsFor(user.employee_id);
+  const managerIds = user.employee_id ? [Number(user.employee_id), ...actsFor] : [];
+  return { all: user.role === "admin", groups, employeeId: user.employee_id || null, manages: manages || actsFor.length > 0, actsFor, managerIds };
 }
 
 // Labels for the inbox heading: the groups this user reviews for.
@@ -185,7 +188,7 @@ function buildRoute(sendTo) {
 function canActOnStep(ctx, row, step) {
   if (!step) return false;
   if (ctx.all) return true;
-  if (step.step_key === "manager") return ctx.employeeId != null && Number(row.route_manager_id) === Number(ctx.employeeId);
+  if (step.step_key === "manager") return (ctx.managerIds || []).includes(Number(row.route_manager_id));
   return (step.approver_groups || []).some((g) => ctx.groups.includes(g));
 }
 
@@ -194,7 +197,7 @@ function canReview(ctx, row) {
   if (ctx.all) return true;
   const to = row.send_to || [];
   if (to.some((g) => g !== "manager" && ctx.groups.includes(g))) return true;
-  return to.includes("manager") && ctx.employeeId != null && Number(row.route_manager_id) === Number(ctx.employeeId);
+  return to.includes("manager") && (ctx.managerIds || []).includes(Number(row.route_manager_id));
 }
 
 // The people in a group, by name (their employee name, or their login
@@ -246,7 +249,9 @@ async function groupEmails(group) {
 async function recipientEmails(group, routeManagerId) {
   if (group === "manager") {
     const m = await managerById(routeManagerId);
-    return m?.email ? [m.email] : [];
+    // Whoever stands in for the manager today is told as well.
+    const stand = (await require("./delegation").delegatesOf(routeManagerId)).map((d) => d.email).filter(Boolean);
+    return [...(m?.email ? [m.email] : []), ...stand];
   }
   return groupEmails(group);
 }

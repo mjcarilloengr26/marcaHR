@@ -7,6 +7,7 @@ const P = require("../services/payments");
 const E = require("../services/ewt");
 const AP = require("../services/apBills");
 const PC = require("../services/pettyCash");
+const D = require("../services/delegation");
 const { budgetCheck } = require("../services/costCenterSpend");
 
 // Payments — request for payment (RFP) -> approval route -> check issuance.
@@ -101,9 +102,10 @@ async function decorate(rows, ctx) {
   if (!rows.length) return rows;
   const steps = await db
     .prepare(
-      `SELECT st.request_id, st.step_no, st.step_key, st.status, st.decided_by, st.decided_at, st.note,
-              ${P.NAME_SQL("e", "u")} AS decided_by_name
+      `SELECT st.request_id, st.step_no, st.step_key, st.status, st.decided_by, st.decided_at, st.note, st.on_behalf_of,
+              ${P.NAME_SQL("e", "u")} AS decided_by_name, ob.first_name || ' ' || ob.last_name AS on_behalf_of_name
          FROM payment_request_steps st LEFT JOIN users u ON u.id = st.decided_by LEFT JOIN employees e ON e.id = u.employee_id
+         LEFT JOIN employees ob ON ob.id = st.on_behalf_of
         WHERE st.request_id = ANY(?::int[]) ORDER BY st.request_id, st.step_no`
     )
     .all(rows.map((r) => r.id));
@@ -146,7 +148,7 @@ async function loadVisible(req, id) {
   const row = await loadRow(Number(id), ctx);
   if (!row) return { status: 404, error: "Payment request not found" };
   const owner = P.isOwner(ctx, row);
-  const manager = ctx.employeeId != null && Number(row.route_manager_id) === Number(ctx.employeeId);
+  const manager = (ctx.managerIds || []).includes(Number(row.route_manager_id));
   const signed = row.steps.some((st) => Number(st.decided_by) === Number(ctx.userId));
   if (!ctx.seesAll && !owner && !manager && !signed) return { status: 404, error: "Payment request not found" };
   return { row, ctx, owner };
@@ -516,10 +518,10 @@ async function inboxRows(ctx) {
       `SELECT ${LIST_COLUMNS} ${LIST_FROM}
          JOIN payment_request_steps cs ON cs.request_id = r.id AND cs.step_no = r.current_step
         WHERE r.status = 'pending'
-          AND (?::boolean OR (cs.step_key = 'finance' AND ?::boolean) OR (cs.step_key = 'manager' AND r.route_manager_id = ?::int))
+          AND (?::boolean OR (cs.step_key = 'finance' AND ?::boolean) OR (cs.step_key = 'manager' AND r.route_manager_id = ANY(?::int[])))
         ORDER BY r.submitted_at`
     )
-    .all(ctx.admin, ctx.finance, ctx.employeeId || 0);
+    .all(ctx.admin, ctx.finance, ctx.managerIds || []);
   const decorated = await decorate(rows, ctx);
   const out = [];
   for (const row of decorated) {
@@ -1393,7 +1395,7 @@ router.get(
       can_set_withholding: ctx.pays && ["pending", "approved"].includes(row.status) && E.EWT_CATEGORIES.has(row.category),
       can_refile: ctx.pays && !["manual", "petty_cash"].includes(row.source) && ["pending", "approved", "rejected", "cancelled"].includes(row.status),
       can_sign: verdict.ok,
-      sign_blocked: row.status === "pending" && !verdict.ok && !owner && (ctx.seesAll || Number(row.route_manager_id) === Number(ctx.employeeId)) ? verdict.reason : null,
+      sign_blocked: row.status === "pending" && !verdict.ok && !owner && (ctx.seesAll || (ctx.managerIds || []).includes(Number(row.route_manager_id))) ? verdict.reason : null,
       can_edit: owner && row.status === "rejected" && row.source === "manual",
       can_cancel:
         (owner && ["pending", "rejected"].includes(row.status)) || (ctx.pays && ["pending", "approved", "rejected"].includes(row.status)),
@@ -1500,8 +1502,10 @@ router.put(
         );
       if (moved.changes === 0) return false;
       await db
-        .prepare("UPDATE payment_request_steps SET status = ?, decided_by = ?, decided_at = ?, note = ? WHERE request_id = ? AND step_no = ?")
-        .run(decision, ctx.userId, at, note || null, row.id, step.step_no);
+        .prepare("UPDATE payment_request_steps SET status = ?, decided_by = ?, decided_at = ?, note = ?, on_behalf_of = ? WHERE request_id = ? AND step_no = ?")
+        .run(decision, ctx.userId, at, note || null,
+          step.step_key === "manager" ? D.onBehalfOf({ routeManagerId: row.route_manager_id, signerEmployeeId: ctx.employeeId, actsForIds: ctx.actsFor }) : null,
+          row.id, step.step_no);
       if (decision === "approved" && next) {
         await db.prepare("UPDATE payment_request_steps SET status = 'pending' WHERE request_id = ? AND step_no = ?").run(row.id, next.step_no);
       }

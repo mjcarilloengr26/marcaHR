@@ -433,7 +433,7 @@ router.get(
       .get(Number(req.params.id));
     if (!v) return res.status(404).json({ error: "Voucher not found" });
     const me = ctx.employeeId != null ? Number(ctx.employeeId) : null;
-    const allowed = ctx.seesAll || (me !== null && (me === Number(v.custodian_employee_id) || me === Number(v.route_manager_id)));
+    const allowed = ctx.seesAll || (me !== null && (me === Number(v.custodian_employee_id) || (ctx.managerIds || []).includes(Number(v.route_manager_id))));
     if (!allowed) return res.status(403).json({ error: "You cannot open this receipt" });
     if (!v.file_data) return res.status(404).json({ error: "No receipt attached to this voucher" });
     const buf = Buffer.from(String(v.file_data).split(",")[1] || "", "base64");

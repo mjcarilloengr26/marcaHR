@@ -9,6 +9,7 @@ import CardHead from "../components/CardHead";
 import { MyAppraisalCard, fmtScore } from "../components/Appraisal";
 import { JobDescriptionButton } from "../components/JobDescription";
 import AwardBadges from "../components/AwardBadges";
+import WaitingForMeButton from "../components/WaitingForMeButton";
 
 export default function Dashboard() {
   const { money } = useAppSettings();
@@ -37,7 +38,10 @@ export default function Dashboard() {
           <p className="subtitle">Here's what's happening today.</p>
           {user.employee_id && <AwardBadges employeeId={user.employee_id} />}
         </div>
-        {user.employee_id && <JobDescriptionButton mine />}
+        <div className="page-header-actions">
+          <WaitingForMeButton />
+          {user.employee_id && <JobDescriptionButton mine />}
+        </div>
       </div>
 
       {user.role === "employee" ? (

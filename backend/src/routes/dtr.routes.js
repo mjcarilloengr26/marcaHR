@@ -1,4 +1,5 @@
 const express = require("express");
+const D = require("../services/delegation");
 const db = require("../db");
 const { requireAuth, requireRole } = require("../middleware/auth");
 const asyncHandler = require("../middleware/asyncHandler");
@@ -127,10 +128,12 @@ async function decorate(rows) {
   const steps = await db
     .prepare(
       `SELECT st.submission_id, st.step_no, st.step_key, st.approver_groups, st.status, st.decided_at, st.note,
-              COALESCE(NULLIF(TRIM(COALESCE(de.first_name, '') || ' ' || COALESCE(de.last_name, '')), ''), du.email) AS decided_by_name
+              COALESCE(NULLIF(TRIM(COALESCE(de.first_name, '') || ' ' || COALESCE(de.last_name, '')), ''), du.email) AS decided_by_name,
+              ob.first_name || ' ' || ob.last_name AS on_behalf_of_name
          FROM dtr_steps st
          LEFT JOIN users du ON du.id = st.decided_by
          LEFT JOIN employees de ON de.id = du.employee_id
+         LEFT JOIN employees ob ON ob.id = st.on_behalf_of
         WHERE st.submission_id = ANY(?::int[])
         ORDER BY st.submission_id, st.step_no`
     )
@@ -524,12 +527,12 @@ router.post(
 // (an admin can act at any step).
 const INBOX_FROM = `FROM dtr_submissions s
   LEFT JOIN dtr_steps cs ON cs.submission_id = s.id AND cs.step_no = s.current_step`;
-const INBOX_VISIBLE = `(?::boolean OR s.send_to && ?::text[] OR ('manager' = ANY(s.send_to) AND s.route_manager_id = ?))
+const INBOX_VISIBLE = `(?::boolean OR s.send_to && ?::text[] OR ('manager' = ANY(s.send_to) AND s.route_manager_id = ANY(?::int[])))
   AND COALESCE(s.employee_id, -1) <> ? AND COALESCE(s.submitted_by, -1) <> ?`;
-const INBOX_ACTIONABLE = `s.status = 'pending' AND (?::boolean OR (cs.step_key = 'manager' AND s.route_manager_id = ?)
+const INBOX_ACTIONABLE = `s.status = 'pending' AND (?::boolean OR (cs.step_key = 'manager' AND s.route_manager_id = ANY(?::int[]))
   OR (cs.step_key = 'final' AND cs.approver_groups && ?::text[]))`;
-const visibleParams = (ctx, user) => [ctx.all, ctx.groups, ctx.employeeId ?? -1, ctx.employeeId ?? -1, user.id];
-const actionableParams = (ctx) => [ctx.all, ctx.employeeId ?? -1, ctx.groups];
+const visibleParams = (ctx, user) => [ctx.all, ctx.groups, ctx.managerIds || [], ctx.employeeId ?? -1, user.id];
+const actionableParams = (ctx) => [ctx.all, ctx.managerIds || [], ctx.groups];
 
 async function waitingCount(ctx, user) {
   const r = await db
@@ -720,8 +723,10 @@ router.put(
         );
       if (moved.changes === 0) return false;
       await db
-        .prepare("UPDATE dtr_steps SET status = ?, decided_by = ?, decided_at = ?, note = ? WHERE submission_id = ? AND step_no = ?")
-        .run(decision, req.user.id, at, note || null, found.row.id, step.step_no);
+        .prepare("UPDATE dtr_steps SET status = ?, decided_by = ?, decided_at = ?, note = ?, on_behalf_of = ? WHERE submission_id = ? AND step_no = ?")
+        .run(decision, req.user.id, at, note || null,
+          step.step_key === "manager" ? D.onBehalfOf({ routeManagerId: found.row.route_manager_id, signerEmployeeId: req.user.employee_id, actsForIds: found.ctx?.actsFor || (await D.actsFor(req.user.employee_id)) }) : null,
+          found.row.id, step.step_no);
       if (decision === "approved" && next) {
         await db.prepare("UPDATE dtr_steps SET status = 'pending' WHERE submission_id = ? AND step_no = ?").run(found.row.id, next.step_no);
       }

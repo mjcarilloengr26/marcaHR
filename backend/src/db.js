@@ -2207,7 +2207,8 @@ function runMigrations() {
       .then(() => backfillPaidInvoiceReceipts())
       .then(() => ensurePayments())
       .then(() => ensureCommission())
-      .then(() => ensurePettyCash());
+      .then(() => ensurePettyCash())
+      .then(() => ensureApprovals());
 }
 
 // Payments: request for payment (RFP) -> approval route -> disbursement
@@ -2339,6 +2340,48 @@ async function ensurePettyCash() {
       ALTER TABLE payment_requests ADD CONSTRAINT payment_requests_source_check
         CHECK (source IN ('manual','cash_advance','expense_report','petty_cash'));
     END $$;`);
+}
+
+// Approval delegation and overdue-approval reminders.
+//
+//   approval_delegations  "while I am away, X approves for me", from starts_on
+//                         to ends_on inclusive (app timezone). Covers the steps
+//                         that wait on one named person: the manager step of a
+//                         payment request and of a DTR. Cancelled, never deleted.
+//   approval_settings     one row: whether the morning reminder goes out, after
+//                         how many days an approval counts as overdue, and when
+//                         Admins are copied.
+//   on_behalf_of          on a signed step: the manager the delegate signed for.
+async function ensureApprovals() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS approval_delegations (
+      id SERIAL PRIMARY KEY,
+      employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+      delegate_employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+      starts_on TEXT NOT NULL,
+      ends_on TEXT NOT NULL,
+      note TEXT,
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),
+      cancelled_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      cancelled_at TEXT,
+      CHECK (employee_id <> delegate_employee_id),
+      CHECK (ends_on >= starts_on)
+    )`);
+  await pool.query("CREATE INDEX IF NOT EXISTS idx_approval_delegations_delegate ON approval_delegations(delegate_employee_id) WHERE cancelled_at IS NULL");
+  await pool.query("CREATE INDEX IF NOT EXISTS idx_approval_delegations_employee ON approval_delegations(employee_id) WHERE cancelled_at IS NULL");
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS approval_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      remind_enabled BOOLEAN NOT NULL DEFAULT true,
+      remind_after_days INTEGER NOT NULL DEFAULT 2 CHECK (remind_after_days BETWEEN 1 AND 60),
+      escalate_after_days INTEGER NOT NULL DEFAULT 5 CHECK (escalate_after_days BETWEEN 1 AND 90),
+      updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      updated_at TEXT
+    )`);
+  await pool.query("INSERT INTO approval_settings (id) VALUES (1) ON CONFLICT DO NOTHING");
+  await pool.query("ALTER TABLE payment_request_steps ADD COLUMN IF NOT EXISTS on_behalf_of INTEGER REFERENCES employees(id) ON DELETE SET NULL");
+  await pool.query("ALTER TABLE dtr_steps ADD COLUMN IF NOT EXISTS on_behalf_of INTEGER REFERENCES employees(id) ON DELETE SET NULL");
 }
 
 async function ensureCommission() {
