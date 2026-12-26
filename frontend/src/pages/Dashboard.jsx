@@ -9,7 +9,7 @@ import CardHead from "../components/CardHead";
 import { MyAppraisalCard, fmtScore } from "../components/Appraisal";
 import { JobDescriptionButton } from "../components/JobDescription";
 import AwardBadges from "../components/AwardBadges";
-import WaitingForMeButton from "../components/WaitingForMeButton";
+import WaitingForMeTile, { WaitingForMeButton, useWaitingForMe, mergedInTiles } from "../components/WaitingForMeButton";
 
 export default function Dashboard() {
   const { money } = useAppSettings();
@@ -18,6 +18,10 @@ export default function Dashboard() {
   const [error, setError] = useState("");
   // The performance review rating, shared by the tile and the card below it.
   const [apr, setApr] = useState(undefined);
+  // What waits for this person's approval (null while loading or if they approve nothing).
+  const waiting = useWaitingForMe();
+  // Admin, HR and Finance: a tile among the figures. Managers: a header button.
+  const asTile = Boolean(waiting) && mergedInTiles(waiting, user.role);
 
   useEffect(() => {
     api
@@ -39,15 +43,16 @@ export default function Dashboard() {
           {user.employee_id && <AwardBadges employeeId={user.employee_id} />}
         </div>
         <div className="page-header-actions">
-          <WaitingForMeButton />
+          {!asTile && <WaitingForMeButton data={waiting} />}
           {user.employee_id && <JobDescriptionButton mine />}
         </div>
       </div>
 
       {user.role === "employee" ? (
         <div className="stack">
-        <div className="grid grid-3 tiles">
-          <StatTile icon="calendar" tone="amber" value={stats.pendingLeave} label="Pending leave requests" />
+        <div className={`grid ${asTile ? "grid-4" : "grid-3"} tiles`}>
+          {asTile && <WaitingForMeTile data={waiting} />}
+          <StatTile icon="calendar" tone="amber" value={stats.pendingLeave} label={asTile ? "My pending leave requests" : "Pending leave requests"} />
           <StatTile
             icon="clock"
             tone="teal"
@@ -69,7 +74,11 @@ export default function Dashboard() {
           <div className="grid grid-4 tiles">
             <StatTile icon="users" tone="blue" value={stats.totalEmployees} label="Active employees" />
             <StatTile icon="building" tone="violet" value={stats.totalDepartments} label="Departments" />
-            <StatTile icon="calendar" tone="amber" value={stats.pendingLeaveRequests} label="Pending leave requests" />
+            {waiting ? (
+              <WaitingForMeTile data={waiting} />
+            ) : (
+              <StatTile icon="calendar" tone="amber" value={stats.pendingLeaveRequests} label="Pending leave requests" />
+            )}
             <StatTile icon="userCheck" tone="green" value={stats.presentToday} label="Present today" />
           </div>
 

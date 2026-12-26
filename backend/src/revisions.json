@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-26T15:31:47.447Z",
-   "subject": "M5: in-app notification center\n\n- Bell in the top bar with unread count; latest messages, mark all read, see all\n- Every app e-mail to someone with a login is also filed in the app (mailer -> services/inbox.js), kind and page worked out from the subject; payment requests open the request itself\n- Notifications page: all/unread, filter by topic, full message, open, mark unread, older pages\n- Each person sees only their own; read ones cleared after 90 days, all after a year\n- Customer invoice e-mails stay out; e-mail never waits on the in-app copy\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-26T15:51:10.065Z",
+   "subject": "Overview: merge Waiting for me and Pending leave requests for Admin, HR and Finance\n\n- Admin/HR: the company-wide Pending leave requests tile becomes a clickable Waiting for me tile (opens Approvals; up to three kinds listed, red when overdue)\n- Finance: the same tile instead of the header button; their own leave tile reads My pending leave requests\n- Managers and employees unchanged (header button, Pending leave requests tile)\n- /api/approvals/count adds by_type\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "b697c0c",
+   "date": "2026-12-26T23:31:48+08:00",
+   "subject": "M5: in-app notification center"
   },
   {
    "commit": "18be050",

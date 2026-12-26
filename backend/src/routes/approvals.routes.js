@@ -42,7 +42,15 @@ router.get(
   asyncHandler(async (req, res) => {
     const items = await A.waitingFor(req.user);
     const { remind_after_days } = await A.settings();
-    res.json({ count: items.length, overdue: items.filter((x) => x.days >= remind_after_days).length, ...(await A.approverOf(req.user)) });
+    // What is inside, for the Overview tile: "2 leave · 3 payment requests".
+    const by = new Map();
+    for (const x of items) by.set(x.type, { type: x.type, label: x.type_label, n: (by.get(x.type)?.n || 0) + 1 });
+    res.json({
+      count: items.length,
+      overdue: items.filter((x) => x.days >= remind_after_days).length,
+      by_type: [...by.values()].sort((p, q) => q.n - p.n),
+      ...(await A.approverOf(req.user)),
+    });
   })
 );
 
