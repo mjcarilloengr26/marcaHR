@@ -94,7 +94,7 @@ async function sendInvoiceEmail(invoiceId, { sentByName, sentByEmail } = {}) {
   // otherwise have their reply bounce straight back at them.
   const replyTo = (data.branding?.company_email || "").trim() || undefined;
 
-  await sendMail({ to, subject, text, replyTo, attachments: [{ filename, content: pdf }] });
+  await sendMail({ to, subject, text, replyTo, attachments: [{ filename, content: pdf }], inApp: false });
 
   // The internal copy: proof it went, to the people who would have to answer
   // for it. Sent as its own message rather than by copying the customer's,

@@ -2208,7 +2208,8 @@ function runMigrations() {
       .then(() => ensurePayments())
       .then(() => ensureCommission())
       .then(() => ensurePettyCash())
-      .then(() => ensureApprovals());
+      .then(() => ensureApprovals())
+      .then(() => ensureInbox());
 }
 
 // Payments: request for payment (RFP) -> approval route -> disbursement
@@ -2352,6 +2353,28 @@ async function ensurePettyCash() {
 //                         how many days an approval counts as overdue, and when
 //                         Admins are copied.
 //   on_behalf_of          on a signed step: the manager the delegate signed for.
+// In-app notifications (the bell). One row per person per message: every
+// e-mail the app sends to someone with a login is also kept here, so it can be
+// read in the app even when e-mail is off or lands in spam.
+//   kind   what it is about (payment, leave, dtr…), for the icon and filter
+//   link   the page it opens, inside the app
+async function ensureInbox() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS user_notifications (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL DEFAULT 'general',
+      title TEXT NOT NULL,
+      body TEXT,
+      link TEXT,
+      created_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),
+      read_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_user_notifications_user ON user_notifications (user_id, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_user_notifications_unread ON user_notifications (user_id) WHERE read_at IS NULL;
+  `);
+}
+
 async function ensureApprovals() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS approval_delegations (

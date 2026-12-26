@@ -88,7 +88,22 @@ async function sendOne(recipient, subject, text, html, attachments, replyTo) {
 // Returns what actually happened — { sent, failed, skipped } — for the callers
 // that report it. Before, a button could only assume success: the business
 // review's "send a test email" said "sent" even when Resend had refused it.
-async function sendMail({ to, subject, text, html, attachments, replyTo }) {
+//
+// Each message is also filed in the app's notification bell for any recipient
+// who has a login (services/inbox.js), whatever happens to the e-mail itself.
+// inApp: false keeps a message out of it (mail meant for outsiders); kind and
+// link override what the bell works out from the subject.
+async function sendMail({ inApp = true, kind, link, ...mail }) {
+  const recipients = Array.isArray(mail.to) ? mail.to.filter(Boolean) : [mail.to].filter(Boolean);
+  // Filed alongside the e-mail, not before it, so the e-mail is never held up;
+  // waited for at the end so a short-lived job does not exit first. deliver never throws.
+  const filed = inApp !== false && recipients.length ? require("./services/inbox").deliver({ to: recipients, subject: mail.subject, text: mail.text, kind, link }) : null;
+  const out = await sendEmail(mail);
+  await filed;
+  return out;
+}
+
+async function sendEmail({ to, subject, text, html, attachments, replyTo }) {
   const recipients = Array.isArray(to) ? to.filter(Boolean) : [to].filter(Boolean);
   const none = { sent: [], failed: [], skipped: false };
   if (recipients.length === 0) return none;

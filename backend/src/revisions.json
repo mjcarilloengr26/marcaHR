@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-26T13:34:58.804Z",
-   "subject": "M4: approval delegation and overdue-approval reminders\n\n- Approvals page: Away card to set who approves for you (dates, note; HR/Admin can set it for anyone), end early, stand-in e-mailed\n- HR/Admin see every current stand-in; Admin sets the reminder (on/off, remind after N days, tell Admins after M days)\n- Stand-in signs the manager step of payment requests and DTRs; stamps read 'Hana Ramos for Mara Cruz'\n- A pending manager step names who can approve while the manager is away\n- Daily 8:00 overdue reminder to each approver, escalation list to Admins; once a day, audit-logged\n- Approvals in the menu\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-26T15:31:47.447Z",
+   "subject": "M5: in-app notification center\n\n- Bell in the top bar with unread count; latest messages, mark all read, see all\n- Every app e-mail to someone with a login is also filed in the app (mailer -> services/inbox.js), kind and page worked out from the subject; payment requests open the request itself\n- Notifications page: all/unread, filter by topic, full message, open, mark unread, older pages\n- Each person sees only their own; read ones cleared after 90 days, all after a year\n- Customer invoice e-mails stay out; e-mail never waits on the in-app copy\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "18be050",
+   "date": "2026-12-26T21:34:59+08:00",
+   "subject": "M4: approval delegation and overdue-approval reminders"
   },
   {
    "commit": "1913a6d",

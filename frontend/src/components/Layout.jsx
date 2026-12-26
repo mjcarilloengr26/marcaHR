@@ -8,6 +8,7 @@ import ThemeToggle from "./ThemeToggle";
 import TextSizePicker from "./TextSizePicker";
 import ClockZonePicker, { readClockZonePref, resolveClockZone } from "./ClockZonePicker";
 import BirthdayCard from "./BirthdayCard";
+import NotificationBell from "./NotificationBell";
 import { setFavicon } from "../utils/favicon";
 import { useStackTableLabels } from "./stackTables";
 import { GUIDE_START } from "./QuickGuide";
@@ -386,6 +387,7 @@ export default function Layout({ children }) {
           <TopbarClock />
           <TopbarRate />
           <div className="user-info">
+            <NotificationBell />
             <TextSizePicker className="text-size-picker-top" />
             <ThemeToggle />
             {employee?.photo ? (

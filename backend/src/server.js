@@ -11,6 +11,7 @@ const { scheduleSelfieCleanup } = require("./services/selfieCleanup");
 const { scheduleDtrCleanup } = require("./services/dtr");
 const { schedulePdcReminder } = require("./services/pdcReminder");
 const { scheduleApprovalReminder } = require("./services/approvalReminder");
+const { scheduleInboxPrune } = require("./services/inbox");
 const { firstRunSetup } = require("./firstRun");
 
 const authRoutes = require("./routes/auth.routes");
@@ -137,6 +138,7 @@ app.use("/api/sales", salesRoutes);
 // Sales commission: Admin summary and rates; each salesperson's own figure at /mine.
 app.use("/api/commission", require("./routes/commission.routes"));
 app.use("/api/approvals", require("./routes/approvals.routes"));
+app.use("/api/notifications", require("./routes/notifications.routes"));
 app.use("/api/work-orders", workOrdersRoutes);
 app.use("/api/customers", require("./routes/customers.routes"));
 app.use("/api/billing-schedules", require("./routes/billingschedules.routes"));
@@ -208,6 +210,7 @@ async function start() {
   scheduleBirthdayEmails();
   schedulePdcReminder();
   scheduleApprovalReminder();
+  scheduleInboxPrune();
 }
 
 // Render's free plan stops the instance after ~15 minutes with no inbound
