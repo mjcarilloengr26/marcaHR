@@ -1250,8 +1250,9 @@ router.get(
 
     const requests = await db
       .prepare(
-        `SELECT r.*, ${NAME("re", "ru")} AS filed_by, po.po_number, s.name AS supplier_record
+        `SELECT r.*, ${NAME("re", "ru")} AS filed_by, po.po_number, s.name AS supplier_record, sb.bill_no
            FROM payment_requests r
+           LEFT JOIN supplier_bills sb ON sb.id = r.supplier_bill_id
            LEFT JOIN users ru ON ru.id = r.requested_by LEFT JOIN employees re ON re.id = ru.employee_id
            LEFT JOIN purchase_orders po ON po.id = r.purchase_order_id
            LEFT JOIN suppliers s ON s.id = r.payee_supplier_id
@@ -1338,6 +1339,12 @@ router.get(
       )
       .all();
 
+    const AP = require("../services/apBills");
+    const EWT = require("../services/ewt");
+    const apAging = await AP.aging();
+    const apBills = (await AP.list({ status: "all" })).bills.filter((b) => (b.bill_date >= start && b.bill_date <= end) || (b.status === "open" && b.balance > 0.005));
+    const ewtLines = await EWT.linesBetween(start, end);
+
     const workbook = new ExcelJS.Workbook();
     workbook.creator = await companyName();
     workbook.created = new Date();
@@ -1383,6 +1390,10 @@ router.get(
         { item: `  due within ${pdc.remind_days} days`, count: pdc.counts.due_soon, amount: num(pdc.counts.due_soon_amount) },
         { item: "  dated, not yet cleared", count: pdc.counts.matured, amount: num(pdc.counts.matured_amount) },
         { item: "Bank accounts below the low-balance alert (today)", count: (await P.bankBalances()).filter((b) => b.active && b.low).length },
+        { item: `Supplier bills owed (as of ${apAging.as_of})`, count: apAging.totals.bills, amount: apAging.totals.total },
+        { item: "  overdue", count: apAging.overdue.count, amount: apAging.overdue.amount },
+        { item: "  due within 7 days", count: apAging.due_this_week.count, amount: apAging.due_this_week.amount },
+        { item: "Tax withheld on payments in the period", count: ewtLines.length, amount: sum(ewtLines, "ewt_amount") },
       ]
     );
 
@@ -1402,6 +1413,10 @@ router.get(
         { header: "For", key: "purpose", width: 34 },
         { header: "Cost center", key: "cost_center", width: 16 },
         { header: "Amount", key: "amount", width: 15, money: true },
+        { header: "Tax code (ATC)", key: "ewt_atc", width: 10 },
+        { header: "Tax withheld", key: "ewt_amount", width: 13, money: true },
+        { header: "Net paid out", key: "net_amount", width: 15, money: true },
+        { header: "Supplier bill", key: "bill_no", width: 16 },
         { header: "Status", key: "status", width: 18 },
         { header: "Manager approved by", key: "mgr_by", width: 22 },
         { header: "Manager approved at (UTC)", key: "mgr_at", width: 19 },
@@ -1429,6 +1444,9 @@ router.get(
           category: P.CATEGORY_LABEL[r.category] || r.category,
           amount: num(r.amount),
           invoice_amount: num(r.invoice_amount),
+          ewt_amount: Number(r.ewt_amount) ? num(r.ewt_amount) : null,
+          net_amount: num(Number(r.amount) - Number(r.ewt_amount || 0)),
+          bill_no: r.bill_no || null,
           status: STATUS[r.status] || r.status,
           mgr_by, mgr_at, fin_by, fin_at, adm_by, adm_at,
           note: r.cancel_reason || r.decision_note || null,
@@ -1648,6 +1666,58 @@ router.get(
           book_balance: num(r.book_balance), adjusted, difference: num(adjusted - Number(r.book_balance)), attached: r.has_statement ? "Yes" : "No",
         };
       })
+    );
+
+    const BILL_STATE = { open: "Open", overdue: "Overdue", requested: "Payment requested", part_paid: "Part paid", paid: "Paid", cancelled: "Cancelled" };
+    addSheet(
+      "Supplier Bills",
+      [
+        { header: "Supplier", key: "supplier_name", width: 28 },
+        { header: "Supplier TIN", key: "supplier_tin", width: 16 },
+        { header: "Bill no.", key: "bill_no", width: 16 },
+        { header: "Bill date", key: "bill_date", width: 12 },
+        { header: "Due date", key: "due_date", width: 12 },
+        { header: "Amount", key: "amount", width: 15, money: true },
+        { header: "Requested (not yet paid)", key: "requested", width: 16, money: true },
+        { header: "Paid", key: "paid", width: 15, money: true },
+        { header: "Balance owed", key: "balance", width: 15, money: true },
+        { header: "Days overdue", key: "days_overdue", width: 10 },
+        { header: "Status", key: "state", width: 16 },
+        { header: "PO no.", key: "po_number", width: 14 },
+        { header: "Cost center", key: "cost_center", width: 16 },
+        { header: "For", key: "description", width: 30 },
+        { header: "Recorded by", key: "created_by_name", width: 22 },
+        { header: "Cancel reason", key: "cancel_reason", width: 24 },
+      ],
+      apBills.map((b) => ({ ...b, state: BILL_STATE[b.state] || b.state, days_overdue: b.days_overdue || null }))
+    );
+    addSheet(
+      `AP Aging ${apAging.as_of}`,
+      [
+        { header: "Supplier", key: "name", width: 30 },
+        { header: "Bills", key: "bills", width: 8 },
+        ...apAging.buckets.map((x) => ({ header: x.label, key: x.key, width: 16, money: true })),
+        { header: "Total owed", key: "total", width: 16, money: true },
+      ],
+      [...apAging.suppliers, { name: "Total", bills: apAging.totals.bills, ...Object.fromEntries(apAging.buckets.map((x) => [x.key, apAging.totals[x.key]])), total: apAging.totals.total }]
+    );
+    addSheet(
+      "Withholding Tax",
+      [
+        { header: "Paid on", key: "paid_on", width: 12 },
+        { header: "Voucher", key: "voucher_no", width: 15 },
+        { header: "RFP", key: "reference", width: 15 },
+        { header: "Payee", key: "payee_name", width: 28 },
+        { header: "Payee TIN", key: "tin", width: 16 },
+        { header: "Payee address", key: "address", width: 30 },
+        { header: "ATC", key: "ewt_atc", width: 9 },
+        { header: "Nature of payment", key: "atc_description", width: 34 },
+        { header: "Rate %", key: "ewt_rate", width: 8 },
+        { header: "Gross amount", key: "amount", width: 15, money: true },
+        { header: "Amount subject to tax", key: "ewt_base", width: 16, money: true },
+        { header: "Tax withheld", key: "ewt_amount", width: 14, money: true },
+      ],
+      ewtLines
     );
 
     await logRequestEvent(req, "export_excel", { entityType: "report", details: { report: "payments", period_type, period_year, period_index } });

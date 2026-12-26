@@ -2490,6 +2490,86 @@ async function ensurePayments() {
   await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS suppliers_name_key ON suppliers (lower(btrim(name)))");
   await pool.query("ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS payee_supplier_id INTEGER REFERENCES suppliers(id) ON DELETE SET NULL");
   await pool.query("CREATE INDEX IF NOT EXISTS payment_requests_po_idx ON payment_requests (purchase_order_id) WHERE purchase_order_id IS NOT NULL");
+
+  // Expanded withholding tax on a supplier payment. The request keeps the
+  // gross amount (what the invoice says); the tax is worked out on the base
+  // (the amount without VAT when the supplier is VAT-registered) and the
+  // check or transfer goes out for the net. The tax is remitted to the BIR
+  // and the supplier is given form 2307 for it.
+  await pool.query("ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS ewt_atc TEXT");
+  await pool.query("ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS ewt_rate NUMERIC(6,3)");
+  await pool.query("ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS ewt_vat BOOLEAN NOT NULL DEFAULT false");
+  await pool.query("ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS ewt_base NUMERIC(14,2)");
+  await pool.query("ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS ewt_amount NUMERIC(14,2) NOT NULL DEFAULT 0");
+  // The tax codes (ATC) Finance picks from, with their rates. Seeded with the
+  // common ones; Finance keeps the list in step with the BIR's current rates.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS ewt_codes (
+      atc TEXT PRIMARY KEY,
+      description TEXT NOT NULL,
+      rate NUMERIC(6,3) NOT NULL CHECK (rate > 0 AND rate < 100),
+      active BOOLEAN NOT NULL DEFAULT true,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      updated_at TEXT
+    )`);
+  const { rows: ewtCount } = await pool.query("SELECT COUNT(*)::int AS n FROM ewt_codes");
+  if (ewtCount[0].n === 0) {
+    const seed = [
+      ["WC158", "Goods — corporate supplier (top withholding agent)", 1],
+      ["WI158", "Goods — individual supplier (top withholding agent)", 1],
+      ["WC160", "Services — corporate supplier (top withholding agent)", 2],
+      ["WI160", "Services — individual supplier (top withholding agent)", 2],
+      ["WC120", "Contractors and subcontractors — corporate", 2],
+      ["WI120", "Contractors and subcontractors — individual", 2],
+      ["WC100", "Rental of property — corporate lessor", 5],
+      ["WI100", "Rental of property — individual lessor", 5],
+      ["WC010", "Professional fees — corporate, gross income ₱720,000 or less", 10],
+      ["WC011", "Professional fees — corporate, gross income over ₱720,000", 15],
+      ["WI010", "Professional fees — individual, gross income ₱3M or less", 5],
+      ["WI011", "Professional fees — individual, gross income over ₱3M", 10],
+    ];
+    for (let i = 0; i < seed.length; i++) {
+      await pool.query("INSERT INTO ewt_codes (atc, description, rate, sort_order) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING", [...seed[i], i + 1]);
+    }
+  }
+
+  // Accounts payable: a supplier's bill, recorded when it arrives so what the
+  // company owes is known before anyone files a payment for it. Paid through
+  // payment requests linked to it (one or several, part payments allowed);
+  // what is left is the bill's balance, aged by its due date.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS supplier_bills (
+      id SERIAL PRIMARY KEY,
+      supplier_id INTEGER NOT NULL REFERENCES suppliers(id) ON DELETE RESTRICT,
+      bill_no TEXT NOT NULL,
+      bill_date TEXT NOT NULL,
+      due_date TEXT NOT NULL,
+      amount NUMERIC(14,2) NOT NULL CHECK (amount > 0),
+      description TEXT,
+      purchase_order_id INTEGER REFERENCES purchase_orders(id) ON DELETE SET NULL,
+      cost_center TEXT,
+      status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','cancelled')),
+      file_name TEXT,
+      file_mime TEXT,
+      file_data TEXT,
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),
+      updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      updated_at TEXT,
+      cancelled_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      cancelled_at TEXT,
+      cancel_reason TEXT
+    )`);
+  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS uq_supplier_bills_no ON supplier_bills (supplier_id, lower(btrim(bill_no))) WHERE status <> 'cancelled'");
+  await pool.query("CREATE INDEX IF NOT EXISTS supplier_bills_due_idx ON supplier_bills (due_date) WHERE status = 'open'");
+  await pool.query("ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS supplier_bill_id INTEGER REFERENCES supplier_bills(id) ON DELETE SET NULL");
+  await pool.query("CREATE INDEX IF NOT EXISTS payment_requests_bill_idx ON payment_requests (supplier_bill_id) WHERE supplier_bill_id IS NOT NULL");
+
+  // Budget check on payment requests against the cost centre's budget for
+  // the year: off, warn (shown to the requester and every approver), or
+  // block (refused when it would go over).
+  await pool.query("ALTER TABLE payment_settings ADD COLUMN IF NOT EXISTS budget_check TEXT NOT NULL DEFAULT 'warn'");
 }
 
 // Annual appraisals — see routes/appraisals.routes.js for the flow and

@@ -4,6 +4,7 @@ const { pdcMonitor, emailPdcReminder, emailLowBalanceReminder } = require("./pay
 
 const ACTION = "pdc_reminder";
 const LOW_ACTION = "bank_low_balance_reminder";
+const BILLS_ACTION = "supplier_bills_due_reminder";
 
 // The hour, in the app's own timezone, the post-dated check reminder goes out:
 // at the start of the day, so there is time to fund the account.
@@ -57,6 +58,23 @@ async function runLowBalanceReminder({ force = false } = {}) {
   return { listed, localDate: date };
 }
 
+// Supplier bills overdue or due within the week with no payment asked for.
+async function runBillsDueReminder({ force = false } = {}) {
+  const { date, hour } = await localParts();
+  if (!force) {
+    if (hour < SEND_HOUR) return { skipped: "before the send hour" };
+    if (await alreadyRanToday(date, BILLS_ACTION)) return { skipped: "already ran today" };
+  }
+  const listed = await require("./apBills").emailDueReminder(7);
+  await db
+    .prepare(
+      `INSERT INTO audit_logs (user_id, user_email, action, entity_type, entity_id, details, ip_address)
+       VALUES (NULL, 'system', ?, 'supplier_bills', NULL, ?, NULL)`
+    )
+    .run(BILLS_ACTION, JSON.stringify({ localDate: date, listed }));
+  return { listed, localDate: date };
+}
+
 // Checked every 15 minutes so the send hour is found again after a restart.
 function schedulePdcReminder() {
   if (process.env.PDC_REMIND_ENABLED === "false") {
@@ -71,9 +89,12 @@ function schedulePdcReminder() {
     runLowBalanceReminder()
       .then((r) => r && r.listed && console.log(`Low bank balance reminder sent for ${r.listed} accounts`))
       .catch((err) => console.error("Low bank balance reminder failed:", err.message));
+    runBillsDueReminder()
+      .then((r) => r && r.listed && console.log(`Supplier bills reminder sent for ${r.listed} bills`))
+      .catch((err) => console.error("Supplier bills reminder failed:", err.message));
   };
   tick();
   setInterval(tick, 15 * 60 * 1000).unref();
 }
 
-module.exports = { runPdcReminder, runLowBalanceReminder, schedulePdcReminder, ACTION, LOW_ACTION };
+module.exports = { runPdcReminder, runLowBalanceReminder, runBillsDueReminder, schedulePdcReminder, ACTION, LOW_ACTION, BILLS_ACTION };

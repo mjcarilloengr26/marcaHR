@@ -3278,6 +3278,10 @@ p[data-bad="1"] { color: var(--danger); }
 .pay-ok { color: var(--success, #2e9d5b); }
 .pay-alert { padding: 10px 14px; border-radius: 10px; margin: 0 0 12px; font-size: calc(14px * var(--font-scale)); }
 .pay-alert-warn { background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.45); color: var(--text); }
+.pay-alert-info { background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.35); color: var(--text); }
+.pay-ewt h3 { margin: 0 0 8px; font-size: calc(15px * var(--font-scale)); }
+.pay-aging { margin: 4px 0 12px; }
+.pay-aging summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .pay-pdc-hint { color: #d97706; }
 .pay-row[data-pdc="matured"] td:first-child, .pay-row[data-pdc="due_today"] td:first-child { box-shadow: inset 3px 0 0 #dc2626; }
 .pay-row[data-pdc="due_soon"] td:first-child { box-shadow: inset 3px 0 0 #f59e0b; }

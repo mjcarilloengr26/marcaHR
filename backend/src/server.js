@@ -117,6 +117,8 @@ app.use("/api/users", usersRoutes);
 app.use("/api/board", boardRoutes);
 app.use("/api/expenses", expensesRoutes);
 app.use("/api/cash-advances", require("./routes/cashadvances.routes"));
+// Before payments.routes.js: its "/:id" would take "/bills" for a request id.
+app.use("/api/payments", require("./routes/apBills.routes"));
 app.use("/api/payments", require("./routes/payments.routes"));
 app.use("/api/payments", require("./routes/bankRecon.routes"));
 app.use("/api/cost-centers", require("./routes/costcenters.routes"));

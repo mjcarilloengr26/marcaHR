@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-26T06:59:15.366Z",
-   "subject": "Bank reconciliation against the statement, with bank CSV import\n\n- Reconcile each bank account to its statement: tick cleared items, see\n  deposits in transit and outstanding checks, finish only at zero difference\n- Finishing marks released checks cleared and locks reconciled items\n  (no void, no change to the balance forwarded); latest can be reopened\n- Import the bank's CSV: columns detected (or chosen), matches ticked by\n  check number, reference, or amount and date; unmatched bank lines can be\n  added to the ledger in one step; suggests the statement ending balance\n- Statement file attached; audit-logged; Excel sheet Bank Reconciliations\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-26T07:51:38.250Z",
+   "subject": "Payments M2: supplier bills and AP aging, withholding tax with BIR 2307, budget check on payment requests\n\n- Supplier bills: record, edit, cancel, scan; aging by supplier; request payment from a bill (whole or in parts); daily due-bill e-mail\n- Withholding tax (EWT): tax codes (editable), tax on requests, payments go out net, quarterly summary and 2307 PDF per payee\n- Budget check (warn/block/off, Admin): cost-centre budget vs expenses plus payment requests\n- Excel: Supplier Bills, AP Aging and Withholding Tax sheets; net paid out on requests\n- Settings: note on untracked bank accounts\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "b8e5ac5",
+   "date": "2026-12-26T14:59:16+08:00",
+   "subject": "Bank reconciliation against the statement, with bank CSV import"
   },
   {
    "commit": "06b51fe",

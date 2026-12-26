@@ -4,6 +4,9 @@ const { requireAuth } = require("../middleware/auth");
 const asyncHandler = require("../middleware/asyncHandler");
 const { logRequestEvent } = require("../services/auditLog");
 const P = require("../services/payments");
+const E = require("../services/ewt");
+const AP = require("../services/apBills");
+const { budgetCheck } = require("../services/costCenterSpend");
 
 // Payments — request for payment (RFP) -> approval route -> check issuance.
 // See services/payments.js for the rules.
@@ -30,6 +33,7 @@ const P = require("../services/payments");
 //   GET    /api/payments/:id                     one request: route, documents, payments
 //   PUT    /api/payments/:id                     fix a returned request and send it again
 //   PUT    /api/payments/:id/decision            approve or return the current step
+//   PUT    /api/payments/:id/withholding         set or change the withholding tax before it is paid (Finance, Admin)
 //   POST   /api/payments/:id/cancel              withdraw / cancel
 //   POST   /api/payments/:id/files               add supporting documents or proof of payment
 //   GET    /api/payments/:id/files/:fileId       one document
@@ -49,6 +53,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const LIST_COLUMNS = `r.id, r.reference, r.category, r.payee, r.payee_employee_id, r.payee_supplier_id, psu.name AS payee_supplier_name, r.payee_tin, r.payee_address, r.purpose, r.amount,
   r.invoice_ref, r.invoice_date, r.invoice_amount, r.due_date, r.cost_center, r.preferred_method, r.purchase_order_id, r.cash_advance_id, r.expense_report_id,
+  r.ewt_atc, r.ewt_rate, r.ewt_vat, r.ewt_base, r.ewt_amount, (r.amount - r.ewt_amount) AS net_amount, r.supplier_bill_id, sb.bill_no AS supplier_bill_no,
   r.source, r.requested_by, r.requester_employee_id, r.route_manager_id, r.status, r.current_step, r.submitted_at,
   r.decided_at, r.decision_note, r.cancelled_at, r.cancel_reason, r.paid_at, r.created_at,
   ${P.NAME_SQL("re", "ru")} AS requested_by_name,
@@ -68,6 +73,7 @@ const LIST_FROM = `FROM payment_requests r
   LEFT JOIN employees ce ON ce.id = cu.employee_id
   LEFT JOIN purchase_orders po ON po.id = r.purchase_order_id
   LEFT JOIN suppliers psu ON psu.id = r.payee_supplier_id
+  LEFT JOIN supplier_bills sb ON sb.id = r.supplier_bill_id
   LEFT JOIN cash_advances ca ON ca.id = r.cash_advance_id
   LEFT JOIN expense_reports er ON er.id = r.expense_report_id`;
 
@@ -228,6 +234,25 @@ async function ensureSupplier(fields, req, userId) {
 async function checkFields(body, ctx, exceptId = 0) {
   const category = String(body.category || "");
   if (!P.CATEGORY_LABEL[category] || category === "cash_advance") return { error: "Choose what the payment is for" };
+  // Filed against a supplier bill: the bill decides the supplier, the invoice
+  // number, date and amount; due date, PO and cost centre default to the bill's.
+  let bill = null;
+  if (body.supplier_bill_id) {
+    if (!["supplier", "bill"].includes(category)) return { error: "A supplier bill is paid as a supplier or bill payment" };
+    const fb = await AP.forRequest(body.supplier_bill_id, exceptId);
+    if (fb.error) return { error: fb.error };
+    bill = fb.bill;
+    body = {
+      ...body,
+      payee_supplier_id: bill.supplier_id,
+      invoice_ref: bill.bill_no,
+      invoice_date: bill.bill_date,
+      invoice_amount: String(bill.amount),
+      due_date: body.due_date || bill.due_date,
+      purchase_order_id: body.purchase_order_id || bill.purchase_order_id || null,
+      cost_center: body.cost_center || bill.cost_center || "",
+    };
+  }
   let payee = clean(body.payee, 160);
   let payeeTin = clean(body.payee_tin, 40);
   let payeeAddress = clean(body.payee_address, 300);
@@ -252,6 +277,21 @@ async function checkFields(body, ctx, exceptId = 0) {
   const method = String(body.preferred_method || "").trim();
   if (method && !P.METHOD_LABEL[method]) return { error: "Choose check, bank transfer or cash" };
   const invoiceRef = clean(body.invoice_ref, 80);
+  // Typed by hand, but the supplier has an open bill with that number: the
+  // request is linked to the bill, so the bill shows it as requested.
+  if (!bill && invoiceRef && ["supplier", "bill"].includes(category)) {
+    const sid = supplierId || (await db.prepare("SELECT id FROM suppliers WHERE lower(btrim(name)) = lower(btrim(?))").get(payee))?.id || null;
+    if (sid) {
+      const open = await db.prepare("SELECT id FROM supplier_bills WHERE supplier_id = ? AND lower(btrim(bill_no)) = lower(btrim(?)) AND status = 'open'").get(sid, invoiceRef);
+      if (open) {
+        const fb = await AP.forRequest(open.id, exceptId);
+        if (fb.error) return { error: fb.error };
+        bill = fb.bill;
+        if (!String(body.invoice_amount ?? "").trim()) body = { ...body, invoice_amount: String(bill.amount) };
+        if (!String(body.invoice_date ?? "").trim()) body = { ...body, invoice_date: bill.bill_date };
+      }
+    }
+  }
   const invoiceDate = String(body.invoice_date || "").trim();
   if (invoiceDate && !DATE.test(invoiceDate)) return { error: "Invoice date must be a date" };
   let invoiceAmountKnown = null;
@@ -331,8 +371,30 @@ async function checkFields(body, ctx, exceptId = 0) {
       }
     }
   }
+  if (bill) {
+    const fb = await AP.forRequest(bill.id, exceptId);
+    if (amount > fb.left + 0.001) return { error: `Bill ${bill.bill_no} from ${bill.supplier_name} has ${await P.amountText(fb.left)} left to request — this request can be at most that` };
+  }
+  const w = await E.checkEwt(body, category, amount);
+  if (w.error) return { error: w.error };
+  // Against the cost centre's budget for the year.
+  const costCenter = clean(body.cost_center, 120) || null;
+  const { budget_check } = await P.settings();
+  let budget = null;
+  if (costCenter && budget_check !== "off") {
+    const year = exceptId
+      ? Number(String((await db.prepare("SELECT created_at FROM payment_requests WHERE id = ?").get(exceptId))?.created_at || "").slice(0, 4)) || Number((await AP.today()).slice(0, 4))
+      : Number((await AP.today()).slice(0, 4));
+    budget = await budgetCheck(costCenter, year, amount, exceptId);
+    if (budget?.over && budget_check === "block") {
+      return { error: `This would take cost centre ${budget.name} to ${await P.amountText(budget.after)} for ${year}, over its budget of ${await P.amountText(budget.budget)} by ${await P.amountText(budget.over_by)}. Ask Finance to raise the budget, or charge another cost centre.` };
+    }
+  }
   return {
+    budget,
     fields: {
+      ...w.fields,
+      supplier_bill_id: bill ? bill.id : null,
       category,
       payee,
       payee_employee_id: payeeEmployeeId,
@@ -345,11 +407,20 @@ async function checkFields(body, ctx, exceptId = 0) {
       invoice_date: invoiceDate || null,
       invoice_amount: invoiceAmount ?? invoiceAmountKnown,
       due_date: due || null,
-      cost_center: clean(body.cost_center, 120) || null,
+      cost_center: costCenter,
       preferred_method: method || null,
       purchase_order_id: poId,
     },
   };
+}
+
+// The budget line for one request, for the requester and the approvers.
+async function budgetOf(row) {
+  const { budget_check } = await P.settings();
+  if (budget_check === "off" || !row.cost_center || row.source !== "manual") return null;
+  const year = Number(String(row.created_at).slice(0, 4));
+  const b = await budgetCheck(row.cost_center, year, row.amount, row.id);
+  return b ? { ...b, mode: budget_check } : null;
 }
 
 router.get(
@@ -378,6 +449,13 @@ router.get(
     const toPay = ctx.pays
       ? (await db.prepare("SELECT COUNT(*)::int AS n FROM payment_requests WHERE status IN ('approved','issued')").get()).n
       : 0;
+    // Bills overdue or due within the week that nobody has asked to pay yet.
+    let billsDue = 0;
+    if (ctx.seesAll) {
+      const { bills } = await AP.list({ status: "open" });
+      billsDue = bills.filter((x) => x.unrequested > 0.005 && x.days_to_due !== null && x.days_to_due <= 7).length;
+    }
+    const settingsNow = await P.settings();
     let manager = null;
     if (ctx.employeeId && !skip_manager) {
       manager = await db
@@ -395,8 +473,12 @@ router.get(
         .map(([key, label]) => ({ key, label })),
       methods: Object.entries(P.METHOD_LABEL).map(([key, label]) => ({ key, label })),
       bank_accounts: banks,
-      pdc_remind_days: (await P.settings()).pdc_remind_days,
-      counts: { waiting, to_pay: toPay, pdc: pdcAlerts, low_banks: lowBanks },
+      pdc_remind_days: settingsNow.pdc_remind_days,
+      budget_check: settingsNow.budget_check,
+      ewt_codes: await E.codes({ activeOnly: true }),
+      ewt_categories: [...E.EWT_CATEGORIES],
+      vat_rate: E.VAT_RATE,
+      counts: { waiting, to_pay: toPay, pdc: pdcAlerts, low_banks: lowBanks, bills_due: billsDue },
     });
   })
 );
@@ -794,9 +876,11 @@ router.put(
     const skipFin = req.body?.skip_finance === undefined ? before.skip_finance : Boolean(req.body.skip_finance);
     const remind = req.body?.pdc_remind_days === undefined || req.body.pdc_remind_days === "" ? before.pdc_remind_days : Number(req.body.pdc_remind_days);
     if (!Number.isInteger(remind) || remind < 0 || remind > 60) return res.status(400).json({ error: "Reminder days must be a whole number from 0 to 60" });
+    const budgetMode = req.body?.budget_check === undefined ? before.budget_check : String(req.body.budget_check);
+    if (!["off", "warn", "block"].includes(budgetMode)) return res.status(400).json({ error: "The budget check is off, warn or block" });
     await db
-      .prepare("UPDATE payment_settings SET admin_threshold = ?, skip_manager = ?, skip_finance = ?, pdc_remind_days = ?, updated_by = ?, updated_at = ? WHERE id = 1")
-      .run(limit, skip, skipFin, remind, ctx.userId, P.nowUtc());
+      .prepare("UPDATE payment_settings SET admin_threshold = ?, skip_manager = ?, skip_finance = ?, pdc_remind_days = ?, budget_check = ?, updated_by = ?, updated_at = ? WHERE id = 1")
+      .run(limit, skip, skipFin, remind, budgetMode, ctx.userId, P.nowUtc());
     await logRequestEvent(req, "payment_settings", {
       entityType: "payment_settings",
       entityId: 1,
@@ -805,6 +889,7 @@ router.put(
         skip_manager: { from: before.skip_manager, to: skip },
         skip_finance: { from: before.skip_finance, to: skipFin },
         pdc_remind_days: { from: before.pdc_remind_days, to: remind },
+        budget_check: { from: before.budget_check, to: budgetMode },
       },
     });
     res.json(await P.settings());
@@ -1221,8 +1306,14 @@ router.post(
     if (body.category === "cash_advance") return res.status(400).json({ error: "Cash advances are requested under Cash Advances; approving one files its payment here" });
     const c = await checkFields(body, ctx);
     if (c.error) return res.status(400).json({ error: c.error });
-    const f = checkFiles(body.files, { required: true, label: "supporting document (invoice, billing or quotation)" });
+    let billFile = null;
+    if (c.fields.supplier_bill_id) {
+      const bf = await db.prepare("SELECT bill_no, file_name, file_mime, file_data FROM supplier_bills WHERE id = ?").get(c.fields.supplier_bill_id);
+      if (bf?.file_data) billFile = { name: bf.file_name || `Bill ${bf.bill_no}`, mime: bf.file_mime, bytes: Buffer.byteLength(String(bf.file_data).split(",")[1] || "", "base64"), data: bf.file_data };
+    }
+    const f = checkFiles(body.files, { required: !billFile, label: "supporting document (invoice, billing or quotation)" });
     if (f.error) return res.status(400).json({ error: f.error });
+    if (billFile) f.files.unshift(billFile);
 
     const { admin_threshold, skip_manager, skip_finance } = await P.settings();
     let manager = null;
@@ -1242,10 +1333,15 @@ router.post(
     await logRequestEvent(req, "payment_request_file", {
       entityType: "payment_requests",
       entityId: made.id,
-      details: { reference: made.reference, payee: c.fields.payee, amount: c.fields.amount, category: c.fields.category, route: route.map((s) => s.step_key), documents: f.files.length },
+      details: {
+        reference: made.reference, payee: c.fields.payee, amount: c.fields.amount, category: c.fields.category, route: route.map((s) => s.step_key), documents: f.files.length,
+        ...(c.fields.supplier_bill_id ? { supplier_bill_id: c.fields.supplier_bill_id } : {}),
+        ...(c.fields.ewt_amount ? { ewt: { atc: c.fields.ewt_atc, rate: c.fields.ewt_rate, base: c.fields.ewt_base, tax: c.fields.ewt_amount } } : {}),
+        ...(c.budget?.over ? { over_budget: { cost_center: c.budget.name, budget: c.budget.budget, after: c.budget.after } } : {}),
+      },
     });
     P.emailStepPeople(made.id).catch(() => {});
-    res.status(201).json({ ...(await loadRow(made.id, ctx)), new_supplier: newSupplier });
+    res.status(201).json({ ...(await loadRow(made.id, ctx)), new_supplier: newSupplier, budget: c.budget });
   })
 );
 
@@ -1284,6 +1380,9 @@ router.get(
           : null,
       },
       link_problem: await P.linkProblem(row),
+      budget: await budgetOf(row),
+      bill: row.supplier_bill_id ? await AP.one(row.supplier_bill_id) : null,
+      can_set_withholding: ctx.pays && ["pending", "approved"].includes(row.status) && E.EWT_CATEGORIES.has(row.category),
       can_refile: ctx.pays && row.source !== "manual" && ["pending", "approved", "rejected", "cancelled"].includes(row.status),
       can_sign: verdict.ok,
       sign_blocked: row.status === "pending" && !verdict.ok && !owner && (ctx.seesAll || Number(row.route_manager_id) === Number(ctx.employeeId)) ? verdict.reason : null,
@@ -1330,12 +1429,15 @@ router.put(
         .prepare(
           `UPDATE payment_requests SET category = ?, payee = ?, payee_employee_id = ?, payee_supplier_id = ?, payee_tin = ?, payee_address = ?, purpose = ?, amount = ?,
              invoice_ref = ?, invoice_date = ?, invoice_amount = ?, due_date = ?, cost_center = ?, preferred_method = ?, purchase_order_id = ?, route_manager_id = ?,
+             ewt_atc = ?, ewt_rate = ?, ewt_vat = ?, ewt_base = ?, ewt_amount = ?, supplier_bill_id = ?,
              status = 'pending', current_step = 1, submitted_at = ?, decided_by = NULL, decided_at = NULL, decision_note = NULL
            WHERE id = ? AND status = 'rejected'`
         )
         .run(
           x.category, x.payee, x.payee_employee_id, x.payee_supplier_id, x.payee_tin, x.payee_address, x.purpose, x.amount, x.invoice_ref, x.invoice_date, x.invoice_amount, x.due_date,
-          x.cost_center, x.preferred_method, x.purchase_order_id, manager?.id || null, P.nowUtc(), row.id
+          x.cost_center, x.preferred_method, x.purchase_order_id, manager?.id || null,
+          x.ewt_atc, x.ewt_rate, x.ewt_vat, x.ewt_base, x.ewt_amount || 0, x.supplier_bill_id,
+          P.nowUtc(), row.id
         );
       await P.writeSteps(row.id, route);
       await saveFiles(row.id, f.files, "support", ctx.userId);
@@ -1424,6 +1526,36 @@ router.put(
         async (r) => `Payment request ${r.reference} (${r.payee}, ${await P.amountText(r.amount)}) is fully approved and is with Finance for payment.` + (note ? `\n\nNote: ${note}` : "")
       ).catch(() => {});
     }
+    res.json(await loadRow(row.id, ctx));
+  })
+);
+
+router.put(
+  "/:id/withholding",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const found = await loadVisible(req, req.params.id);
+    if (found.error) return res.status(found.status).json({ error: found.error });
+    const { row, ctx } = found;
+    if (!ctx.pays) return res.status(403).json({ error: "Only Finance or an Admin sets the withholding tax" });
+    if (!["pending", "approved"].includes(row.status)) return res.status(400).json({ error: `This request is ${row.status} — the withholding tax can only change before it is paid` });
+    const w = await E.checkEwt(req.body || {}, row.category, Number(row.amount));
+    if (w.error) return res.status(400).json({ error: w.error });
+    const x = w.fields;
+    const r = await db
+      .prepare("UPDATE payment_requests SET ewt_atc = ?, ewt_rate = ?, ewt_vat = ?, ewt_base = ?, ewt_amount = ? WHERE id = ? AND status IN ('pending','approved')")
+      .run(x.ewt_atc, x.ewt_rate, x.ewt_vat, x.ewt_base, x.ewt_amount, row.id);
+    if (!r.changes) return res.status(409).json({ error: "This request has just changed — reload it" });
+    await logRequestEvent(req, "payment_withholding", {
+      entityType: "payment_requests",
+      entityId: row.id,
+      details: {
+        reference: row.reference,
+        before: { atc: row.ewt_atc, rate: row.ewt_rate == null ? null : Number(row.ewt_rate), base: row.ewt_base == null ? null : Number(row.ewt_base), tax: Number(row.ewt_amount) },
+        after: { atc: x.ewt_atc, rate: x.ewt_rate, base: x.ewt_base, tax: x.ewt_amount },
+        net: P.money(Number(row.amount) - x.ewt_amount),
+      },
+    });
     res.json(await loadRow(row.id, ctx));
   })
 );
@@ -1604,6 +1736,8 @@ router.post(
     const b = req.body || {};
     const method = String(b.method || "");
     if (!P.METHOD_LABEL[method]) return res.status(400).json({ error: "Choose check, bank transfer or cash" });
+    // What goes out: the amount less any tax withheld (kept for the BIR).
+    const payAmount = E.netOf(row);
     const notes = clean(b.notes, NOTE_MAX) || null;
     let bankId = null;
     let checkNo = null;
@@ -1667,7 +1801,7 @@ router.post(
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
-            row.id, voucher, method, row.amount, bankId, checkNo, checkDate, reference, method === "check" ? "issued" : "released",
+            row.id, voucher, method, payAmount, bankId, checkNo, checkDate, reference, method === "check" ? "issued" : "released",
             ctx.userId, at, releasedTo, releasedOn, method === "check" ? null : ctx.userId, method === "check" ? null : at, notes, booklet?.id || null
           );
         const moved = await db.prepare("UPDATE payment_requests SET status = ? WHERE id = ? AND status = 'approved'").run(method === "check" ? "issued" : "paid", row.id);
@@ -1690,11 +1824,11 @@ router.post(
     await logRequestEvent(req, "payment_disburse", {
       entityType: "disbursements",
       entityId: made.id,
-      details: { reference: row.reference, voucher_no: made.voucher, method, amount: row.amount, bank_account_id: bankId, check_no: checkNo, check_date: checkDate, transfer_ref: reference, released_to: releasedTo, released_on: releasedOn, proof: proof.files.length },
+      details: { reference: row.reference, voucher_no: made.voucher, method, amount: payAmount, ...(Number(row.ewt_amount) ? { gross: Number(row.amount), ewt: Number(row.ewt_amount), atc: row.ewt_atc } : {}), bank_account_id: bankId, check_no: checkNo, check_date: checkDate, transfer_ref: reference, released_to: releasedTo, released_on: releasedOn, proof: proof.files.length },
     });
     if (bankId) P.alertIfNowLow(bankId, bankBefore).catch(() => {});
     if (method !== "check") {
-      emailPaid(row.id, { amount: row.amount, method, reference, released_to: releasedTo, released_on: releasedOn, voucher_no: made.voucher });
+      emailPaid(row.id, { amount: payAmount, method, reference, released_to: releasedTo, released_on: releasedOn, voucher_no: made.voucher });
     } else {
       P.emailRequester(
         row.id,

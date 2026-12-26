@@ -438,7 +438,35 @@ const EMPTY = {
   cost_center: "",
   preferred_method: "check",
   purchase_order_id: "",
+  supplier_bill_id: "",
+  ewt_atc: "",
+  ewt_vat: "",
+  ewt_base: "",
 };
+
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+// The withholding as the form is filled: base (net of VAT when the supplier is
+// VAT-registered, or as typed), tax and the net that goes out.
+function ewtPreview(amount, code, vat, typedBase, vatRate = 0.12) {
+  if (!code || !(amount > 0)) return null;
+  const base = typedBase ? round2(typedBase) : round2(vat ? amount / (1 + vatRate) : amount);
+  const tax = round2((base * Number(code.rate)) / 100);
+  return { base, tax, net: round2(amount - tax) };
+}
+
+// The cost centre's budget against this request, as the server sees it.
+function BudgetLine({ b, mode, money }) {
+  if (!b) return null;
+  if (!b.known) return <small className="pay-hint">{b.name} is not on the cost-centre list, so no budget is checked.</small>;
+  if (!b.budgeted) return <small className="pay-hint">No budget set for {b.name} in {b.year} — nothing to check against.</small>;
+  return (
+    <small className={`pay-hint${b.over ? " pay-missing" : ""}`}>
+      Budget {b.name} {b.year}: {money(b.spent)} of {money(b.budget)} used → {money(b.after)} with this request
+      {b.over ? ` — over by ${money(b.over_by)}${mode === "block" ? " (will be refused)" : ""}.` : ` — ${money(b.budget - b.after)} left.`}
+    </small>
+  );
+}
 
 // The approval route as words, for the settings card.
 function routeText(skipManager, skipFinance, overLimit) {
@@ -447,13 +475,14 @@ function routeText(skipManager, skipFinance, overLimit) {
   return steps.join(" → ");
 }
 
-function RequestForm({ options, editing, onClose, onSaved }) {
+function RequestForm({ options, editing, prefill, bill, onClose, onSaved }) {
   const { money } = useAppSettings();
   const [form, setForm] = useState(() =>
     editing
-      ? Object.fromEntries(Object.keys(EMPTY).map((k) => [k, editing[k] == null ? "" : String(editing[k])]))
-      : EMPTY
+      ? { ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, editing[k] == null ? "" : String(editing[k])])), ewt_vat: editing.ewt_vat ? "1" : "", ewt_base: "" }
+      : { ...EMPTY, ...(prefill || {}) }
   );
+  const [budget, setBudget] = useState(null);
   const [files, setFiles] = useState([]);
   const [costCenters, setCostCenters] = useState([]);
   const [pos, setPos] = useState([]);
@@ -527,16 +556,36 @@ function RequestForm({ options, editing, onClose, onSaved }) {
     }));
   };
 
+  // Withholding tax, for supplier, bill and other payments.
+  const ewtAllowed = (options.ewt_categories || []).includes(form.category);
+  const ewtCode = ewtAllowed ? (options.ewt_codes || []).find((c) => c.atc === form.ewt_atc) || null : null;
+  const ewt = ewtPreview(amount, ewtCode, form.ewt_vat === "1", Number(String(form.ewt_base).replace(/,/g, "")) || 0, options.vat_rate);
+
+  // The budget hint, fetched once typing settles.
+  useEffect(() => {
+    if (!form.cost_center || options.budget_check === "off") {
+      setBudget(null);
+      return undefined;
+    }
+    const t = setTimeout(() => {
+      api
+        .get(`/payments/budget-check?cost_center=${encodeURIComponent(form.cost_center)}&amount=${amount}${editing ? `&except=${editing.id}` : ""}`)
+        .then((x) => setBudget(x.budget))
+        .catch(() => setBudget(null));
+    }, 350);
+    return () => clearTimeout(t);
+  }, [form.cost_center, amount, editing, options.budget_check]);
+
   const save = async (e) => {
     e.preventDefault();
     setError("");
-    if (!editing && files.length === 0) {
+    if (!editing && files.length === 0 && !bill?.has_file) {
       setError("Attach the supporting document — the invoice, billing statement or quotation.");
       return;
     }
     setSaving(true);
     try {
-      const body = { ...form, files };
+      const body = { ...form, files, ewt_vat: form.ewt_vat === "1", ewt_atc: ewtAllowed ? form.ewt_atc : "", supplier_bill_id: form.supplier_bill_id || null };
       const saved = editing ? await api.put(`/payments/${editing.id}`, body) : await api.post("/payments", body);
       onSaved(saved);
     } catch (ex) {
@@ -566,6 +615,12 @@ function RequestForm({ options, editing, onClose, onSaved }) {
             {!options.manager && options.skip_finance && " With no manager step, an Admin approves it."}
           </small>
         </div>
+        {bill && (
+          <p className="pay-alert pay-alert-info">
+            From supplier bill <strong>{bill.bill_no}</strong> — {bill.supplier_name}, {money(bill.amount)} dated {bill.bill_date}, due {bill.due_date}.{" "}
+            {money(bill.unrequested)} not yet requested.{bill.has_file ? " The bill's scan is attached for you." : ""}
+          </p>
+        )}
         <form onSubmit={save}>
           <div className="grid grid-2">
             <div className="form-row">
@@ -647,6 +702,7 @@ function RequestForm({ options, editing, onClose, onSaved }) {
                   <option key={c.id} value={c.name}>{c.name}{c.code ? ` · ${c.code}` : ""}</option>
                 ))}
               </select>
+              <BudgetLine b={budget} mode={options.budget_check} money={money} />
             </div>
             <div className="form-row">
               <label>Pay by</label>
@@ -657,6 +713,45 @@ function RequestForm({ options, editing, onClose, onSaved }) {
               </select>
             </div>
           </div>
+          {ewtAllowed && (options.ewt_codes || []).length > 0 && (
+            <div className="pay-box pay-ewt">
+              <h3>Withholding tax (EWT)</h3>
+              <div className="grid grid-2">
+                <div className="form-row">
+                  <label>Tax code (ATC)</label>
+                  <select value={form.ewt_atc} onChange={set("ewt_atc")}>
+                    <option value="">No withholding / let Finance decide</option>
+                    {options.ewt_codes.map((c) => (
+                      <option key={c.atc} value={c.atc}>{c.atc} · {c.rate}% · {c.description}</option>
+                    ))}
+                  </select>
+                </div>
+                {ewtCode && (
+                  <div className="form-row">
+                    <label>Amount subject to tax</label>
+                    <DecimalInput value={form.ewt_base} onChange={set("ewt_base")} placeholder={ewt ? String(ewt.base) : ""} />
+                    <small className="pay-hint">Leave blank to work it out from the amount.</small>
+                  </div>
+                )}
+              </div>
+              {ewtCode && (
+                <>
+                  <label className="pay-switch">
+                    <input type="checkbox" checked={form.ewt_vat === "1"} onChange={(e) => setForm((f) => ({ ...f, ewt_vat: e.target.checked ? "1" : "" }))} />
+                    <span>
+                      <strong>Supplier is VAT-registered</strong>
+                      <small>The amount includes 12% VAT, so the tax is worked out on the amount without VAT.</small>
+                    </span>
+                  </label>
+                  {ewt && (
+                    <p className="pay-hint">
+                      {ewtCode.atc} at {ewtCode.rate}% on {money(ewt.base)} = <strong>{money(ewt.tax)} withheld</strong> · the payment goes out for <strong>{money(ewt.net)}</strong>. A 2307 is given to the supplier.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
           <div className="form-row">
             <label>Purpose / particulars<span className="pay-req"> *</span></label>
             <textarea rows={2} value={form.purpose} onChange={set("purpose")} required placeholder="What is being paid, e.g. 'December electricity, Meralco account 1234'" />
@@ -664,8 +759,8 @@ function RequestForm({ options, editing, onClose, onSaved }) {
           <FilePicker
             files={files}
             setFiles={setFiles}
-            label={editing ? "Add supporting documents" : "Proof of RFP — supporting documents"}
-            required={!editing}
+            label={editing ? "Add supporting documents" : bill?.has_file ? "More supporting documents (optional)" : "Proof of RFP — supporting documents"}
+            required={!editing && !bill?.has_file}
             hint="The invoice, billing statement, quotation, contract or receipt that shows the payment is owed. Photos or PDFs, up to 3 MB each."
           />
           {(po || form.invoice_ref) && (
@@ -716,7 +811,13 @@ function Voucher({ r, d, company, logo, onClose }) {
               {r.payee_address && <tr><th>Address</th><td colSpan={3}>{r.payee_address}</td></tr>}
               <tr><th>Particulars</th><td colSpan={3}>{r.purpose}{r.invoice_ref ? ` (Invoice ${r.invoice_ref})` : ""}{r.po_number ? ` · ${r.po_number}` : ""}</td></tr>
               <tr><th>Cost center</th><td>{r.cost_center || "—"}</td><th>Category</th><td>{r.category_label}</td></tr>
-              <tr className="voucher-amount"><th>Amount</th><td colSpan={3}><strong>{money(d.amount)}</strong></td></tr>
+              {Number(r.ewt_amount) > 0 && (
+                <>
+                  <tr><th>Gross amount</th><td colSpan={3}>{money(r.amount)}</td></tr>
+                  <tr><th>Less withholding tax</th><td colSpan={3}>{money(r.ewt_amount)} ({r.ewt_atc}, {Number(r.ewt_rate)}% of {money(r.ewt_base)})</td></tr>
+                </>
+              )}
+              <tr className="voucher-amount"><th>{Number(r.ewt_amount) > 0 ? "Net amount" : "Amount"}</th><td colSpan={3}><strong>{money(d.amount)}</strong></td></tr>
               <tr><th>In words</th><td colSpan={3}>{amountInWords(d.amount)}</td></tr>
               <tr>
                 <th>Paid by</th>
@@ -813,6 +914,13 @@ function PayForm({ r, options, onDone }) {
   return (
     <form className="pay-box" onSubmit={submit}>
       <h3>Pay this request</h3>
+      {Number(r.ewt_amount) > 0 ? (
+        <p className="pay-hint">
+          Pay <strong>{money(r.net_amount)}</strong> — {money(r.amount)} less {money(r.ewt_amount)} withholding tax ({r.ewt_atc}), which is kept for the BIR.
+        </p>
+      ) : (
+        <p className="pay-hint">Pay <strong>{money(r.amount)}</strong>.</p>
+      )}
       <div className="pay-methods" role="radiogroup" aria-label="Pay by">
         {Object.entries(METHOD).map(([k, label]) => (
           <label key={k} className="pay-method" data-on={method === k ? "1" : "0"}>
@@ -834,7 +942,7 @@ function PayForm({ r, options, onDone }) {
             ) : (
               <p className="pay-hint">No bank account set up — add one under Payments → Settings.</p>
             )}
-            {bank?.tracked && <BalanceAfter bank={bank} amount={Number(r.amount)} money={money} />}
+            {bank?.tracked && <BalanceAfter bank={bank} amount={Number(r.net_amount ?? r.amount)} money={money} />}
           </div>
         )}
         {method === "check" && (
@@ -1024,6 +1132,7 @@ function RequestDetail({ id, options, onClose, onChanged, onEdit, onOpen, onOpen
   const [voucher, setVoucher] = useState(null);
   const [moreFiles, setMoreFiles] = useState([]);
   const [moreKind, setMoreKind] = useState(null);
+  const [wh, setWh] = useState(null); // withholding being set { ewt_atc, ewt_vat, ewt_base }
 
   const load = useCallback(() => {
     api.get(`/payments/${id}`).then(setR).catch((ex) => setError(ex.message));
@@ -1120,6 +1229,7 @@ function RequestDetail({ id, options, onClose, onChanged, onEdit, onOpen, onOpen
           </div>
           <div className="pay-detail-amount">
             <strong>{money(r.amount)}</strong>
+            {Number(r.ewt_amount) > 0 && <small className="pay-sub">net {money(r.net_amount)} after {money(r.ewt_amount)} tax</small>}
             <StatusBadge status={r.status} />
           </div>
         </div>
@@ -1154,8 +1264,25 @@ function RequestDetail({ id, options, onClose, onChanged, onEdit, onOpen, onOpen
               <dd>{r.invoice_ref}{r.invoice_date ? ` · dated ${r.invoice_date}` : ""}{r.invoice_amount != null ? ` · ${money(r.invoice_amount)}` : ""}</dd>
             </div>
           )}
+          {r.bill && (
+            <div>
+              <dt>Supplier bill</dt>
+              <dd>
+                {r.bill.bill_no} · {money(r.bill.amount)} · {money(r.bill.paid)} paid · {money(r.bill.balance)} owed
+                {options.me.seesAll && <small> · <a href={`/payments/bills?bill=${r.bill.id}`}>open the bill</a></small>}
+              </dd>
+            </div>
+          )}
           {r.due_date && <div><dt>Due</dt><dd>{r.due_date}</dd></div>}
           {r.cost_center && <div><dt>Cost center</dt><dd>{r.cost_center}</dd></div>}
+          {Number(r.ewt_amount) > 0 && (
+            <div>
+              <dt>Withholding tax</dt>
+              <dd>
+                {r.ewt_atc} at {Number(r.ewt_rate)}% on {money(r.ewt_base)}{r.ewt_vat ? " (amount without VAT)" : ""} = {money(r.ewt_amount)} · paid out {money(r.net_amount)}
+              </dd>
+            </div>
+          )}
           {r.preferred_method && <div><dt>Pay by</dt><dd>{METHOD[r.preferred_method]}</dd></div>}
           {r.po_number && <div><dt>Purchase order</dt><dd>{r.po_number}{r.po_vendor ? ` · ${r.po_vendor}` : ""}</dd></div>}
           {r.cash_advance_reference && <div><dt>Cash advance</dt><dd>{r.cash_advance_reference}</dd></div>}
@@ -1171,6 +1298,57 @@ function RequestDetail({ id, options, onClose, onChanged, onEdit, onOpen, onOpen
               : r.can_refile
                 ? " — file it again from the record as it is now, or cancel it."
                 : "; Finance can file it again from the record."}
+          </div>
+        )}
+
+        {r.budget?.budgeted && (
+          <div className={`pay-alert ${r.budget.over ? "pay-alert-warn" : "pay-alert-info"}`}>
+            <strong>Budget — {r.budget.name} {r.budget.year}:</strong> {money(r.budget.spent)} of {money(r.budget.budget)} used by other spending; with this request {money(r.budget.after)}
+            {r.budget.over ? ` — over by ${money(r.budget.over_by)}.` : ` — ${money(r.budget.budget - r.budget.after)} left.`}
+          </div>
+        )}
+
+        {r.can_set_withholding && !wh && (
+          <p className="pay-hint">
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setWh({ ewt_atc: r.ewt_atc || "", ewt_vat: Boolean(r.ewt_vat), ewt_base: "" })}>
+              {Number(r.ewt_amount) > 0 ? "Change withholding tax" : "Add withholding tax"}
+            </button>{" "}
+            Finance sets the tax code before paying; the payment then goes out net of the tax.
+          </p>
+        )}
+        {wh && (
+          <div className="pay-box pay-ewt">
+            <h3>Withholding tax</h3>
+            <div className="grid grid-2">
+              <div className="form-row">
+                <label>Tax code (ATC)</label>
+                <select value={wh.ewt_atc} onChange={(e) => setWh({ ...wh, ewt_atc: e.target.value })}>
+                  <option value="">No withholding</option>
+                  {(options.ewt_codes || []).map((c) => <option key={c.atc} value={c.atc}>{c.atc} · {c.rate}% · {c.description}</option>)}
+                </select>
+              </div>
+              {wh.ewt_atc && (
+                <div className="form-row">
+                  <label>Amount subject to tax</label>
+                  <DecimalInput value={wh.ewt_base} onChange={(e) => setWh({ ...wh, ewt_base: e.target.value })} placeholder="Worked out from the amount" />
+                </div>
+              )}
+            </div>
+            {wh.ewt_atc && (
+              <label className="pay-switch">
+                <input type="checkbox" checked={wh.ewt_vat} onChange={(e) => setWh({ ...wh, ewt_vat: e.target.checked })} />
+                <span><strong>Supplier is VAT-registered</strong><small>Tax on the amount without the 12% VAT.</small></span>
+              </label>
+            )}
+            {(() => {
+              const code = (options.ewt_codes || []).find((c) => c.atc === wh.ewt_atc);
+              const pv = ewtPreview(Number(r.amount), code, wh.ewt_vat, Number(String(wh.ewt_base).replace(/,/g, "")) || 0, options.vat_rate);
+              return pv ? <p className="pay-hint">{money(pv.tax)} withheld · pay out {money(pv.net)}</p> : null;
+            })()}
+            <div className="modal-actions">
+              <button className="btn btn-secondary" onClick={() => setWh(null)}>Cancel</button>
+              <button className="btn" disabled={busy} onClick={() => act(async () => { await api.put(`/payments/${r.id}/withholding`, wh); setWh(null); })}>Save</button>
+            </div>
           </div>
         )}
 
@@ -1382,6 +1560,7 @@ function Settings({ onChanged, onOpen }) {
   const [skip, setSkip] = useState(false);
   const [skipFin, setSkipFin] = useState(false);
   const [remind, setRemind] = useState("3");
+  const [budgetMode, setBudgetMode] = useState("warn");
   const [bank, setBank] = useState(null);
   const [ledgerId, setLedgerId] = useState(null);
   const [reconId, setReconId] = useState(null);
@@ -1394,6 +1573,7 @@ function Settings({ onChanged, onOpen }) {
       setSkip(Boolean(x.skip_manager));
       setSkipFin(Boolean(x.skip_finance));
       setRemind(String(x.pdc_remind_days ?? 3));
+      setBudgetMode(x.budget_check || "warn");
     }).catch((ex) => setError(ex.message));
   useEffect(() => {
     load();
@@ -1402,7 +1582,7 @@ function Settings({ onChanged, onOpen }) {
     e.preventDefault();
     setError("");
     try {
-      await api.put("/payments/settings", { admin_threshold: limit, skip_manager: skip, skip_finance: skipFin, pdc_remind_days: remind });
+      await api.put("/payments/settings", { admin_threshold: limit, skip_manager: skip, skip_finance: skipFin, pdc_remind_days: remind, budget_check: budgetMode });
       setNotice("Approval settings saved.");
       load();
       onChanged();
@@ -1457,6 +1637,14 @@ function Settings({ onChanged, onOpen }) {
               <label>Post-dated check reminder (days before)</label>
               <input type="number" min="0" max="60" step="1" value={remind} onChange={(e) => setRemind(e.target.value)} disabled={!s.can_edit_limit} />
             </div>
+            <div className="form-row">
+              <label>Budget check</label>
+              <select value={budgetMode} onChange={(e) => setBudgetMode(e.target.value)} disabled={!s.can_edit_limit}>
+                <option value="warn">Warn when over the cost centre's budget</option>
+                <option value="block">Refuse requests that go over</option>
+                <option value="off">Off</option>
+              </select>
+            </div>
             {s.can_edit_limit && <button className="btn">Save</button>}
           </div>
         </form>
@@ -1504,6 +1692,7 @@ function Settings({ onChanged, onOpen }) {
                     <td className="pay-actions-cell">
                       {b.tracked && <button className="btn btn-secondary btn-sm" onClick={() => setLedgerId(b.id)}>Ledger</button>}{" "}
                       {b.tracked && <button className="btn btn-secondary btn-sm" onClick={() => setReconId(b.id)}>Reconcile</button>}{" "}
+                      {!b.tracked && b.active && <span className="pay-sub" style={{ whiteSpace: "normal" }}>Enter the balance forwarded (Edit) to start the ledger and reconciliation </span>}
                       {s.can_edit_banks && (
                         <button
                           className="btn btn-secondary btn-sm"
@@ -2841,6 +3030,451 @@ function Booklets({ options, onOpenRequest }) {
 
 // ---- Page --------------------------------------------------------------------
 
+
+// ---- Supplier bills (accounts payable) ---------------------------------------------
+
+const BILL_STATE = {
+  open: { label: "Open", cls: "pending" },
+  overdue: { label: "Overdue", cls: "rejected" },
+  requested: { label: "Payment requested", cls: "approved" },
+  part_paid: { label: "Part paid", cls: "issued" },
+  paid: { label: "Paid", cls: "paid" },
+  cancelled: { label: "Cancelled", cls: "cancelled" },
+};
+
+function BillForm({ editing, onClose, onSaved }) {
+  const [suppliers, setSuppliers] = useState([]);
+  const [pos, setPos] = useState([]);
+  const [costCenters, setCostCenters] = useState([]);
+  const [b, setB] = useState(() =>
+    editing
+      ? { supplier_id: String(editing.supplier_id), supplier_name: "", bill_no: editing.bill_no, bill_date: editing.bill_date, due_date: editing.due_date, amount: String(editing.amount), description: editing.description || "", purchase_order_id: editing.purchase_order_id ? String(editing.purchase_order_id) : "", cost_center: editing.cost_center || "" }
+      : { supplier_id: "", supplier_name: "", bill_no: "", bill_date: today(), due_date: "", amount: "", description: "", purchase_order_id: "", cost_center: "" }
+  );
+  const [files, setFiles] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const set = (k) => (e) => setB((x) => ({ ...x, [k]: e.target.value }));
+  useEffect(() => {
+    api.get("/payments/suppliers").then((rows) => setSuppliers(rows.filter((x) => (x.status || "active") === "active"))).catch(() => {});
+    api.get("/payments/purchase-orders").then(setPos).catch(() => {});
+    api.get("/cost-centers/options").then(setCostCenters).catch(() => {});
+  }, []);
+  const sup = suppliers.find((x) => String(x.id) === b.supplier_id);
+  const locked = editing && editing.live_requests > 0;
+  const save = async (e) => {
+    e.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      const body = { ...b, supplier_id: b.supplier_id || null, file: files[0] || undefined };
+      const out = editing ? await api.put(`/payments/bills/${editing.id}`, body) : await api.post("/payments/bills", body);
+      onSaved(out);
+    } catch (ex) {
+      setError(ex.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal modal-wide" onClick={(e) => e.stopPropagation()}>
+        <h2 style={{ marginTop: 0 }}>{editing ? `Bill ${editing.bill_no}` : "Record a supplier bill"}</h2>
+        {locked && <p className="pay-hint">A payment is already requested for this bill, so its supplier, number and date stay as they are.</p>}
+        <form onSubmit={save}>
+          <div className="grid grid-2">
+            <div className="form-row">
+              <label>Supplier<span className="pay-req"> *</span></label>
+              <select value={b.supplier_id} onChange={set("supplier_id")} disabled={locked}>
+                <option value="">— New supplier (type below) —</option>
+                {suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}{x.payment_terms_days != null ? ` · ${x.payment_terms_days} days` : ""}</option>)}
+              </select>
+            </div>
+            {!b.supplier_id && (
+              <div className="form-row">
+                <label>New supplier's name<span className="pay-req"> *</span></label>
+                <input value={b.supplier_name} onChange={set("supplier_name")} placeholder="A supplier record is made for it" />
+              </div>
+            )}
+            <div className="form-row">
+              <label>Bill / invoice no.<span className="pay-req"> *</span></label>
+              <input value={b.bill_no} onChange={set("bill_no")} required disabled={locked} placeholder="As printed on the bill" />
+            </div>
+            <div className="form-row">
+              <label>Bill date<span className="pay-req"> *</span></label>
+              <input type="date" value={b.bill_date} onChange={set("bill_date")} required disabled={locked} />
+            </div>
+            <div className="form-row">
+              <label>Due date</label>
+              <input type="date" value={b.due_date} onChange={set("due_date")} />
+              {!b.due_date && <small className="pay-hint">Blank: {sup?.payment_terms_days != null ? sup.payment_terms_days : 30} days after the bill date{sup?.payment_terms_days != null ? " (the supplier's terms)" : ""}.</small>}
+            </div>
+            <div className="form-row">
+              <label>Total amount<span className="pay-req"> *</span></label>
+              <DecimalInput value={b.amount} onChange={set("amount")} required />
+            </div>
+            <div className="form-row">
+              <label>Purchase order</label>
+              <select value={b.purchase_order_id} onChange={set("purchase_order_id")}>
+                <option value="">—</option>
+                {pos.map((x) => <option key={x.id} value={x.id}>{x.po_number} · {x.vendor_name}</option>)}
+              </select>
+            </div>
+            <div className="form-row">
+              <label>Cost center</label>
+              <select value={b.cost_center} onChange={set("cost_center")}>
+                <option value="">—</option>
+                {costCenters.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
+              </select>
+            </div>
+          </div>
+          <div className="form-row">
+            <label>For</label>
+            <input value={b.description} onChange={set("description")} placeholder="What the bill is for" />
+          </div>
+          <FilePicker files={files} setFiles={(f) => setFiles(typeof f === "function" ? f(files).slice(-1) : f.slice(-1))} label={editing?.has_file ? "Replace the bill's scan" : "The bill's scan"} hint="Photo or PDF, up to 3 MB. It is attached to every payment request filed for the bill." />
+          {error && <div className="error-banner">{error}</div>}
+          <div className="modal-actions">
+            <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
+            <button className="btn" disabled={busy}>{busy ? "Saving…" : editing ? "Save" : "Record bill"}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function BillDetail({ id, onClose, onChanged, onOpenRequest, onRequest }) {
+  const { money, formatDateTime } = useAppSettings();
+  const [b, setB] = useState(null);
+  const [edit, setEdit] = useState(false);
+  const [error, setError] = useState("");
+  const load = useCallback(() => api.get(`/payments/bills/${id}`).then(setB).catch((ex) => setError(ex.message)), [id]);
+  useEffect(() => {
+    load();
+  }, [load]);
+  const cancel = async () => {
+    const reason = window.prompt(`Cancel bill ${b.bill_no}? Say why (entered twice, wrong supplier…).`);
+    if (reason === null) return;
+    try {
+      await api.post(`/payments/bills/${b.id}/cancel`, { reason });
+      load();
+      onChanged();
+    } catch (ex) {
+      setError(ex.message);
+    }
+  };
+  if (!b) return <div className="modal-backdrop" onClick={onClose}><div className="modal" onClick={(e) => e.stopPropagation()}>{error ? <div className="error-banner">{error}</div> : "Loading…"}</div></div>;
+  if (edit) return <BillForm editing={b} onClose={() => setEdit(false)} onSaved={() => { setEdit(false); load(); onChanged(); }} />;
+  const st = BILL_STATE[b.state] || { label: b.state, cls: "pending" };
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal modal-wide pay-detail" onClick={(e) => e.stopPropagation()}>
+        <div className="pay-detail-head">
+          <div>
+            <h2>Bill {b.bill_no}</h2>
+            <p className="subtitle">{b.supplier_name}{b.supplier_tin ? ` · TIN ${b.supplier_tin}` : ""}</p>
+          </div>
+          <div className="pay-detail-amount">
+            <strong>{money(b.amount)}</strong>
+            <span className={`badge badge-${st.cls}`}>{st.label}</span>
+          </div>
+        </div>
+        <ExactFigures>
+          <div className="grid grid-4 tiles pay-tiles pay-recon-tiles">
+            <StatTile icon="receipt" tone="blue" value={money(b.amount)} label="Bill" hint={`Dated ${b.bill_date}`} />
+            <StatTile icon="clock" tone="amber" value={money(b.requested)} label="Requested" hint="Filed, not yet paid" />
+            <StatTile icon="checkCircle" tone="green" value={money(b.paid)} label="Paid" hint={b.last_paid_on ? `Last on ${b.last_paid_on}` : "Nothing yet"} />
+            <StatTile icon={b.days_overdue ? "alert" : "wallet"} tone={b.days_overdue ? "red" : "blue"} value={money(b.balance)} label="Owed" hint={b.balance > 0 ? (b.days_overdue ? `${b.days_overdue} days overdue` : `Due ${b.due_date}`) : "Settled"} />
+          </div>
+        </ExactFigures>
+        <dl className="pay-facts">
+          <div><dt>Due</dt><dd>{b.due_date}</dd></div>
+          {b.description && <div><dt>For</dt><dd>{b.description}</dd></div>}
+          {b.po_number && <div><dt>Purchase order</dt><dd>{b.po_number}</dd></div>}
+          {b.cost_center && <div><dt>Cost center</dt><dd>{b.cost_center}</dd></div>}
+          <div><dt>Recorded by</dt><dd>{b.created_by_name || "—"} · {formatDateTime(b.created_at)}</dd></div>
+          {b.has_file && (
+            <div><dt>Scan</dt><dd><button type="button" className="link-button" onClick={() => downloadFile(`/payments/bills/${b.id}/file`, b.file_name || "bill").catch((ex) => setError(ex.message))}>{b.file_name || "bill"}</button></dd></div>
+          )}
+          {b.status === "cancelled" && <div><dt>Cancelled</dt><dd>{b.cancelled_by_name} · {formatDateTime(b.cancelled_at)} — {b.cancel_reason}</dd></div>}
+        </dl>
+        <section className="pay-section">
+          <h3>Payment requests for this bill</h3>
+          {b.requests.length === 0 ? (
+            <p className="pay-hint">None yet.</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="stack-on-phone">
+                <thead><tr><th>RFP</th><th>Status</th><th className="num">Amount</th><th className="num">Tax withheld</th><th className="num">Paid out</th><th>Voucher</th></tr></thead>
+                <tbody>
+                  {b.requests.map((r) => (
+                    <tr key={r.id}>
+                      <td><button type="button" className="link-button" onClick={() => onOpenRequest(r.id)}>{r.reference}</button></td>
+                      <td><StatusBadge status={r.status} /></td>
+                      <td className="num">{money(r.amount)}</td>
+                      <td className="num">{r.ewt_amount ? money(r.ewt_amount) : "—"}</td>
+                      <td className="num">{r.status === "paid" ? money(r.net_amount) : "—"}</td>
+                      <td>{r.voucher_no || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+        {error && <div className="error-banner">{error}</div>}
+        <div className="modal-actions">
+          {b.can_cancel && <button className="btn btn-danger" onClick={cancel}>Cancel bill</button>}
+          {b.can_edit && <button className="btn btn-secondary" onClick={() => setEdit(true)}>Edit</button>}
+          <button className="btn btn-secondary" onClick={onClose}>Close</button>
+          {b.can_request && <button className="btn" onClick={() => onRequest(b)}>Request payment ({money(b.unrequested)})</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Bills({ openBillId, onOpenBill, onOpenRequest, onRequest, refreshKey, onChanged }) {
+  const { money } = useAppSettings();
+  const [status, setStatus] = useState("open");
+  const [q, setQ] = useState("");
+  const [data, setData] = useState(null);
+  const [aging, setAging] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState("");
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const qs = new URLSearchParams({ status, ...(q ? { q } : {}) }).toString();
+    api.get(`/payments/bills?${qs}`).then(setData).catch((ex) => setError(ex.message));
+    api.get("/payments/bills/aging").then(setAging).catch(() => {});
+  }, [status, q, tick, refreshKey]);
+  const changed = () => {
+    setTick((n) => n + 1);
+    onChanged();
+  };
+  return (
+    <div className="card">
+      <CardHead icon="receipt" title="Supplier bills" subtitle="What the company owes. Record each bill as it arrives; pay it through payment requests, whole or in parts." />
+      {aging && (
+        <ExactFigures>
+          <div className="grid grid-4 tiles pay-tiles pay-recon-tiles">
+            <StatTile icon="wallet" tone="blue" value={money(aging.totals.total)} label="Owed to suppliers" hint={`${aging.totals.bills} open bill${aging.totals.bills === 1 ? "" : "s"}`} />
+            <StatTile icon="alert" tone={aging.overdue.count ? "red" : "green"} value={money(aging.overdue.amount)} label="Overdue" hint={`${aging.overdue.count} bill${aging.overdue.count === 1 ? "" : "s"}${aging.overdue.unrequested ? ` · ${money(aging.overdue.unrequested)} not requested` : ""}`} />
+            <StatTile icon="clock" tone="amber" value={money(aging.due_this_week.amount)} label="Due within 7 days" hint={`${aging.due_this_week.count} bill${aging.due_this_week.count === 1 ? "" : "s"}`} />
+            <StatTile icon="checkCircle" tone="green" value={money(aging.totals.current)} label="Not yet due" />
+          </div>
+        </ExactFigures>
+      )}
+      {aging && aging.suppliers.length > 0 && (
+        <details className="pay-aging">
+          <summary>Aging by supplier (as of {aging.as_of})</summary>
+          <div className="table-wrap">
+            <table className="stack-on-phone">
+              <thead><tr><th>Supplier</th>{aging.buckets.map((x) => <th key={x.key} className="num">{x.label}</th>)}<th className="num">Total</th></tr></thead>
+              <tbody>
+                {aging.suppliers.map((s2) => (
+                  <tr key={s2.supplier_id}>
+                    <td>{s2.name} <span className="pay-sub">({s2.bills})</span></td>
+                    {aging.buckets.map((x) => <td key={x.key} className="num" data-label={x.label}>{s2[x.key] ? money(s2[x.key]) : "—"}</td>)}
+                    <td className="num" data-label="Total"><strong>{money(s2.total)}</strong></td>
+                  </tr>
+                ))}
+                <tr className="pay-recon-total"><td>Total</td>{aging.buckets.map((x) => <td key={x.key} className="num">{money(aging.totals[x.key])}</td>)}<td className="num">{money(aging.totals.total)}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
+      <div className="form-inline pay-filters">
+        <div className="form-row">
+          <label>Show</label>
+          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="open">Owed</option>
+            <option value="paid">Paid</option>
+            <option value="cancelled">Cancelled</option>
+            <option value="all">All</option>
+          </select>
+        </div>
+        <div className="form-row">
+          <label>Search</label>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Supplier, bill no., description" />
+        </div>
+        {data?.can_edit && <button className="btn" onClick={() => setAdding(true)}>+ Record bill</button>}
+      </div>
+      {error && <div className="error-banner">{error}</div>}
+      {data && (data.bills.length === 0 ? (
+        <p className="pay-hint">{status === "open" ? "Nothing owed — no open supplier bills." : "No bills here."}</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="stack-on-phone">
+            <thead><tr><th>Supplier</th><th>Bill</th><th>Due</th><th className="num">Amount</th><th className="num">Paid</th><th className="num">Owed</th><th>Status</th></tr></thead>
+            <tbody>
+              {data.bills.map((b) => {
+                const st = BILL_STATE[b.state] || { label: b.state, cls: "pending" };
+                return (
+                  <tr key={b.id} className="pay-row" onClick={() => onOpenBill(b.id)}>
+                    <td>{b.supplier_name}</td>
+                    <td data-label="Bill">{b.bill_no}<div className="pay-sub">{b.bill_date}</div></td>
+                    <td data-label="Due">
+                      {b.due_date}
+                      {b.balance > 0 && <div className={`pay-sub${b.days_overdue ? " pay-missing" : ""}`}>{b.days_overdue ? `${b.days_overdue} days overdue` : b.days_to_due === 0 ? "due today" : `in ${b.days_to_due} days`}</div>}
+                    </td>
+                    <td className="num" data-label="Amount">{money(b.amount)}</td>
+                    <td className="num" data-label="Paid">{b.paid ? money(b.paid) : "—"}</td>
+                    <td className="num" data-label="Owed"><strong>{b.balance ? money(b.balance) : "—"}</strong></td>
+                    <td data-label="Status"><span className={`badge badge-${st.cls}`}>{st.label}</span></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ))}
+      {adding && <BillForm onClose={() => setAdding(false)} onSaved={(b) => { setAdding(false); changed(); onOpenBill(b.id); }} />}
+      {openBillId && (
+        <BillDetail
+          key={openBillId}
+          id={openBillId}
+          onClose={() => onOpenBill(null)}
+          onChanged={changed}
+          onOpenRequest={onOpenRequest}
+          onRequest={onRequest}
+        />
+      )}
+    </div>
+  );
+}
+
+// ---- Withholding tax and 2307 ---------------------------------------------------
+
+function EwtCodes({ onClose }) {
+  const [data, setData] = useState(null);
+  const [rows, setRows] = useState([]);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const load = () => api.get("/payments/withholding/codes").then((x) => { setData(x); setRows(x.codes.map((c) => ({ ...c, rate: String(c.rate) }))); }).catch((ex) => setError(ex.message));
+  useEffect(() => {
+    load();
+  }, []);
+  const setRow = (i, k, v) => setRows((list) => list.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+  const save = async () => {
+    setError("");
+    try {
+      const out = await api.put("/payments/withholding/codes", { codes: rows });
+      setData(out);
+      setRows(out.codes.map((c) => ({ ...c, rate: String(c.rate) })));
+      setNotice("Tax codes saved.");
+    } catch (ex) {
+      setError(ex.message);
+    }
+  };
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal modal-wide" onClick={(e) => e.stopPropagation()}>
+        <h2 style={{ marginTop: 0 }}>Tax codes (ATC) and rates</h2>
+        <p className="pay-hint">The common expanded-withholding codes are set up. Check them against the BIR's current rates with your accountant; a code switched off stays on payments already made under it.</p>
+        {!data ? "Loading…" : (
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>ATC</th><th>What it is for</th><th className="num">Rate %</th><th>In use</th></tr></thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={i}>
+                    <td><input value={r.atc} onChange={(e) => setRow(i, "atc", e.target.value.toUpperCase())} disabled={!data.can_edit} style={{ width: 80 }} /></td>
+                    <td><input value={r.description} onChange={(e) => setRow(i, "description", e.target.value)} disabled={!data.can_edit} style={{ width: "100%", minWidth: 260 }} /></td>
+                    <td className="num"><input value={r.rate} onChange={(e) => setRow(i, "rate", e.target.value)} disabled={!data.can_edit} inputMode="decimal" style={{ width: 70 }} /></td>
+                    <td><input type="checkbox" checked={r.active} onChange={(e) => setRow(i, "active", e.target.checked)} disabled={!data.can_edit} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {notice && <p className="success-banner">{notice}</p>}
+        {error && <div className="error-banner">{error}</div>}
+        <div className="modal-actions">
+          {data?.can_edit && <button className="btn btn-secondary" onClick={() => setRows((l) => [...l, { atc: "", description: "", rate: "", active: true }])}>+ Add a code</button>}
+          <button className="btn btn-secondary" onClick={onClose}>Close</button>
+          {data?.can_edit && <button className="btn" onClick={save}>Save</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Withholding() {
+  const { money } = useAppSettings();
+  const now = new Date();
+  const [year, setYear] = useState(now.getFullYear());
+  const [quarter, setQuarter] = useState(Math.floor(now.getMonth() / 3) + 1);
+  const [data, setData] = useState(null);
+  const [codes, setCodes] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    setData(null);
+    api.get(`/payments/withholding?year=${year}&quarter=${quarter}`).then(setData).catch((ex) => setError(ex.message));
+  }, [year, quarter]);
+  const get2307 = (p) => downloadFile(`/payments/withholding/2307?year=${year}&quarter=${quarter}&payee=${encodeURIComponent(p.key)}`, `2307 ${p.name} Q${quarter} ${year}.pdf`).catch((ex) => setError(ex.message));
+  return (
+    <div className="card">
+      <CardHead icon="percent" title="Withholding tax" subtitle="Tax withheld from supplier payments, per quarter: remit it to the BIR and give each supplier a 2307." />
+      <div className="form-inline pay-filters">
+        <div className="form-row">
+          <label>Year</label>
+          <select value={year} onChange={(e) => setYear(Number(e.target.value))}>
+            {[0, 1, 2, 3].map((k) => <option key={k} value={now.getFullYear() - k}>{now.getFullYear() - k}</option>)}
+          </select>
+        </div>
+        <div className="form-row">
+          <label>Quarter</label>
+          <select value={quarter} onChange={(e) => setQuarter(Number(e.target.value))}>
+            {[1, 2, 3, 4].map((k) => <option key={k} value={k}>Q{k}</option>)}
+          </select>
+        </div>
+        <button type="button" className="btn btn-secondary" onClick={() => setCodes(true)}>Tax codes</button>
+      </div>
+      {error && <div className="error-banner">{error}</div>}
+      {!data ? <p>Loading…</p> : (
+        <>
+          <ExactFigures>
+            <div className="grid grid-4 tiles pay-tiles pay-recon-tiles">
+              <StatTile icon="percent" tone="blue" value={money(data.totals.tax)} label="Tax withheld" hint={`${data.from} to ${data.to}`} />
+              <StatTile icon="coins" tone="green" value={money(data.totals.base)} label="Payments subject to tax" />
+              <StatTile icon="users" tone="amber" value={String(data.totals.payees)} label="Payees" hint="One 2307 each" />
+              <StatTile icon="receipt" tone="blue" value={String(data.totals.payments)} label="Payments" />
+            </div>
+          </ExactFigures>
+          {data.company_tin_missing && <p className="pay-hint pay-missing">The company's TIN is not set — add it under Administration → Branding so it prints on the 2307.</p>}
+          {data.payees.length === 0 ? (
+            <p className="pay-hint">No tax was withheld from payments made in Q{quarter} {year}.</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="stack-on-phone">
+                <thead><tr><th>Payee</th><th>TIN</th><th>Tax codes</th><th className="num">Subject to tax</th><th className="num">Withheld</th><th aria-label="2307" /></tr></thead>
+                <tbody>
+                  {data.payees.map((p2) => (
+                    <tr key={p2.key}>
+                      <td>{p2.name}<div className="pay-sub">{p2.payments} payment{p2.payments === 1 ? "" : "s"}</div></td>
+                      <td data-label="TIN">{p2.tin || <span className="pay-missing">missing</span>}</td>
+                      <td data-label="Tax codes">{p2.codes.map((c) => `${c.atc} ${c.rate}%`).join(", ")}</td>
+                      <td className="num" data-label="Subject to tax">{money(p2.base)}</td>
+                      <td className="num" data-label="Withheld"><strong>{money(p2.tax)}</strong></td>
+                      <td><button type="button" className="btn btn-secondary btn-sm" onClick={() => get2307(p2)}>2307 (PDF)</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="pay-hint">The quarter a payment falls in is the day the money went out. The Payments Excel report has every line on its Withholding Tax sheet, for the 1601-EQ and its QAP.</p>
+        </>
+      )}
+      {codes && <EwtCodes onClose={() => setCodes(false)} />}
+    </div>
+  );
+}
+
 function ListLoader({ path, children, refreshKey }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
@@ -2892,6 +3526,8 @@ export default function Payments() {
           { key: "register", label: "Register" },
           { key: "vouchers", label: "Vouchers" },
           { key: "pdc", label: "Post-dated checks", count: options.counts.pdc },
+          { key: "bills", label: "Bills", count: options.counts.bills_due },
+          { key: "withholding", label: "Withholding tax" },
           { key: "suppliers", label: "Suppliers" },
           { key: "booklets", label: "Check booklets" },
           { key: "settings", label: "Settings" },
@@ -2988,6 +3624,36 @@ export default function Payments() {
       {active === "vouchers" && <Vouchers onOpen={open} />}
       {active === "pdc" && <PostDated onOpen={open} />}
       {active === "booklets" && <Booklets options={options} onOpenRequest={open} />}
+      {active === "bills" && (
+        <Bills
+          openBillId={params.get("bill")}
+          onOpenBill={(bid) => setParams(bid ? { bill: String(bid) } : {})}
+          onOpenRequest={(rid) => setParams({ open: String(rid) })}
+          onRequest={(b) => {
+            setParams({});
+            setForm({
+              bill: b,
+              prefill: {
+                category: "supplier",
+                supplier_bill_id: String(b.id),
+                payee_supplier_id: String(b.supplier_id),
+                payee: b.supplier_name,
+                amount: String(b.unrequested),
+                purpose: `Bill ${b.bill_no}${b.description ? ` — ${b.description}` : ""}`,
+                invoice_ref: b.bill_no,
+                invoice_date: b.bill_date,
+                invoice_amount: String(b.amount),
+                due_date: b.due_date,
+                cost_center: b.cost_center || "",
+                purchase_order_id: b.purchase_order_id ? String(b.purchase_order_id) : "",
+              },
+            });
+          }}
+          refreshKey={refresh}
+          onChanged={changed}
+        />
+      )}
+      {active === "withholding" && <Withholding />}
       {active === "suppliers" && (
         <Suppliers
           canEdit={me.pays}
@@ -3002,6 +3668,8 @@ export default function Payments() {
         <RequestForm
           options={options}
           editing={form.editing}
+          prefill={form.prefill}
+          bill={form.bill}
           onClose={() => setForm(null)}
           onSaved={(saved) => {
             setForm(null);

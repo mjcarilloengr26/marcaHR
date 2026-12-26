@@ -58,12 +58,13 @@ const money = (n) => Math.round((Number(n) || 0) * 100) / 100;
 // report keep their pre-signed manager step either way — it waits on nobody
 // and records who approved the record behind it.
 async function settings() {
-  const row = await db.prepare("SELECT admin_threshold, skip_manager, skip_finance, pdc_remind_days FROM payment_settings WHERE id = 1").get();
+  const row = await db.prepare("SELECT admin_threshold, skip_manager, skip_finance, pdc_remind_days, budget_check FROM payment_settings WHERE id = 1").get();
   return {
     admin_threshold: row ? Number(row.admin_threshold) : 50000,
     skip_manager: Boolean(row?.skip_manager),
     skip_finance: Boolean(row?.skip_finance),
     pdc_remind_days: row?.pdc_remind_days == null ? 3 : Number(row.pdc_remind_days),
+    budget_check: ["off", "warn", "block"].includes(row?.budget_check) ? row.budget_check : "warn",
   };
 }
 
@@ -212,8 +213,9 @@ async function insertRequest(fields, route, preApproved) {
     .prepare(
       `INSERT INTO payment_requests (reference, category, payee, payee_employee_id, payee_supplier_id, payee_tin, payee_address, purpose, amount,
          invoice_ref, invoice_date, invoice_amount, due_date, cost_center, preferred_method, purchase_order_id, cash_advance_id, expense_report_id, source,
-         requested_by, requester_employee_id, route_manager_id, status, current_step, submitted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`
+         requested_by, requester_employee_id, route_manager_id, status, current_step, submitted_at,
+         ewt_atc, ewt_rate, ewt_vat, ewt_base, ewt_amount, supplier_bill_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       reference, fields.category, fields.payee, fields.payee_employee_id || null, fields.payee_supplier_id || null, fields.payee_tin || null, fields.payee_address || null,
@@ -221,7 +223,9 @@ async function insertRequest(fields, route, preApproved) {
       fields.invoice_amount == null ? null : money(fields.invoice_amount), fields.due_date || null, fields.cost_center || null,
       fields.preferred_method || null, fields.purchase_order_id || null, fields.cash_advance_id || null, fields.expense_report_id || null,
       fields.source || "manual", fields.requested_by || null, fields.requester_employee_id || null, fields.route_manager_id || null,
-      firstOpen.step_no, nowUtc()
+      firstOpen.step_no, nowUtc(),
+      fields.ewt_atc || null, fields.ewt_rate == null ? null : Number(fields.ewt_rate), Boolean(fields.ewt_vat),
+      fields.ewt_base == null ? null : money(fields.ewt_base), money(fields.ewt_amount || 0), fields.supplier_bill_id || null
     );
   const id = info.lastInsertRowid;
   await writeSteps(id, route, preApproved);
@@ -882,6 +886,8 @@ async function alertIfNowLow(bankId, before) {
 }
 
 module.exports = {
+  financeAndAdminEmails,
+  guardedMail,
   bankBalances,
   bankBalance,
   bankLedger,
