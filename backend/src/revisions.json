@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-26T08:48:11.222Z",
-   "subject": "Sales commission by project margin and collections; SOP charged to projects\n\n- Commission = tier rate (from project profit margin) x amount the customer paid; defaults 10-29.99% 0.5%, 30-50% 1%, over 50% 2%\n- Admin: Commission page (summary by salesperson and payment, warnings, editable tiers, VAT and 2307 switches; audit-logged)\n- Salespeople: My Commission page with only their own earned commission\n- Project cost = POs + expense reports (SOP included) + stock issued, same as the Projects page\n- SOP: expense reports with an SOP line need a project to submit/approve; SOP cash advances name their project and the liquidation starts on it; HR/Admin can set a filed report's project\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-26T09:45:55.840Z",
+   "subject": "Petty cash fund (M3): vouchers, replenishment, counts\n\n- Funds with a custodian, float, cost centre and low-cash alert; set up, topped up, cash returned and closed by Finance/Admin\n- Opening float, top-ups and replenishments are payment requests on the usual approval route (manager signs replenishments); custodian is the payee\n- Vouchers (PCV-year-0001) with receipt or reason, expense category, project (required for SOP), cost centre; capped at cash on hand\n- Replenishment bundles open vouchers and locks them; cancelling frees them; voiding the payment takes the cash back\n- Cash counts against the books; over/short needs a note and e-mails Finance/Admin; low-cash e-mail on crossing\n- Vouchers count as project spend (margin, commission) and cost-centre spend\n- Payments: Petty cash tab for custodians and Finance/Admin/HR; replenishment requests list their vouchers and receipts; audit-logged\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "9aa5c73",
+   "date": "2026-12-26T16:48:11+08:00",
+   "subject": "Sales commission by project margin and collections; SOP charged to projects"
   },
   {
    "commit": "e87cbea",

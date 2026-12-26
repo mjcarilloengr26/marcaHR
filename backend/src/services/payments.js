@@ -40,6 +40,7 @@ const CATEGORY_LABEL = {
   payroll: "Payroll",
   government: "Government (tax, SSS, PhilHealth, Pag-IBIG)",
   other: "Other",
+  petty_cash: "Petty cash fund",
 };
 const METHOD_LABEL = { check: "Check", bank_transfer: "Bank transfer", cash: "Cash" };
 

@@ -2206,7 +2206,8 @@ function runMigrations() {
       .then(() => ensureAwards())
       .then(() => backfillPaidInvoiceReceipts())
       .then(() => ensurePayments())
-      .then(() => ensureCommission());
+      .then(() => ensureCommission())
+      .then(() => ensurePettyCash());
 }
 
 // Payments: request for payment (RFP) -> approval route -> disbursement
@@ -2237,6 +2238,109 @@ function runMigrations() {
 // SOP spending belongs to a job, so a cash advance can now name its project:
 // the report that liquidates it starts on the same project, and an SOP line
 // cannot be submitted without one (expenses.routes.js).
+// Petty cash: a fixed float (imprest) held by a custodian.
+//
+//   fund      the float itself; its size is what was paid into it (fund and
+//             top-up movements whose payment request was paid) less cash handed
+//             back.
+//   movement  every peso into or out of the float as a whole: the opening
+//             funding, a top-up, a replenishment, cash returned. Money in goes
+//             through Payments like every other payment (a payment request
+//             with source 'petty_cash'), so it is approved, paid and on the
+//             register; the movement only says what the request was for.
+//   voucher   one petty cash voucher (PCV): what the custodian paid out. It is
+//             "open" until a replenishment takes it, and replenished once that
+//             replenishment's payment request is paid. A cancelled
+//             replenishment frees its vouchers again.
+//   count     a cash count against what the books say is on hand.
+//
+// Nothing here stores a balance. Cash on hand, the float and each voucher's
+// state are worked out from the movements, their requests and the vouchers,
+// the same way bank balances and supplier bills are.
+async function ensurePettyCash() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS petty_cash_funds (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      custodian_employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE RESTRICT,
+      cost_center TEXT,
+      low_alert_percent NUMERIC(5,2) NOT NULL DEFAULT 25 CHECK (low_alert_percent >= 0 AND low_alert_percent <= 100),
+      status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','closed')),
+      notes TEXT,
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),
+      closed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      closed_at TEXT,
+      low_alerted_at TEXT
+    )`);
+  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS uq_petty_cash_funds_name ON petty_cash_funds(lower(btrim(name))) WHERE status = 'active'");
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS petty_cash_movements (
+      id SERIAL PRIMARY KEY,
+      fund_id INTEGER NOT NULL REFERENCES petty_cash_funds(id) ON DELETE RESTRICT,
+      kind TEXT NOT NULL CHECK (kind IN ('fund','top_up','replenish','return')),
+      amount NUMERIC(14,2) NOT NULL CHECK (amount > 0),
+      movement_date TEXT NOT NULL,
+      payment_request_id INTEGER REFERENCES payment_requests(id) ON DELETE SET NULL,
+      bank_entry_id INTEGER REFERENCES bank_entries(id) ON DELETE SET NULL,
+      note TEXT,
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+    )`);
+  await pool.query("CREATE INDEX IF NOT EXISTS idx_petty_cash_movements_fund ON petty_cash_movements(fund_id)");
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS petty_cash_vouchers (
+      id SERIAL PRIMARY KEY,
+      fund_id INTEGER NOT NULL REFERENCES petty_cash_funds(id) ON DELETE RESTRICT,
+      voucher_no TEXT NOT NULL UNIQUE,
+      voucher_date TEXT NOT NULL,
+      payee TEXT NOT NULL,
+      category TEXT NOT NULL,
+      description TEXT,
+      amount NUMERIC(14,2) NOT NULL CHECK (amount > 0),
+      project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+      cost_center TEXT,
+      receipt_ref TEXT,
+      no_receipt_reason TEXT,
+      file_name TEXT,
+      file_mime TEXT,
+      file_data TEXT,
+      movement_id INTEGER REFERENCES petty_cash_movements(id) ON DELETE SET NULL,
+      status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','voided')),
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),
+      updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      updated_at TEXT,
+      voided_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      voided_at TEXT,
+      void_reason TEXT
+    )`);
+  await pool.query("CREATE INDEX IF NOT EXISTS idx_petty_cash_vouchers_fund ON petty_cash_vouchers(fund_id, voucher_date)");
+  await pool.query("CREATE INDEX IF NOT EXISTS idx_petty_cash_vouchers_project ON petty_cash_vouchers(project_id)");
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS petty_cash_counts (
+      id SERIAL PRIMARY KEY,
+      fund_id INTEGER NOT NULL REFERENCES petty_cash_funds(id) ON DELETE RESTRICT,
+      counted_on TEXT NOT NULL,
+      counted_amount NUMERIC(14,2) NOT NULL CHECK (counted_amount >= 0),
+      expected_amount NUMERIC(14,2) NOT NULL,
+      note TEXT,
+      counted_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+    )`);
+  // Payment requests that fund or replenish a petty cash float.
+  await pool.query("ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS petty_cash_fund_id INTEGER REFERENCES petty_cash_funds(id) ON DELETE SET NULL");
+  await pool.query(`
+    DO $$ BEGIN
+      ALTER TABLE payment_requests DROP CONSTRAINT IF EXISTS payment_requests_category_check;
+      ALTER TABLE payment_requests ADD CONSTRAINT payment_requests_category_check
+        CHECK (category IN ('supplier','bill','cash_advance','reimbursement','payroll','government','other','petty_cash'));
+      ALTER TABLE payment_requests DROP CONSTRAINT IF EXISTS payment_requests_source_check;
+      ALTER TABLE payment_requests ADD CONSTRAINT payment_requests_source_check
+        CHECK (source IN ('manual','cash_advance','expense_report','petty_cash'));
+    END $$;`);
+}
+
 async function ensureCommission() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS commission_settings (

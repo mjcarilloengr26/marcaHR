@@ -8,6 +8,7 @@ import StatTile, { ExactFigures } from "../components/StatTile";
 import DecimalInput from "../components/DecimalInput";
 import SuggestInput from "../components/SuggestInput";
 import { compressImageFile, readFileAsDataUrl } from "../utils/image";
+import PettyCash from "./PettyCash";
 
 // Payments: every peso that leaves the company.
 //
@@ -20,6 +21,8 @@ import { compressImageFile, readFileAsDataUrl } from "../utils/image";
 //   Register         Finance / Admin / HR: every check and payment, with
 //                    totals and a spreadsheet export.
 //   Post-dated       checks dated after their issue day, until they clear; daily e-mail reminder.
+//   Petty cash       funds kept by a custodian: vouchers, replenishment, counts
+//                    (PettyCash.jsx). Custodians see their own fund here too.
 //   Settings         the Admin approval limit and the bank accounts, with their
 //                    balance forwarded, ledger and low-balance alert.
 //
@@ -1225,7 +1228,7 @@ function RequestDetail({ id, options, onClose, onChanged, onEdit, onOpen, onOpen
         <div className="pay-detail-head">
           <div>
             <h2>{r.reference}</h2>
-            <p className="subtitle">{r.category_label}{r.source !== "manual" ? " · filed automatically on approval" : ""}</p>
+            <p className="subtitle">{r.category_label}{r.source === "petty_cash" ? " · from the petty cash fund" : r.source !== "manual" ? " · filed automatically on approval" : ""}</p>
           </div>
           <div className="pay-detail-amount">
             <strong>{money(r.amount)}</strong>
@@ -1287,8 +1290,40 @@ function RequestDetail({ id, options, onClose, onChanged, onEdit, onOpen, onOpen
           {r.po_number && <div><dt>Purchase order</dt><dd>{r.po_number}{r.po_vendor ? ` · ${r.po_vendor}` : ""}</dd></div>}
           {r.cash_advance_reference && <div><dt>Cash advance</dt><dd>{r.cash_advance_reference}</dd></div>}
           {r.expense_report_title && <div><dt>Expense report</dt><dd>{r.expense_report_title}</dd></div>}
+          {r.petty_cash && (
+            <div>
+              <dt>Petty cash</dt>
+              <dd>
+                {r.petty_cash.fund_name} · {{ fund: "opening float", top_up: "top-up", replenish: "replenishment" }[r.petty_cash.kind] || r.petty_cash.kind}
+                {(options.me.seesAll || options.petty_cash?.custodian_of > 0) && <small> · <a href={`/payments/petty-cash?fund=${r.petty_cash.fund_id}`}>open the fund</a></small>}
+              </dd>
+            </div>
+          )}
           <div><dt>Filed by</dt><dd>{r.requested_by_name || (r.source !== "manual" ? "The app, on approval" : "—")} · {formatDateTime(r.submitted_at)}</dd></div>
         </dl>
+
+        {r.petty_cash?.vouchers?.length > 0 && (
+          <div className="table-wrap">
+            <table className="stack-on-phone">
+              <thead><tr><th>Voucher</th><th>Paid to</th><th>For</th><th className="num">Amount</th><th>Receipt</th></tr></thead>
+              <tbody>
+                {r.petty_cash.vouchers.map((v) => (
+                  <tr key={v.id}>
+                    <td>{v.voucher_no}<div className="pay-sub">{v.voucher_date}</div></td>
+                    <td data-label="Paid to">{v.payee}{v.description ? <div className="pay-sub">{v.description}</div> : null}</td>
+                    <td data-label="For">{v.category}{v.project ? <div className="pay-sub">📁 {v.project}</div> : null}</td>
+                    <td className="num" data-label="Amount">{money(v.amount)}</td>
+                    <td data-label="Receipt">
+                      {v.has_file
+                        ? <button type="button" className="link-button" onClick={() => downloadFile(`/payments/petty-cash/vouchers/${v.id}/file`, v.receipt_ref || v.voucher_no).catch((ex) => setError(ex.message))}>{v.receipt_ref || "view"}</button>
+                        : <span className="pay-sub">None — {v.no_receipt_reason}</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         {r.link_problem && (
           <div className="pay-alert pay-alert-warn">
@@ -3520,6 +3555,7 @@ export default function Payments() {
     { key: "requests", label: "My requests" },
     { key: "approvals", label: "Waiting for me", count: options.counts.waiting },
     ...(me.pays ? [{ key: "to-pay", label: "To pay", count: options.counts.to_pay }] : []),
+    ...(me.seesAll || options.petty_cash?.custodian_of ? [{ key: "petty-cash", label: "Petty cash", count: options.counts.petty_low }] : []),
     ...(me.seesAll
       ? [
           { key: "all", label: "All requests" },
@@ -3649,6 +3685,15 @@ export default function Payments() {
               },
             });
           }}
+          refreshKey={refresh}
+          onChanged={changed}
+        />
+      )}
+      {active === "petty-cash" && (
+        <PettyCash
+          openFundId={params.get("fund")}
+          onOpenFund={(fid) => setParams(fid ? { fund: String(fid) } : {})}
+          onOpenRequest={(rid) => setParams({ open: String(rid) })}
           refreshKey={refresh}
           onChanged={changed}
         />

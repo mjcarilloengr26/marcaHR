@@ -11,16 +11,30 @@ const money = (n) => Math.round((Number(n) || 0) * 100) / 100;
 //
 // Only counted statuses (see expenseScope): a refused claim is not spend, and
 // a draft is somebody part-way through typing — neither should eat a budget.
+// Petty cash vouchers count here too, by their own cost centre and date: the
+// fund's replenishment request is left out of the payment figure below (it is
+// not 'manual'), so each peso is counted once, when the custodian paid it.
 const SPEND_SQL = `
-  SELECT LOWER(TRIM(r.cost_center)) AS key,
-         COALESCE(SUM(i.amount), 0) AS spent,
-         COUNT(DISTINCT r.id)::int AS reports
-  FROM expense_reports r
-  JOIN expense_items i ON i.report_id = r.id
-  WHERE r.status IN ${COUNTED_SQL}
-    AND COALESCE(TRIM(r.cost_center), '') <> ''
-    AND substr(r.created_at, 1, 4) = ?
-  GROUP BY 1`;
+  SELECT key, SUM(spent) AS spent, SUM(reports)::int AS reports
+  FROM (
+    SELECT LOWER(TRIM(r.cost_center)) AS key,
+           COALESCE(SUM(i.amount), 0) AS spent,
+           COUNT(DISTINCT r.id) AS reports
+    FROM expense_reports r
+    JOIN expense_items i ON i.report_id = r.id
+    WHERE r.status IN ${COUNTED_SQL}
+      AND COALESCE(TRIM(r.cost_center), '') <> ''
+      AND substr(r.created_at, 1, 4) = ?
+    GROUP BY 1
+    UNION ALL
+    SELECT LOWER(TRIM(v.cost_center)), COALESCE(SUM(v.amount), 0), 0
+    FROM petty_cash_vouchers v
+    WHERE v.status = 'active'
+      AND COALESCE(TRIM(v.cost_center), '') <> ''
+      AND substr(v.voucher_date, 1, 4) = ?
+    GROUP BY 1
+  ) x
+  GROUP BY key`;
 
 // Payment requests filed by hand against a cost centre count as well: a
 // supplier bill paid through Payments is spend just as much as a receipt on an
@@ -48,7 +62,7 @@ async function withSpend(year) {
   const [centers, budgets, expenseSpend, paySpend] = await Promise.all([
     db.prepare("SELECT * FROM cost_centers ORDER BY name").all(),
     db.prepare("SELECT cost_center_id, amount FROM cost_center_budgets WHERE year = ?").all(year),
-    db.prepare(SPEND_SQL).all(String(year)),
+    db.prepare(SPEND_SQL).all(String(year), String(year)),
     db.prepare(PAY_SPEND_SQL).all(String(year)),
   ]);
   // One row per name: expense-report spend and payment spend side by side.

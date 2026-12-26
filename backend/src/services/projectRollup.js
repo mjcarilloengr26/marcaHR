@@ -21,12 +21,23 @@ const money = (n) => Math.round((Number(n) || 0) * 100) / 100;
 //   - invoiced excludes drafts, which is the rule the unsent-invoice figure on
 //     the Snapshot already depends on.
 
+// Petty cash vouchers charged to a job count with the expense reports: the
+// custodian paid it out of the fund, which is spending on the job all the same.
 const SPEND_SQL = `
-  SELECT r.project_id, COALESCE(SUM(i.amount), 0) AS spent, COUNT(DISTINCT r.id)::int AS reports
-  FROM expense_reports r
-  JOIN expense_items i ON i.report_id = r.id
-  WHERE r.project_id IS NOT NULL AND r.status IN ${COUNTED_SQL}
-  GROUP BY r.project_id`;
+  SELECT project_id, SUM(spent) AS spent, SUM(reports)::int AS reports
+  FROM (
+    SELECT r.project_id, COALESCE(SUM(i.amount), 0) AS spent, COUNT(DISTINCT r.id) AS reports
+    FROM expense_reports r
+    JOIN expense_items i ON i.report_id = r.id
+    WHERE r.project_id IS NOT NULL AND r.status IN ${COUNTED_SQL}
+    GROUP BY r.project_id
+    UNION ALL
+    SELECT v.project_id, COALESCE(SUM(v.amount), 0), 0
+    FROM petty_cash_vouchers v
+    WHERE v.project_id IS NOT NULL AND v.status = 'active'
+    GROUP BY v.project_id
+  ) x
+  GROUP BY project_id`;
 
 const PROCUREMENT_SQL = `
   SELECT project_id, COALESCE(SUM(amount), 0) AS spent, COUNT(*)::int AS purchase_orders

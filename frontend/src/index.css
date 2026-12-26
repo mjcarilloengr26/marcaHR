@@ -3172,6 +3172,7 @@ p[data-bad="1"] { color: var(--danger); }
 .pay-missing { color: var(--danger); }
 .pay-voided td { opacity: 0.55; }
 .pay-actions-cell { white-space: nowrap; }
+.pay-fund-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
 .pay-recon-block { margin: 14px 0; }
 .pay-recon-tiles .stat-tile-value { font-size: calc(18px * var(--font-scale)); white-space: nowrap; }
 @media (max-width: 1100px) { .pay-recon-tiles.grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

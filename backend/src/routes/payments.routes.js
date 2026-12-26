@@ -6,6 +6,7 @@ const { logRequestEvent } = require("../services/auditLog");
 const P = require("../services/payments");
 const E = require("../services/ewt");
 const AP = require("../services/apBills");
+const PC = require("../services/pettyCash");
 const { budgetCheck } = require("../services/costCenterSpend");
 
 // Payments — request for payment (RFP) -> approval route -> check issuance.
@@ -233,7 +234,7 @@ async function ensureSupplier(fields, req, userId) {
 
 async function checkFields(body, ctx, exceptId = 0) {
   const category = String(body.category || "");
-  if (!P.CATEGORY_LABEL[category] || category === "cash_advance") return { error: "Choose what the payment is for" };
+  if (!P.CATEGORY_LABEL[category] || category === "cash_advance" || category === "petty_cash") return { error: "Choose what the payment is for" };
   // Filed against a supplier bill: the bill decides the supplier, the invoice
   // number, date and amount; due date, PO and cost centre default to the bill's.
   let bill = null;
@@ -455,6 +456,11 @@ router.get(
       const { bills } = await AP.list({ status: "open" });
       billsDue = bills.filter((x) => x.unrequested > 0.005 && x.days_to_due !== null && x.days_to_due <= 7).length;
     }
+    // Petty cash: funds this person keeps, and (for Finance/Admin/HR) funds low on cash.
+    const myFunds = ctx.employeeId
+      ? (await db.prepare("SELECT COUNT(*)::int AS n FROM petty_cash_funds WHERE status = 'active' AND custodian_employee_id = ?").get(ctx.employeeId)).n
+      : 0;
+    const pettyLow = ctx.seesAll || myFunds ? (await PC.funds({ employeeId: ctx.employeeId, all: ctx.seesAll })).filter((x) => x.low).length : 0;
     const settingsNow = await P.settings();
     let manager = null;
     if (ctx.employeeId && !skip_manager) {
@@ -469,7 +475,7 @@ router.get(
       skip_manager,
       skip_finance,
       categories: Object.entries(P.CATEGORY_LABEL)
-        .filter(([k]) => k !== "cash_advance")
+        .filter(([k]) => k !== "cash_advance" && k !== "petty_cash")
         .map(([key, label]) => ({ key, label })),
       methods: Object.entries(P.METHOD_LABEL).map(([key, label]) => ({ key, label })),
       bank_accounts: banks,
@@ -478,7 +484,8 @@ router.get(
       ewt_codes: await E.codes({ activeOnly: true }),
       ewt_categories: [...E.EWT_CATEGORIES],
       vat_rate: E.VAT_RATE,
-      counts: { waiting, to_pay: toPay, pdc: pdcAlerts, low_banks: lowBanks, bills_due: billsDue },
+      counts: { waiting, to_pay: toPay, pdc: pdcAlerts, low_banks: lowBanks, bills_due: billsDue, petty_low: pettyLow },
+      petty_cash: { custodian_of: myFunds },
     });
   })
 );
@@ -1382,8 +1389,9 @@ router.get(
       link_problem: await P.linkProblem(row),
       budget: await budgetOf(row),
       bill: row.supplier_bill_id ? await AP.one(row.supplier_bill_id) : null,
+      petty_cash: row.source === "petty_cash" ? await PC.forRequest(row.id) : null,
       can_set_withholding: ctx.pays && ["pending", "approved"].includes(row.status) && E.EWT_CATEGORIES.has(row.category),
-      can_refile: ctx.pays && row.source !== "manual" && ["pending", "approved", "rejected", "cancelled"].includes(row.status),
+      can_refile: ctx.pays && !["manual", "petty_cash"].includes(row.source) && ["pending", "approved", "rejected", "cancelled"].includes(row.status),
       can_sign: verdict.ok,
       sign_blocked: row.status === "pending" && !verdict.ok && !owner && (ctx.seesAll || Number(row.route_manager_id) === Number(ctx.employeeId)) ? verdict.reason : null,
       can_edit: owner && row.status === "rejected" && row.source === "manual",
@@ -1600,6 +1608,7 @@ router.post(
     const { row, ctx } = found;
     if (!ctx.pays) return res.status(403).json({ error: "Only Finance or an Admin files a request again" });
     if (row.source === "manual") return res.status(400).json({ error: "Only a request made from a cash advance or expense report is filed again from it" });
+    if (row.source === "petty_cash") return res.status(400).json({ error: "Cancel it, then ask again from Payments → Petty cash: its vouchers are freed when it is cancelled" });
     if (["issued", "paid"].includes(row.status)) return res.status(400).json({ error: "A payment has been issued on it — void it first" });
     if (row.status === "cancelled") {
       const col = row.source === "cash_advance" ? "cash_advance_id" : "expense_report_id";
