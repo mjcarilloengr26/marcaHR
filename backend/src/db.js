@@ -2204,7 +2204,231 @@ function runMigrations() {
       .then(() => ensureLoginNotice())
       .then(() => ensureAppraisals())
       .then(() => ensureAwards())
-      .then(() => backfillPaidInvoiceReceipts());
+      .then(() => backfillPaidInvoiceReceipts())
+      .then(() => ensurePayments());
+}
+
+// Payments: request for payment (RFP) -> approval route -> disbursement
+// (check, bank transfer or cash). See routes/payments.routes.js for the flow
+// and services/payments.js for the rules. Every peso that leaves the company
+// is meant to pass through here, so each step is stamped with who and when.
+//
+// payment_requests     one request: payee, amount, purpose, what it pays for
+//                      (a PO, a cash advance, an expense report) and where it
+//                      is on its route. status: pending (on its route),
+//                      approved (ready to pay), rejected (sent back), issued
+//                      (check prepared, not yet handed over), paid, cancelled.
+// payment_request_steps  the route, one row per step: manager -> finance ->
+//                      admin (only at or above payment_settings.admin_threshold).
+// payment_files        supporting documents of the request (kind 'support':
+//                      invoice, billing, quotation) and proof of payment (kind
+//                      'proof': signed voucher or receipt, deposit slip,
+//                      transfer screenshot), kept out of the list queries.
+// disbursements        how it was paid. One live (not voided) disbursement per
+//                      request; a voided check keeps its number, so the check
+//                      register has no gaps.
+// bank_accounts        the company accounts checks are drawn on.
+async function ensurePayments() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS payment_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      admin_threshold NUMERIC(14,2) NOT NULL DEFAULT 50000 CHECK (admin_threshold >= 0),
+      updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      updated_at TEXT
+    )`);
+  await pool.query("INSERT INTO payment_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING");
+  // Admin switch: leave the manager step out of new requests (Finance first).
+  await pool.query("ALTER TABLE payment_settings ADD COLUMN IF NOT EXISTS skip_manager BOOLEAN NOT NULL DEFAULT false");
+  // Post-dated checks: Finance is e-mailed this many days before a check's date.
+  await pool.query("ALTER TABLE payment_settings ADD COLUMN IF NOT EXISTS pdc_remind_days INTEGER NOT NULL DEFAULT 3");
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS bank_accounts (
+      id SERIAL PRIMARY KEY,
+      bank_name TEXT NOT NULL,
+      account_name TEXT NOT NULL,
+      account_number TEXT,
+      next_check_no TEXT,
+      active BOOLEAN NOT NULL DEFAULT true,
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+    )`);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS payment_requests (
+      id SERIAL PRIMARY KEY,
+      reference TEXT NOT NULL UNIQUE,
+      category TEXT NOT NULL CHECK (category IN ('supplier','bill','cash_advance','reimbursement','payroll','government','other')),
+      payee TEXT NOT NULL,
+      payee_employee_id INTEGER REFERENCES employees(id) ON DELETE SET NULL,
+      payee_tin TEXT,
+      payee_address TEXT,
+      purpose TEXT NOT NULL,
+      amount NUMERIC(14,2) NOT NULL CHECK (amount > 0),
+      invoice_ref TEXT,
+      due_date TEXT,
+      cost_center TEXT,
+      preferred_method TEXT CHECK (preferred_method IN ('check','bank_transfer','cash')),
+      purchase_order_id INTEGER REFERENCES purchase_orders(id) ON DELETE SET NULL,
+      cash_advance_id INTEGER REFERENCES cash_advances(id) ON DELETE SET NULL,
+      expense_report_id INTEGER REFERENCES expense_reports(id) ON DELETE SET NULL,
+      source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual','cash_advance','expense_report')),
+      requested_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      requester_employee_id INTEGER REFERENCES employees(id) ON DELETE SET NULL,
+      route_manager_id INTEGER REFERENCES employees(id) ON DELETE SET NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected','issued','paid','cancelled')),
+      current_step INTEGER NOT NULL DEFAULT 1,
+      submitted_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),
+      decided_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      decided_at TEXT,
+      decision_note TEXT,
+      cancelled_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      cancelled_at TEXT,
+      cancel_reason TEXT,
+      paid_at TEXT,
+      created_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+    )`);
+  await pool.query("CREATE INDEX IF NOT EXISTS idx_payment_requests_status ON payment_requests(status)");
+  await pool.query("CREATE INDEX IF NOT EXISTS idx_payment_requests_requested_by ON payment_requests(requested_by)");
+  // One live request per cash advance / expense report, so approving one
+  // twice can never pay it twice.
+  await pool.query(
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_payment_requests_cash_advance ON payment_requests(cash_advance_id) WHERE cash_advance_id IS NOT NULL AND source = 'cash_advance' AND status <> 'cancelled'"
+  );
+  await pool.query(
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_payment_requests_expense_report ON payment_requests(expense_report_id) WHERE expense_report_id IS NOT NULL AND source = 'expense_report' AND status <> 'cancelled'"
+  );
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS payment_request_steps (
+      id SERIAL PRIMARY KEY,
+      request_id INTEGER NOT NULL REFERENCES payment_requests(id) ON DELETE CASCADE,
+      step_no INTEGER NOT NULL,
+      step_key TEXT NOT NULL CHECK (step_key IN ('manager','finance','admin')),
+      status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting','pending','approved','rejected')),
+      decided_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      decided_at TEXT,
+      note TEXT,
+      UNIQUE (request_id, step_no)
+    )`);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS disbursements (
+      id SERIAL PRIMARY KEY,
+      request_id INTEGER NOT NULL REFERENCES payment_requests(id) ON DELETE RESTRICT,
+      voucher_no TEXT NOT NULL UNIQUE,
+      method TEXT NOT NULL CHECK (method IN ('check','bank_transfer','cash')),
+      amount NUMERIC(14,2) NOT NULL CHECK (amount > 0),
+      bank_account_id INTEGER REFERENCES bank_accounts(id) ON DELETE RESTRICT,
+      check_no TEXT,
+      check_date TEXT,
+      reference TEXT,
+      status TEXT NOT NULL CHECK (status IN ('issued','released','cleared','voided')),
+      issued_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      issued_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),
+      released_to TEXT,
+      released_on TEXT,
+      released_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      released_at TEXT,
+      cleared_on TEXT,
+      cleared_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      voided_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      voided_at TEXT,
+      void_reason TEXT,
+      notes TEXT
+    )`);
+  await pool.query(
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_disbursements_check_no ON disbursements(bank_account_id, check_no) WHERE method = 'check'"
+  );
+  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS uq_disbursements_live ON disbursements(request_id) WHERE status <> 'voided'");
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS payment_files (
+      id SERIAL PRIMARY KEY,
+      request_id INTEGER NOT NULL REFERENCES payment_requests(id) ON DELETE CASCADE,
+      disbursement_id INTEGER REFERENCES disbursements(id) ON DELETE SET NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('support','proof')),
+      name TEXT NOT NULL,
+      mime TEXT NOT NULL,
+      bytes INTEGER NOT NULL,
+      data TEXT NOT NULL,
+      uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+    )`);
+  await pool.query("CREATE INDEX IF NOT EXISTS idx_payment_files_request ON payment_files(request_id)");
+
+  // Check booklets: each booklet the bank hands over, by its reference and
+  // check-number range, who holds it now (check_booklet_moves is the custody
+  // trail) and what became of every leaf — issued on a voucher
+  // (disbursements.booklet_id), voided, or spoiled blank (check_spoiled_leaves).
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS check_booklets (
+      id SERIAL PRIMARY KEY,
+      bank_account_id INTEGER NOT NULL REFERENCES bank_accounts(id) ON DELETE RESTRICT,
+      booklet_ref TEXT NOT NULL,
+      first_no TEXT NOT NULL,
+      last_no TEXT NOT NULL,
+      received_on TEXT NOT NULL,
+      received_from TEXT,
+      holder TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','cancelled')),
+      notes TEXT,
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),
+      UNIQUE (bank_account_id, booklet_ref)
+    )`);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS check_booklet_moves (
+      id SERIAL PRIMARY KEY,
+      booklet_id INTEGER NOT NULL REFERENCES check_booklets(id) ON DELETE CASCADE,
+      moved_on TEXT NOT NULL,
+      from_holder TEXT,
+      to_holder TEXT NOT NULL,
+      note TEXT,
+      recorded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      recorded_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+    )`);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS check_spoiled_leaves (
+      id SERIAL PRIMARY KEY,
+      booklet_id INTEGER NOT NULL REFERENCES check_booklets(id) ON DELETE CASCADE,
+      check_no TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      recorded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      recorded_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),
+      UNIQUE (booklet_id, check_no)
+    )`);
+  await pool.query("ALTER TABLE disbursements ADD COLUMN IF NOT EXISTS booklet_id INTEGER REFERENCES check_booklets(id) ON DELETE SET NULL");
+  // The supplier's invoice behind a request: its date and amount, next to the
+  // number already kept in invoice_ref. With them a request is checked against
+  // the PO and the invoice (no paying past either, no paying an invoice twice).
+  await pool.query("ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS invoice_date TEXT");
+  await pool.query("ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS invoice_amount NUMERIC(14,2)");
+  await pool.query(
+    "CREATE INDEX IF NOT EXISTS payment_requests_invoice_idx ON payment_requests (lower(btrim(payee)), lower(btrim(invoice_ref))) WHERE invoice_ref IS NOT NULL"
+  );
+  // Supplier records: who the company pays. Until now a supplier was only a
+  // name typed on a PO or an expense receipt; a record keeps its TIN, address
+  // and bank details in one place, and a payment request picks its payee from
+  // it so every payment to a supplier traces back to the same record.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS suppliers (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      tin TEXT,
+      address TEXT,
+      contact_person TEXT,
+      phone TEXT,
+      email TEXT,
+      bank_name TEXT,
+      bank_account_name TEXT,
+      bank_account_no TEXT,
+      payment_terms_days INTEGER,
+      status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','inactive')),
+      notes TEXT,
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),
+      updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      updated_at TEXT
+    )`);
+  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS suppliers_name_key ON suppliers (lower(btrim(name)))");
+  await pool.query("ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS payee_supplier_id INTEGER REFERENCES suppliers(id) ON DELETE SET NULL");
+  await pool.query("CREATE INDEX IF NOT EXISTS payment_requests_po_idx ON payment_requests (purchase_order_id) WHERE purchase_order_id IS NOT NULL");
 }
 
 // Annual appraisals — see routes/appraisals.routes.js for the flow and

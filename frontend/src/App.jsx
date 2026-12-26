@@ -46,6 +46,7 @@ const BrandingSettings = lazy(() => import("./pages/BrandingSettings"));
 const PageAccess = lazy(() => import("./pages/PageAccess"));
 const MenuOrder = lazy(() => import("./pages/MenuOrder"));
 const CashAdvances = lazy(() => import("./pages/CashAdvances"));
+const Payments = lazy(() => import("./pages/Payments"));
 const CostCenters = lazy(() => import("./pages/CostCenters"));
 const ExpenseCategories = lazy(() => import("./pages/ExpenseCategories"));
 const Projects = lazy(() => import("./pages/Projects"));
@@ -109,6 +110,8 @@ export default function App() {
         <Route path="/assets" element={<Protected><Assets /></Protected>} />
         <Route path="/board" element={<Protected><Board /></Protected>} />
         <Route path="/cash-advances" element={<Protected><CashAdvances /></Protected>} />
+        <Route path="/payments" element={<Protected><Payments /></Protected>} />
+        <Route path="/payments/:section" element={<Protected><Payments /></Protected>} />
         <Route path="/expenses" element={<Protected pageKey="expenses"><Expenses /></Protected>} />
         <Route path="/expenses/:section" element={<Protected pageKey="expenses"><Expenses /></Protected>} />
         <Route path="/snapshot" element={<Protected roles={["admin", "hr"]}><Snapshot /></Protected>} />

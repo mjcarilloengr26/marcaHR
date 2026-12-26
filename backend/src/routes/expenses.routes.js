@@ -2,6 +2,7 @@ const { createHash } = require("crypto");
 const { findDuplicates } = require("../services/duplicateExpenses");
 const { askAboutDuplicateExpenses } = require("../notifications");
 const express = require("express");
+const { fromExpenseReport, liveRequestForReport, issuedOnRecord, syncRecord } = require("../services/payments");
 const db = require("../db");
 const { requireAuth, requireRole, requireSelfOrRole } = require("../middleware/auth");
 const { notifyExpenseSubmitted, notifyExpenseStatusChanged } = require("../notifications");
@@ -237,8 +238,8 @@ async function withTotals(report) {
     .prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM expense_items WHERE report_id = ?")
     .get(report.id);
   const total_expenses = totals.total;
-  const positions = await advancePositions([report.cash_advance_id]);
-  return shapeTotals(report, total_expenses, { position: positions.get(report.cash_advance_id) });
+  const [positions, payment] = await Promise.all([advancePositions([report.cash_advance_id]), liveRequestForReport(report.id)]);
+  return { ...shapeTotals(report, total_expenses, { position: positions.get(report.cash_advance_id) }), payment_request: payment || null };
 }
 
 // Same shape as withTotals, but for a whole list at once: one GROUP BY query
@@ -884,6 +885,15 @@ async function loadEditableReport(req, res, next) {
   if (report.status !== "draft" && !isHr) {
     return res.status(400).json({ error: "Only draft reports can be edited" });
   }
+  if (report.status !== "draft") {
+    // HR correcting a filed report: not once its reimbursement is out, and a
+    // reimbursement still on its route is re-filed at the corrected amount.
+    const held = await issuedOnRecord({ expenseReportId: report.id });
+    if (held) return res.status(400).json({ error: held });
+    res.on("finish", () => {
+      if (res.statusCode < 400) syncRecord({ expenseReportId: report.id }, req.user.id, `Expense report "${report.title}" was edited`).catch(() => {});
+    });
+  }
   req.expenseReport = report;
   next();
 }
@@ -954,6 +964,11 @@ router.put(
       return res.json(await withTotals(report));
     }
 
+    // Reimbursed through Payments already: moving it onto an advance would pay
+    // the same spending twice.
+    const held = await issuedOnRecord({ expenseReportId: report.id });
+    if (held) return res.status(400).json({ error: held });
+
     let from = null;
     if (report.cash_advance_id) {
       from = await db.prepare("SELECT id, reference, status FROM cash_advances WHERE id = ?").get(report.cash_advance_id);
@@ -981,6 +996,10 @@ router.put(
       entityId: report.id,
       details: { from: from?.reference ?? null, to: to?.reference ?? null },
     });
+    // Settled through an advance now, it no longer needs a reimbursement (or,
+    // taken off one, it needs one): the request follows.
+    await syncRecord({ expenseReportId: report.id }, req.user.id, `Expense report "${report.title}" was relinked`);
+    if (report.status === "approved" && nextId === null) await fromExpenseReport(report.id, req.user.id);
     res.json(await withTotals(await db.prepare("SELECT * FROM expense_reports WHERE id = ?").get(report.id)));
   })
 );
@@ -995,6 +1014,11 @@ router.delete(
   asyncHandler(async (req, res) => {
     const report = await db.prepare("SELECT * FROM expense_reports WHERE id = ?").get(req.params.id);
     if (!report) return res.status(404).json({ error: "Expense report not found" });
+    const held = await issuedOnRecord({ expenseReportId: report.id });
+    if (held) return res.status(400).json({ error: held });
+    await db
+      .prepare("UPDATE payment_requests SET status = 'cancelled', cancelled_by = ?, cancelled_at = to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'), cancel_reason = ? WHERE expense_report_id = ? AND status IN ('pending','approved','rejected')")
+      .run(req.user.id, `Expense report "${report.title}" was deleted`, report.id);
     await db.prepare("DELETE FROM expense_reports WHERE id = ?").run(report.id);
     res.status(204).end();
   })
@@ -1071,6 +1095,15 @@ router.delete(
     if (report.status !== "draft" && !isHr) {
       return res.status(400).json({ error: "Only draft reports can be edited" });
     }
+    if (report.status !== "draft") {
+      // HR correcting a filed report: not once its reimbursement is out, and a
+      // reimbursement still on its route is re-filed at the corrected amount.
+      const held = await issuedOnRecord({ expenseReportId: report.id });
+      if (held) return res.status(400).json({ error: held });
+      res.on("finish", () => {
+        if (res.statusCode < 400) syncRecord({ expenseReportId: report.id }, req.user.id, `Expense report "${report.title}" was edited`).catch(() => {});
+      });
+    }
     await db.prepare("DELETE FROM expense_items WHERE id = ?").run(req.params.itemId);
     await refreshDerivedTitle(item.report_id);
     res.status(204).end();
@@ -1095,6 +1128,15 @@ router.put(
     if (!isOwner && !isHr) return res.status(403).json({ error: "Insufficient permissions" });
     if (report.status !== "draft" && !isHr) {
       return res.status(400).json({ error: "Only draft reports can be edited" });
+    }
+    if (report.status !== "draft") {
+      // HR correcting a filed report: not once its reimbursement is out, and a
+      // reimbursement still on its route is re-filed at the corrected amount.
+      const held = await issuedOnRecord({ expenseReportId: report.id });
+      if (held) return res.status(400).json({ error: held });
+      res.on("finish", () => {
+        if (res.statusCode < 400) syncRecord({ expenseReportId: report.id }, req.user.id, `Expense report "${report.title}" was edited`).catch(() => {});
+      });
     }
 
     const body = req.body || {};
@@ -1248,12 +1290,23 @@ router.put(
     if (status === "reimbursed" && report.status !== "approved") {
       return res.status(400).json({ error: "Only approved reports can be marked reimbursed" });
     }
+    // Paid through Payments: the report turns reimbursed when Finance
+    // releases the money, not by hand.
+    if (status === "reimbursed") {
+      const live = await liveRequestForReport(report.id);
+      if (live) {
+        return res.status(400).json({
+          error: `Finance is paying this through payment request ${live.reference} (${live.status}); it is marked reimbursed when the payment is released`,
+        });
+      }
+    }
     if ((status === "approved" || status === "rejected") && report.status !== "submitted") {
       return res.status(400).json({ error: "Only submitted reports can be approved or rejected" });
     }
     await db
       .prepare("UPDATE expense_reports SET status = ?, reviewed_by = ?, review_note = ? WHERE id = ?")
       .run(status, req.user.employee_id || null, review_note || null, req.params.id);
+    if (status === "approved") await fromExpenseReport(report.id, req.user.id);
     notifyExpenseStatusChanged({ employee_id: report.employee_id, title: report.title, status });
     res.json(await withTotals(await db.prepare("SELECT * FROM expense_reports WHERE id = ?").get(req.params.id)));
   })

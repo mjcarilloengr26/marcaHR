@@ -1229,6 +1229,359 @@ router.get(
   })
 );
 
+// Payments & disbursements: every peso out for the period, in one workbook.
+// Requests and vouchers follow the period; post-dated checks, booklets and the
+// supplier balances are as of today (a holder or an unused leaf has no "last
+// March"), the same split the inventory report makes.
+router.get(
+  "/payments-export",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    if (!(await isAdminHrOrFinance(req))) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+    const P = require("../services/payments");
+    const { period_type, period_year, period_index } = parsePeriod(req.query);
+    const { start, end } = periodDateRange(period_type, period_year, period_index);
+    const NAME = (e, u) => `COALESCE(NULLIF(btrim(COALESCE(${e}.first_name, '') || ' ' || COALESCE(${e}.last_name, '')), ''), ${u}.email)`;
+    const num = (v) => (v == null ? null : Number(Number(v).toFixed(2)));
+    const STATUS = { pending: "Awaiting approval", approved: "Ready to pay", rejected: "Returned", issued: "Check issued", paid: "Paid", cancelled: "Cancelled" };
+    const DSTATUS = { issued: "Issued, not released", released: "Released", cleared: "Cleared", voided: "Voided" };
+
+    const requests = await db
+      .prepare(
+        `SELECT r.*, ${NAME("re", "ru")} AS filed_by, po.po_number, s.name AS supplier_record
+           FROM payment_requests r
+           LEFT JOIN users ru ON ru.id = r.requested_by LEFT JOIN employees re ON re.id = ru.employee_id
+           LEFT JOIN purchase_orders po ON po.id = r.purchase_order_id
+           LEFT JOIN suppliers s ON s.id = r.payee_supplier_id
+          WHERE substr(r.submitted_at, 1, 10) BETWEEN ? AND ?
+          ORDER BY r.id`
+      )
+      .all(start, end);
+    const steps = requests.length
+      ? await db
+          .prepare(
+            `SELECT st.request_id, st.step_key, st.status, st.decided_at, st.note, ${NAME("e", "u")} AS signer
+               FROM payment_request_steps st LEFT JOIN users u ON u.id = st.decided_by LEFT JOIN employees e ON e.id = u.employee_id
+              WHERE st.request_id = ANY(?::int[])`
+          )
+          .all(requests.map((r) => r.id))
+      : [];
+    const stepOf = (id, key) => steps.find((st) => st.request_id === id && st.step_key === key);
+    const vouchersOf = new Map();
+    for (const d of await db.prepare("SELECT request_id, voucher_no, status FROM disbursements ORDER BY id").all()) {
+      vouchersOf.set(d.request_id, [...(vouchersOf.get(d.request_id) || []), `${d.voucher_no}${d.status === "voided" ? " (voided)" : ""}`]);
+    }
+
+    const vouchers = await db
+      .prepare(
+        `SELECT d.*, r.reference, r.payee, r.purpose, r.invoice_ref, po.po_number, b.bank_name, b.account_number, cbk.booklet_ref,
+                ${NAME("ie", "iu")} AS issued_by_name,
+                (SELECT COUNT(*)::int FROM payment_files f WHERE f.disbursement_id = d.id AND f.kind = 'proof') AS proof_count
+           FROM disbursements d JOIN payment_requests r ON r.id = d.request_id
+           LEFT JOIN purchase_orders po ON po.id = r.purchase_order_id
+           LEFT JOIN bank_accounts b ON b.id = d.bank_account_id
+           LEFT JOIN check_booklets cbk ON cbk.id = d.booklet_id
+           LEFT JOIN users iu ON iu.id = d.issued_by LEFT JOIN employees ie ON ie.id = iu.employee_id
+          WHERE substr(d.issued_at, 1, 10) BETWEEN ? AND ?
+          ORDER BY split_part(d.voucher_no, '-', 2), split_part(d.voucher_no, '-', 3)::int`
+      )
+      .all(start, end);
+
+    // Gaps in the voucher sequence for every year the period touches.
+    const gaps = [];
+    for (let y = Number(start.slice(0, 4)); y <= Number(end.slice(0, 4)); y++) {
+      const seqs = (await db.prepare("SELECT split_part(voucher_no, '-', 3)::int AS n FROM disbursements WHERE voucher_no LIKE ?").all(`CV-${y}-%`)).map((r) => r.n);
+      const have = new Set(seqs);
+      const last = seqs.length ? Math.max(...seqs) : 0;
+      for (let n = 1; n <= last; n++) if (!have.has(n)) gaps.push({ voucher_no: `CV-${y}-${String(n).padStart(4, "0")}`, year: y, note: "Missing — voided vouchers keep their number, so this was removed outside the app" });
+    }
+
+    const pdc = await P.pdcMonitor();
+    const booklets = await db
+      .prepare(
+        `SELECT cb.*, b.bank_name, b.account_number FROM check_booklets cb JOIN bank_accounts b ON b.id = cb.bank_account_id ORDER BY b.bank_name, cb.first_no::numeric`
+      )
+      .all();
+    for (const b of booklets) b.counts = P.leafCounts(await P.leavesOf(b));
+    const moves = await db
+      .prepare(
+        `SELECT cb.booklet_ref, m.moved_on, m.from_holder, m.to_holder, m.note, ${NAME("e", "u")} AS recorded_by_name, m.recorded_at
+           FROM check_booklet_moves m JOIN check_booklets cb ON cb.id = m.booklet_id
+           LEFT JOIN users u ON u.id = m.recorded_by LEFT JOIN employees e ON e.id = u.employee_id
+          ORDER BY cb.booklet_ref, m.moved_on, m.id`
+      )
+      .all();
+    const suppliers = await db
+      .prepare(
+        `SELECT s.name, s.tin, s.address, s.contact_person, s.phone, s.email, s.bank_name, s.bank_account_no, s.status,
+                (SELECT COALESCE(SUM(r.amount), 0) FROM payment_requests r WHERE r.payee_supplier_id = s.id AND r.status = 'paid' AND substr(r.paid_at, 1, 10) BETWEEN ? AND ?) AS paid_period,
+                (SELECT COALESCE(SUM(r.amount), 0) FROM payment_requests r WHERE r.payee_supplier_id = s.id AND r.status = 'paid') AS paid_total,
+                (SELECT COALESCE(SUM(r.amount), 0) FROM payment_requests r WHERE r.payee_supplier_id = s.id AND r.status IN ('pending','approved','issued')) AS open_total,
+                (SELECT MAX(r.paid_at) FROM payment_requests r WHERE r.payee_supplier_id = s.id AND r.status = 'paid') AS last_paid_at
+           FROM suppliers s ORDER BY lower(s.name)`
+      )
+      .all(start, end);
+    const poRows = await db
+      .prepare(
+        `SELECT po.po_number, po.vendor_name, po.status, po.amount,
+                COALESCE(SUM(r.amount) FILTER (WHERE r.status NOT IN ('cancelled','rejected')), 0) AS requested,
+                COALESCE(SUM(r.amount) FILTER (WHERE r.status = 'paid'), 0) AS paid,
+                string_agg(r.reference, ', ' ORDER BY r.id) FILTER (WHERE r.status NOT IN ('cancelled','rejected')) AS requests
+           FROM purchase_orders po JOIN payment_requests r ON r.purchase_order_id = po.id
+          GROUP BY po.id ORDER BY po.po_number`
+      )
+      .all();
+
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = await companyName();
+    workbook.created = new Date();
+    const addSheet = (name, columns, sheetRows) => {
+      const sheet = workbook.addWorksheet(name);
+      sheet.columns = columns;
+      sheet.addRows(sheetRows);
+      sheet.getRow(1).font = { bold: true };
+      sheet.views = [{ state: "frozen", ySplit: 1 }];
+      for (const c of columns) if (c.money) sheet.getColumn(c.key).numFmt = "#,##0.00";
+      return sheet;
+    };
+    const live = vouchers.filter((d) => d.status !== "voided");
+    // Post-dated the way the monitor reads it: check date after the day it was
+    // issued, in the company's own time zone.
+    const tz = await require("../services/timezone").appTimezone();
+    const issuedLocal = (d) => P.localDate(new Date(`${String(d.issued_at).replace(" ", "T")}Z`), tz);
+    const sum = (list, k = "amount") => num(list.reduce((t, x) => t + Number(x[k] || 0), 0));
+    const paidOut = live.filter((d) => d.status === "released" || d.status === "cleared");
+
+    addSheet(
+      "Summary",
+      [
+        { header: "Item", key: "item", width: 44 },
+        { header: "Count", key: "count", width: 10 },
+        { header: "Amount", key: "amount", width: 18, money: true },
+      ],
+      [
+        { item: `Period: ${periodLabel(period_type, period_year, period_index)} (${start} to ${end})` },
+        { item: "Requests filed", count: requests.length, amount: sum(requests) },
+        { item: "  awaiting approval", count: requests.filter((r) => r.status === "pending").length, amount: sum(requests.filter((r) => r.status === "pending")) },
+        { item: "  ready to pay / check issued", count: requests.filter((r) => ["approved", "issued"].includes(r.status)).length, amount: sum(requests.filter((r) => ["approved", "issued"].includes(r.status))) },
+        { item: "  paid", count: requests.filter((r) => r.status === "paid").length, amount: sum(requests.filter((r) => r.status === "paid")) },
+        { item: "  returned / cancelled", count: requests.filter((r) => ["rejected", "cancelled"].includes(r.status)).length, amount: sum(requests.filter((r) => ["rejected", "cancelled"].includes(r.status))) },
+        { item: "Vouchers issued in the period (not voided)", count: live.length, amount: sum(live) },
+        { item: "  paid out (released or cleared)", count: paidOut.length, amount: sum(paidOut) },
+        ...["check", "bank_transfer", "cash"].map((m) => ({ item: `    by ${P.METHOD_LABEL[m].toLowerCase()}`, count: paidOut.filter((d) => d.method === m).length, amount: sum(paidOut.filter((d) => d.method === m)) })),
+        { item: "  checks issued, not yet released", count: live.filter((d) => d.status === "issued").length, amount: sum(live.filter((d) => d.status === "issued")) },
+        { item: "  voided", count: vouchers.length - live.length, amount: sum(vouchers.filter((d) => d.status === "voided")) },
+        { item: "  paid without proof of payment", count: paidOut.filter((d) => !d.proof_count).length, amount: sum(paidOut.filter((d) => !d.proof_count)) },
+        { item: "Voucher numbers missing from the sequence", count: gaps.length },
+        { item: `Post-dated checks outstanding (as of ${pdc.today})`, count: pdc.counts.outstanding, amount: num(pdc.counts.outstanding_amount) },
+        { item: `  due within ${pdc.remind_days} days`, count: pdc.counts.due_soon, amount: num(pdc.counts.due_soon_amount) },
+        { item: "  dated, not yet cleared", count: pdc.counts.matured, amount: num(pdc.counts.matured_amount) },
+      ]
+    );
+
+    addSheet(
+      "Payment Requests",
+      [
+        { header: "RFP", key: "reference", width: 15 },
+        { header: "Filed (UTC)", key: "submitted_at", width: 19 },
+        { header: "Filed by", key: "filed_by", width: 22 },
+        { header: "Category", key: "category", width: 16 },
+        { header: "Payee", key: "payee", width: 28 },
+        { header: "Supplier record", key: "supplier_record", width: 24 },
+        { header: "PO no.", key: "po_number", width: 14 },
+        { header: "Invoice no.", key: "invoice_ref", width: 16 },
+        { header: "Invoice date", key: "invoice_date", width: 12 },
+        { header: "Invoice amount", key: "invoice_amount", width: 15, money: true },
+        { header: "For", key: "purpose", width: 34 },
+        { header: "Cost center", key: "cost_center", width: 16 },
+        { header: "Amount", key: "amount", width: 15, money: true },
+        { header: "Status", key: "status", width: 18 },
+        { header: "Manager approved by", key: "mgr_by", width: 22 },
+        { header: "Manager approved at (UTC)", key: "mgr_at", width: 19 },
+        { header: "Finance approved by", key: "fin_by", width: 22 },
+        { header: "Finance approved at (UTC)", key: "fin_at", width: 19 },
+        { header: "Admin approved by", key: "adm_by", width: 22 },
+        { header: "Admin approved at (UTC)", key: "adm_at", width: 19 },
+        { header: "Returned / cancelled note", key: "note", width: 30 },
+        { header: "Paid at (UTC)", key: "paid_at", width: 19 },
+        { header: "Vouchers", key: "vouchers", width: 24 },
+      ],
+      requests.map((r) => {
+        const sig = (k) => {
+          const st = stepOf(r.id, k);
+          if (!st) return [null, null];
+          if (st.status === "approved") return [st.signer || "—", st.decided_at];
+          if (st.status === "rejected") return [`Returned by ${st.signer || "—"}`, st.decided_at];
+          return [st.status === "pending" ? "waiting" : "—", null];
+        };
+        const [mgr_by, mgr_at] = sig("manager");
+        const [fin_by, fin_at] = sig("finance");
+        const [adm_by, adm_at] = sig("admin");
+        return {
+          ...r,
+          category: P.CATEGORY_LABEL[r.category] || r.category,
+          amount: num(r.amount),
+          invoice_amount: num(r.invoice_amount),
+          status: STATUS[r.status] || r.status,
+          mgr_by, mgr_at, fin_by, fin_at, adm_by, adm_at,
+          note: r.cancel_reason || r.decision_note || null,
+          vouchers: (vouchersOf.get(r.id) || []).join(", ") || null,
+        };
+      })
+    );
+
+    addSheet(
+      "Vouchers",
+      [
+        { header: "Voucher", key: "voucher_no", width: 15 },
+        { header: "Issued (UTC)", key: "issued_at", width: 19 },
+        { header: "Issued by", key: "issued_by_name", width: 22 },
+        { header: "RFP", key: "reference", width: 15 },
+        { header: "Payee", key: "payee", width: 28 },
+        { header: "PO no.", key: "po_number", width: 14 },
+        { header: "Invoice no.", key: "invoice_ref", width: 16 },
+        { header: "Method", key: "method", width: 14 },
+        { header: "Bank", key: "bank_name", width: 14 },
+        { header: "Account no.", key: "account_number", width: 16 },
+        { header: "Check no.", key: "check_no", width: 12 },
+        { header: "Check date", key: "check_date", width: 12 },
+        { header: "Post-dated", key: "post_dated", width: 11 },
+        { header: "Booklet", key: "booklet_ref", width: 14 },
+        { header: "Transfer ref.", key: "ref", width: 16 },
+        { header: "Amount", key: "amount", width: 15, money: true },
+        { header: "Status", key: "status", width: 18 },
+        { header: "Released to", key: "released_to", width: 22 },
+        { header: "Released on", key: "released_on", width: 12 },
+        { header: "Cleared on", key: "cleared_on", width: 12 },
+        { header: "Void reason", key: "void_reason", width: 26 },
+        { header: "Proof files", key: "proof_count", width: 11 },
+      ],
+      vouchers.map((d) => ({
+        ...d,
+        method: P.METHOD_LABEL[d.method],
+        post_dated: d.method === "check" && d.check_date && d.check_date > issuedLocal(d) ? "Yes" : null,
+        ref: d.reference,
+        amount: num(d.amount),
+        status: DSTATUS[d.status] || d.status,
+      }))
+    );
+
+    addSheet(
+      "Voucher Gaps",
+      [
+        { header: "Voucher", key: "voucher_no", width: 15 },
+        { header: "Year", key: "year", width: 8 },
+        { header: "Note", key: "note", width: 70 },
+      ],
+      gaps.length ? gaps : [{ voucher_no: "None", note: "Every voucher number is accounted for." }]
+    );
+
+    const PDC = { matured: "Dated, not cleared", due_today: "Due today", due_soon: "Due soon", later: "Post-dated" };
+    addSheet(
+      "Post-Dated Checks",
+      [
+        { header: "Check date", key: "check_date", width: 12 },
+        { header: "Days", key: "days", width: 8 },
+        { header: "State", key: "state", width: 18 },
+        { header: "Check no.", key: "check_no", width: 12 },
+        { header: "Bank", key: "bank_name", width: 14 },
+        { header: "Account no.", key: "account_number", width: 16 },
+        { header: "Booklet", key: "booklet_ref", width: 14 },
+        { header: "Payee", key: "payee", width: 28 },
+        { header: "Voucher", key: "voucher_no", width: 15 },
+        { header: "RFP", key: "request_reference", width: 15 },
+        { header: "Issued on", key: "issued_on", width: 12 },
+        { header: "Released", key: "released", width: 24 },
+        { header: "Amount", key: "amount", width: 15, money: true },
+      ],
+      pdc.rows.map((d) => ({ ...d, state: PDC[d.state], amount: num(d.amount), released: d.status === "issued" ? "not yet" : `${d.released_to || "—"}, ${d.released_on || ""}` }))
+    );
+
+    addSheet(
+      "Check Booklets",
+      [
+        { header: "Booklet", key: "booklet_ref", width: 14 },
+        { header: "Bank", key: "bank_name", width: 14 },
+        { header: "Account no.", key: "account_number", width: 16 },
+        { header: "First no.", key: "first_no", width: 11 },
+        { header: "Last no.", key: "last_no", width: 11 },
+        { header: "Received on", key: "received_on", width: 12 },
+        { header: "Received from", key: "received_from", width: 20 },
+        { header: "Now with", key: "holder", width: 24 },
+        { header: "Checks", key: "total", width: 8 },
+        { header: "Used", key: "used", width: 8 },
+        { header: "Unused", key: "available", width: 8 },
+        { header: "Issued", key: "issued", width: 8 },
+        { header: "Released", key: "released", width: 9 },
+        { header: "Cleared", key: "cleared", width: 8 },
+        { header: "Voided", key: "voided", width: 8 },
+        { header: "Spoiled", key: "spoiled", width: 8 },
+        { header: "Next unused", key: "next_available", width: 12 },
+        { header: "Status", key: "status", width: 10 },
+      ],
+      booklets.map((b) => ({ ...b, ...b.counts, status: b.status }))
+    );
+
+    addSheet(
+      "Booklet Custody",
+      [
+        { header: "Booklet", key: "booklet_ref", width: 14 },
+        { header: "Date", key: "moved_on", width: 12 },
+        { header: "From", key: "from_holder", width: 24 },
+        { header: "To", key: "to_holder", width: 24 },
+        { header: "Note", key: "note", width: 30 },
+        { header: "Recorded by", key: "recorded_by_name", width: 22 },
+        { header: "Recorded at (UTC)", key: "recorded_at", width: 19 },
+      ],
+      moves
+    );
+
+    addSheet(
+      "Suppliers",
+      [
+        { header: "Supplier", key: "name", width: 30 },
+        { header: "TIN", key: "tin", width: 18 },
+        { header: "Address", key: "address", width: 30 },
+        { header: "Contact", key: "contact_person", width: 20 },
+        { header: "Phone", key: "phone", width: 14 },
+        { header: "E-mail", key: "email", width: 22 },
+        { header: "Bank", key: "bank_name", width: 14 },
+        { header: "Account no.", key: "bank_account_no", width: 16 },
+        { header: "Paid in period", key: "paid_period", width: 15, money: true },
+        { header: "Paid, all time", key: "paid_total", width: 15, money: true },
+        { header: "Open requests", key: "open_total", width: 15, money: true },
+        { header: "Last paid (UTC)", key: "last_paid_at", width: 19 },
+        { header: "Status", key: "status", width: 10 },
+      ],
+      suppliers.map((x) => ({ ...x, paid_period: num(x.paid_period), paid_total: num(x.paid_total), open_total: num(x.open_total) }))
+    );
+
+    addSheet(
+      "PO Payments",
+      [
+        { header: "PO no.", key: "po_number", width: 14 },
+        { header: "Supplier", key: "vendor_name", width: 28 },
+        { header: "PO status", key: "status", width: 12 },
+        { header: "PO amount", key: "amount", width: 15, money: true },
+        { header: "Requested", key: "requested", width: 15, money: true },
+        { header: "Paid", key: "paid", width: 15, money: true },
+        { header: "Left on PO", key: "left", width: 15, money: true },
+        { header: "Requests", key: "requests", width: 40 },
+      ],
+      poRows.map((x) => ({ ...x, amount: num(x.amount), requested: num(x.requested), paid: num(x.paid), left: num(Number(x.amount) - Number(x.requested)) }))
+    );
+
+    await logRequestEvent(req, "export_excel", { entityType: "report", details: { report: "payments", period_type, period_year, period_index } });
+    const filename = `marca-group-payments-report-${period_year}-${period_type}-${period_index}.xlsx`;
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    await workbook.xlsx.write(res);
+    res.end();
+  })
+);
+
 // Inventory sits with procurement/operations rather than finance, so it uses
 // the same admin/HR-or-finance gate as payroll and expenses.
 //

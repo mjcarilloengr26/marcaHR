@@ -11,6 +11,8 @@ const {
 } = require("../notifications");
 const { resolveCostCenter } = require("../services/costCenterName");
 const { outstandingOf } = require("../services/advancePosition");
+// Approving or releasing an advance files its payment request for Finance.
+const { fromCashAdvance, issuedOnRecord, syncRecord } = require("../services/payments");
 
 const router = express.Router();
 
@@ -50,8 +52,14 @@ const SELECT = `
            SELECT COUNT(*) FROM expense_reports r WHERE r.cash_advance_id = a.id
          ), 0)::int AS report_count,
          (dv.first_name || ' ' || dv.last_name) AS decided_by_name,
-         (sv.first_name || ' ' || sv.last_name) AS settled_by_name
+         (sv.first_name || ' ' || sv.last_name) AS settled_by_name,
+         pr.id AS payment_request_id, pr.reference AS payment_reference, pr.status AS payment_status
   FROM cash_advances a
+  LEFT JOIN LATERAL (
+    SELECT id, reference, status FROM payment_requests
+     WHERE cash_advance_id = a.id AND source = 'cash_advance' AND status <> 'cancelled'
+     ORDER BY id DESC LIMIT 1
+  ) pr ON true
   JOIN employees e ON e.id = a.employee_id
   LEFT JOIN departments d ON d.id = e.department_id
   LEFT JOIN employees dv ON dv.id = a.decided_by
@@ -208,6 +216,7 @@ router.post(
       entityId: info.lastInsertRowid,
       details: { reference, employee_id: v.employee_id, amount: money(v.amount), status },
     });
+    if (status === "open") await fromCashAdvance(info.lastInsertRowid, req.user.id);
     if (status === "pending") {
       notifyCashAdvanceRequested({
         employee_id: v.employee_id,
@@ -264,6 +273,8 @@ router.put(
         (decision_note || "").trim() || null,
         req.params.id
       );
+
+    if (decision === "approved") await fromCashAdvance(Number(req.params.id), req.user.id);
 
     await logRequestEvent(req, "decide_cash_advance", {
       entityType: "cash_advance",
@@ -350,6 +361,12 @@ router.put(
     if (status === "cancelled" && current.report_count > 0) {
       return res.status(400).json({ error: "Reports have already drawn on this advance, so it cannot be cancelled" });
     }
+    // Money already out on this advance through Payments: its amount and its
+    // standing are fixed until that check or transfer is voided.
+    if ((status === "cancelled" && current.status !== "cancelled") || money(amount) !== money(current.amount)) {
+      const held = await issuedOnRecord({ cashAdvanceId: current.id });
+      if (held) return res.status(400).json({ error: held });
+    }
 
     let costCenter = current.cost_center;
     if (b.cost_center !== undefined) {
@@ -410,6 +427,9 @@ router.put(
         settled_by: attributing ? await actorName(req) : undefined,
       },
     });
+    // A request still on its route follows the advance: cancelled with it, or
+    // filed again at the new amount.
+    await syncRecord({ cashAdvanceId: current.id }, req.user.id, `Cash advance ${current.reference} was changed`);
     res.json(withBalance(await db.prepare(`${SELECT} WHERE a.id = ?`).get(req.params.id)));
   })
 );
@@ -481,6 +501,13 @@ router.delete(
         error: `${row.report_count} report${row.report_count === 1 ? " has" : "s have"} drawn on this advance — delete or unlink those first`,
       });
     }
+    const held = await issuedOnRecord({ cashAdvanceId: row.id });
+    if (held) return res.status(400).json({ error: held });
+    // Its request goes with it, cancelled with the reason on record, rather
+    // than left behind pointing at nothing.
+    await db
+      .prepare("UPDATE payment_requests SET status = 'cancelled', cancelled_by = ?, cancelled_at = to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'), cancel_reason = ? WHERE cash_advance_id = ? AND status IN ('pending','approved','rejected')")
+      .run(req.user.id, `Cash advance ${row.reference} was deleted`, row.id);
     await db.prepare("DELETE FROM cash_advances WHERE id = ?").run(req.params.id);
     await logRequestEvent(req, "delete_cash_advance", {
       entityType: "cash_advance",

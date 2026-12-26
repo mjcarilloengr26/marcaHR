@@ -30,6 +30,10 @@ export const NAV_ITEMS = [
   { to: "/board", label: "Task Board", icon: "🗒️", roles: ["admin", "hr", "employee"] },
   { to: "/cash-advances", label: "Cash Advances", icon: "💵", roles: ["admin", "hr", "employee"] },
   { to: "/expenses", label: "Expenses", icon: "🧾", roles: ["admin", "hr", "employee"] },
+  // Payments: request for payment -> approval route -> check issuance, the
+  // payment register and the check booklets. Everyone can file a request;
+  // what else shows depends on Finance / Admin / HR (see pages/Payments.jsx).
+  { to: "/payments", label: "Payments", icon: "💳", roles: ["admin", "hr", "employee"] },
 
   { section: "Sales", icon: "💹", roles: ["admin", "hr", "employee"], salesOnly: true },
   { to: "/sales", label: "Dashboard", icon: "📊", roles: ["admin", "hr"], pageKey: "sales" },

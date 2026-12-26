@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useAppSettings } from "../context/AppSettingsContext";
@@ -7,6 +8,9 @@ import SortTh from "../components/SortTh";
 import PastRecords from "../components/PastRecords";
 import StatTile from "../components/StatTile";
 import DecimalInput from "../components/DecimalInput";
+
+// Where the advance's payment is in Payments (request for payment -> check).
+const PAYMENT_STATUS = { pending: "payment awaiting approval", approved: "ready to pay", rejected: "payment returned", issued: "check issued", paid: "paid out" };
 
 const STATUS_BADGE = { pending: "pending", open: "active", rejected: "rejected", settled: "approved", cancelled: "cancelled" };
 
@@ -379,6 +383,15 @@ ${a.employee_name} will see this.`)
                   </td>
                   <td>
                     <span className={`badge badge-${STATUS_BADGE[a.status] || "neutral"}`}>{a.status}</span>
+                    {/* The money itself goes out through Payments: approving the
+                        advance files its request for payment there. */}
+                    {a.payment_reference && (
+                      <div style={{ margin: "2px 0 0" }}>
+                        <Link to={`/payments?open=${a.payment_request_id}`} className="subtitle" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))" }}>
+                          {a.payment_reference} · {PAYMENT_STATUS[a.payment_status] || a.payment_status}
+                        </Link>
+                      </div>
+                    )}
                     {a.decision_note && (
                       <div className="subtitle" style={{ fontSize: "max(12px, calc(11px * var(--font-scale)))", margin: 0 }}>{a.decision_note}</div>
                     )}

@@ -43,12 +43,18 @@ export default function Reports() {
   const [assetYear, setAssetYear] = useState(now.getFullYear());
   const [exportingAssets, setExportingAssets] = useState(false);
 
+  const [payPeriodType, setPayPeriodType] = useState("monthly");
+  const [payPeriodIndex, setPayPeriodIndex] = useState(now.getMonth() + 1);
+  const [payYear, setPayYear] = useState(now.getFullYear());
+  const [exportingPayments, setExportingPayments] = useState(false);
+
   const [error, setError] = useState("");
 
   // Client-side checks just control what's shown here — the backend enforces
   // the equivalent rule independently on every request, so this page being
   // reachable at all doesn't grant access to the underlying data.
-  const isFinance = (employee?.department_name || "").toLowerCase().includes("finance");
+  // Department or position, the same test the server makes.
+  const isFinance = [employee?.department_name, employee?.position].some((v) => (v || "").toLowerCase().includes("finance"));
   const canExportSalesFinance = user?.role === "admin" || isFinance;
   const canExportPurchaseOrders = user?.role === "admin" || isFinance;
   const canExportPayroll = ["admin", "hr"].includes(user?.role) || isFinance;
@@ -56,8 +62,9 @@ export default function Reports() {
   const canExportInventory = ["admin", "hr"].includes(user?.role) || isFinance;
   const canExportAssets = ["admin", "hr"].includes(user?.role) || isFinance;
   const canExportCustomers = ["admin", "hr"].includes(user?.role) || isFinance;
+  const canExportPayments = ["admin", "hr"].includes(user?.role) || isFinance;
   const canSeePage =
-    canExportSalesFinance || canExportPurchaseOrders || canExportPayroll || canExportExpenses || canExportInventory || canExportAssets || canExportCustomers;
+    canExportSalesFinance || canExportPurchaseOrders || canExportPayroll || canExportExpenses || canExportInventory || canExportAssets || canExportCustomers || canExportPayments;
 
   const changePeriodType = (type) => {
     setPeriodType(type);
@@ -212,6 +219,21 @@ export default function Reports() {
     }
   };
 
+  const exportPayments = async () => {
+    setExportingPayments(true);
+    setError("");
+    try {
+      await downloadFile(
+        `/reports/payments-export?period_type=${payPeriodType}&year=${payYear}&index=${payPeriodIndex}`,
+        "marca-group-payments-report.xlsx"
+      );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setExportingPayments(false);
+    }
+  };
+
   const exportExpenses = async () => {
     setExportingExpenses(true);
     setError("");
@@ -233,7 +255,7 @@ export default function Reports() {
         <div className="page-header">
           <div>
             <h1>Reports</h1>
-            <p className="subtitle">Export sales, finance, purchase orders, payroll, and expense data to Excel</p>
+            <p className="subtitle">Export sales, finance, purchase orders, payroll, payments, and expense data to Excel</p>
           </div>
         </div>
         <div className="empty-state">This page is available to Admin, HR, and Finance only.</div>
@@ -246,7 +268,7 @@ export default function Reports() {
       <div className="page-header">
         <div>
           <h1>Reports</h1>
-          <p className="subtitle">Export sales, finance, purchase orders, payroll, and expense data to Excel</p>
+          <p className="subtitle">Export sales, finance, purchase orders, payroll, payments, and expense data to Excel</p>
         </div>
       </div>
 
@@ -599,6 +621,61 @@ export default function Reports() {
           </div>
           <button type="button" className="btn" onClick={exportAssets} disabled={exportingAssets}>
             {exportingAssets ? "Exporting…" : "Export to Excel"}
+          </button>
+        </div>
+      )}
+
+      {canExportPayments && (
+        <div className="card">
+          <CardHead
+            icon="banknote"
+            tone="blue"
+            title="Payments & Disbursements Report"
+            subtitle="Every peso out: payment requests with who approved each step and when, vouchers (check, transfer, cash) with proof of payment, missing voucher numbers, post-dated checks, check booklets and who holds them, supplier totals, and how much of each PO has been paid. Requests and vouchers follow the period; post-dated checks, booklets and suppliers are as of today."
+          />
+          <div className="form-inline" style={{ marginBottom: 16 }}>
+            <div className="form-row">
+              <label>Period</label>
+              <select
+                value={payPeriodType}
+                onChange={(e) => {
+                  setPayPeriodType(e.target.value);
+                  setPayPeriodIndex(e.target.value === "quarterly" ? Math.floor(now.getMonth() / 3) + 1 : now.getMonth() + 1);
+                }}
+              >
+                <option value="monthly">Monthly</option>
+                <option value="quarterly">Quarterly</option>
+                <option value="yearly">Yearly</option>
+              </select>
+            </div>
+            {payPeriodType === "monthly" && (
+              <div className="form-row">
+                <label>Month</label>
+                <select value={payPeriodIndex} onChange={(e) => setPayPeriodIndex(Number(e.target.value))}>
+                  {MONTH_NAMES.slice(1).map((name, i) => (
+                    <option key={name} value={i + 1}>{name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {payPeriodType === "quarterly" && (
+              <div className="form-row">
+                <label>Quarter</label>
+                <select value={payPeriodIndex} onChange={(e) => setPayPeriodIndex(Number(e.target.value))}>
+                  <option value={1}>Q1</option>
+                  <option value={2}>Q2</option>
+                  <option value={3}>Q3</option>
+                  <option value={4}>Q4</option>
+                </select>
+              </div>
+            )}
+            <div className="form-row">
+              <label>Year</label>
+              <input type="number" value={payYear} onChange={(e) => setPayYear(Number(e.target.value))} />
+            </div>
+          </div>
+          <button type="button" className="btn" onClick={exportPayments} disabled={exportingPayments}>
+            {exportingPayments ? "Exporting…" : "Export to Excel"}
           </button>
         </div>
       )}

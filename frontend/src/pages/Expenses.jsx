@@ -15,6 +15,9 @@ import PageTabs from "../components/PageTabs";
 import { useClaimedLines } from "../hooks/useClaimedLines";
 import DecimalInput from "../components/DecimalInput";
 
+// Where the reimbursement is in Payments (request for payment -> check).
+const PAYMENT_STATUS = { pending: "awaiting approval", approved: "ready to pay", rejected: "returned", issued: "check issued", paid: "paid" };
+
 // The vocabularies come from the server (GET /expenses/options), which is also
 // what enforces them on write. Holding a second copy here is how the list on
 // screen drifts from the list that is actually accepted, so there isn't one.
@@ -1708,10 +1711,16 @@ function ReportDetail({ id, isHr, flaggedItems = [], options = { types: [], titl
                     </button>
                   </>
                 )}
-                {isHr && report.status === "approved" && (
-                  <button className="btn" onClick={() => setStatus("reimbursed")}>
-                    Mark reimbursed
-                  </button>
+                {report.payment_request ? (
+                  <Link className="btn btn-secondary" to={`/payments?open=${report.payment_request.id}`}>
+                    Payment {report.payment_request.reference} · {PAYMENT_STATUS[report.payment_request.status] || report.payment_request.status}
+                  </Link>
+                ) : (
+                  isHr && report.status === "approved" && (
+                    <button className="btn" onClick={() => setStatus("reimbursed")}>
+                      Mark reimbursed
+                    </button>
+                  )
                 )}
                 <button className="btn btn-secondary" onClick={onClose}>
                   Close

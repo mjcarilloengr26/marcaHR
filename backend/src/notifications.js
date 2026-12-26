@@ -334,7 +334,7 @@ const notifyCashAdvanceDecision = guarded(
         `.\n\n` +
         (decision_note ? `Note: ${decision_note}\n\n` : "") +
         (approved
-          ? `The money has been released. File your expenses against ${reference} so it can be liquidated, and return anything unspent.`
+          ? `Finance will now prepare the payment (payment request filed under Payments); you will be e-mailed when it is released. File your expenses against ${reference} so it can be liquidated, and return anything unspent.`
           : `Nothing has been released. Speak to HR if you need this reconsidered.`) +
         `\n\n${await companyName()}`,
     });

@@ -9,6 +9,7 @@ const { scheduleBusinessReviews } = require("./services/businessReviewSchedule")
 const { scheduleRecurringBilling } = require("./services/billingTriggers");
 const { scheduleSelfieCleanup } = require("./services/selfieCleanup");
 const { scheduleDtrCleanup } = require("./services/dtr");
+const { schedulePdcReminder } = require("./services/pdcReminder");
 const { firstRunSetup } = require("./firstRun");
 
 const authRoutes = require("./routes/auth.routes");
@@ -116,6 +117,7 @@ app.use("/api/users", usersRoutes);
 app.use("/api/board", boardRoutes);
 app.use("/api/expenses", expensesRoutes);
 app.use("/api/cash-advances", require("./routes/cashadvances.routes"));
+app.use("/api/payments", require("./routes/payments.routes"));
 app.use("/api/cost-centers", require("./routes/costcenters.routes"));
 app.use("/api/snapshot", require("./routes/snapshot.routes"));
 app.use("/api/projects", require("./routes/projects.routes"));
@@ -195,6 +197,7 @@ async function start() {
   scheduleSelfieCleanup();
   scheduleDtrCleanup();
   scheduleBirthdayEmails();
+  schedulePdcReminder();
 }
 
 // Render's free plan stops the instance after ~15 minutes with no inbound

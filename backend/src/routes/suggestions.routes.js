@@ -24,6 +24,13 @@ const SOURCES = {
   supplier_name: [{ table: "expense_items", column: "supplier_name" }],
   supplier_address: [{ table: "expense_items", column: "supplier_address" }],
   supplier_tin: [{ table: "expense_items", column: "supplier_tin" }],
+  // Suppliers already on record. Payment requests themselves are left out:
+  // their payees include employees being reimbursed, and this list is open to
+  // every login.
+  payee: [
+    { table: "purchase_orders", column: "vendor_name" },
+    { table: "expense_items", column: "supplier_name" },
+  ],
   competitor: [{ table: "deals", column: "competitor" }],
   cost_center: [{ table: "expense_reports", column: "cost_center" }],
   expense_title: [{ table: "expense_reports", column: "title" }],
