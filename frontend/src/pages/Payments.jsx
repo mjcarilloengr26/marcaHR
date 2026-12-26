@@ -20,7 +20,8 @@ import { compressImageFile, readFileAsDataUrl } from "../utils/image";
 //   Register         Finance / Admin / HR: every check and payment, with
 //                    totals and a spreadsheet export.
 //   Post-dated       checks dated after their issue day, until they clear; daily e-mail reminder.
-//   Settings         the Admin approval limit and the bank accounts.
+//   Settings         the Admin approval limit and the bank accounts, with their
+//                    balance forwarded, ledger and low-balance alert.
 //
 // The route: Manager -> Finance -> Admin (Admin only at or above the limit).
 // Approving a cash advance or an expense report files its request here with
@@ -747,7 +748,23 @@ function Voucher({ r, d, company, logo, onClose }) {
 
 // ---- One request -------------------------------------------------------------
 
+// The account's book balance now and after this payment, with a warning when
+// it would go below the low-balance alert or overdraw the account. A warning
+// only: the account may be funded before the check is presented.
+function BalanceAfter({ bank, amount, money }) {
+  const after = Math.round((Number(bank.balance) - amount) * 100) / 100;
+  const overdrawn = after < 0;
+  const low = !overdrawn && bank.low_balance_alert != null && after < Number(bank.low_balance_alert);
+  return (
+    <small className={`pay-hint${overdrawn || low ? " pay-missing" : ""}`}>
+      Balance {money(bank.balance)} → {money(after)} after this payment
+      {overdrawn ? " — this would overdraw the account; fund it first." : low ? ` — below the low-balance alert of ${money(bank.low_balance_alert)}.` : "."}
+    </small>
+  );
+}
+
 function PayForm({ r, options, onDone }) {
+  const { money } = useAppSettings();
   const banks = options.bank_accounts.filter((b) => b.active);
   const [method, setMethod] = useState(r.preferred_method || "check");
   const [bankId, setBankId] = useState(banks[0] ? String(banks[0].id) : "");
@@ -817,6 +834,7 @@ function PayForm({ r, options, onDone }) {
             ) : (
               <p className="pay-hint">No bank account set up — add one under Payments → Settings.</p>
             )}
+            {bank?.tracked && <BalanceAfter bank={bank} amount={Number(r.amount)} money={money} />}
           </div>
         )}
         {method === "check" && (
@@ -1355,9 +1373,9 @@ function Register({ options, onOpen }) {
 
 // ---- Settings ------------------------------------------------------------------
 
-const BANK_EMPTY = { bank_name: "", account_name: "", account_number: "", next_check_no: "", active: true };
+const BANK_EMPTY = { bank_name: "", account_name: "", account_number: "", next_check_no: "", active: true, balance_forwarded: "", balance_as_of: "", low_balance_alert: "" };
 
-function Settings({ onChanged }) {
+function Settings({ onChanged, onOpen }) {
   const { money } = useAppSettings();
   const [s, setS] = useState(null);
   const [limit, setLimit] = useState("");
@@ -1365,6 +1383,7 @@ function Settings({ onChanged }) {
   const [skipFin, setSkipFin] = useState(false);
   const [remind, setRemind] = useState("3");
   const [bank, setBank] = useState(null);
+  const [ledgerId, setLedgerId] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const load = () =>
@@ -1449,7 +1468,7 @@ function Settings({ onChanged }) {
         {notice && <p className="success-banner">{notice}</p>}
       </div>
       <div className="card">
-        <CardHead icon="building" title="Bank accounts" subtitle="The company accounts checks and transfers are paid from. The next check number fills in by itself when a check is issued.">
+        <CardHead icon="building" title="Bank accounts" subtitle="The company accounts checks and transfers are paid from. Set an account's balance forwarded to track its balance; the next check number fills in by itself when a check is issued.">
           {s.can_edit_banks && <button className="btn btn-sm" onClick={() => setBank({ ...BANK_EMPTY })}>Add account</button>}
         </CardHead>
         {s.bank_accounts.length === 0 ? (
@@ -1457,13 +1476,49 @@ function Settings({ onChanged }) {
         ) : (
           <div className="table-wrap">
             <table className="stack-on-phone">
-              <thead><tr><th>Bank</th><th>Account name</th><th>Account no.</th><th>Next check no.</th><th>Status</th><th aria-label="Edit" /></tr></thead>
+              <thead><tr><th>Account</th><th className="num">Balance</th><th>Status</th><th aria-label="Actions" /></tr></thead>
               <tbody>
                 {s.bank_accounts.map((b) => (
                   <tr key={b.id}>
-                    <td>{b.bank_name}</td><td>{b.account_name}</td><td>{b.account_number || "—"}</td><td>{b.next_check_no || "—"}</td>
-                    <td><span className={`badge badge-${b.active ? "active" : "cancelled"}`}>{b.active ? "Active" : "Closed"}</span></td>
-                    <td>{s.can_edit_banks && <button className="btn btn-secondary btn-sm" onClick={() => setBank({ ...b, account_number: b.account_number || "", next_check_no: b.next_check_no || "" })}>Edit</button>}</td>
+                    <td style={{ minWidth: 200 }}>
+                      {b.bank_name} — {b.account_name}
+                      <div className="pay-sub">{b.account_number ? `Account no. ${b.account_number}` : "No account no."}{b.next_check_no ? ` · next check ${b.next_check_no}` : ""}</div>
+                    </td>
+                    <td className="num">
+                      {b.tracked ? (
+                        <>
+                          <span className={b.low ? "pay-missing" : ""}>{money(b.balance)}</span>
+                          <div className="pay-sub">forwarded {money(b.balance_forwarded)} on {b.balance_as_of}</div>
+                          {b.low_balance_alert != null && <div className="pay-sub">alert below {money(b.low_balance_alert)}</div>}
+                        </>
+                      ) : (
+                        <span className="pay-sub">Not tracked</span>
+                      )}
+                    </td>
+                    <td>
+                      <span className={`badge badge-${b.active ? "active" : "cancelled"}`}>{b.active ? "Active" : "Closed"}</span>
+                      {b.active && b.low && <span className="badge badge-rejected" style={{ marginLeft: 4 }}>{b.balance < 0 ? "Overdrawn" : "Low"}</span>}
+                    </td>
+                    <td className="pay-actions-cell">
+                      {b.tracked && <button className="btn btn-secondary btn-sm" onClick={() => setLedgerId(b.id)}>Ledger</button>}{" "}
+                      {s.can_edit_banks && (
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() =>
+                            setBank({
+                              ...b,
+                              account_number: b.account_number || "",
+                              next_check_no: b.next_check_no || "",
+                              balance_forwarded: b.balance_forwarded ?? "",
+                              balance_as_of: b.balance_as_of || "",
+                              low_balance_alert: b.low_balance_alert ?? "",
+                            })
+                          }
+                        >
+                          Edit
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -1481,6 +1536,25 @@ function Settings({ onChanged }) {
               <div className="form-row"><label>Account name</label><input value={bank.account_name} onChange={(e) => setBank({ ...bank, account_name: e.target.value })} required placeholder="e.g. Current account — Operations" /></div>
               <div className="form-row"><label>Account no.</label><input value={bank.account_number} onChange={(e) => setBank({ ...bank, account_number: e.target.value })} /></div>
               <div className="form-row"><label>Next check no.</label><input value={bank.next_check_no} inputMode="numeric" onChange={(e) => setBank({ ...bank, next_check_no: e.target.value.replace(/\D/g, "") })} /></div>
+              <div className="grid grid-2">
+                <div className="form-row">
+                  <label>Balance forwarded</label>
+                  <DecimalInput value={bank.balance_forwarded} allowNegative onChange={(e) => setBank({ ...bank, balance_forwarded: e.target.value })} placeholder="e.g. from the bank statement" />
+                </div>
+                <div className="form-row">
+                  <label>As of (start of the day)</label>
+                  <input type="date" value={bank.balance_as_of} onChange={(e) => setBank({ ...bank, balance_as_of: e.target.value })} />
+                </div>
+              </div>
+              <p className="pay-hint">
+                The amount in the account at the start of that date. From then on, checks and transfers paid from this account and the deposits or charges you record in its ledger move the balance.
+                Leave both blank to stop tracking it.
+              </p>
+              <div className="form-row">
+                <label>Low-balance alert — remind when the balance goes below</label>
+                <DecimalInput value={bank.low_balance_alert} onChange={(e) => setBank({ ...bank, low_balance_alert: e.target.value })} placeholder="Optional" />
+                <small className="pay-hint">Finance and the Admins get an e-mail when it drops below this, and every morning while it stays below.</small>
+              </div>
               <div className="form-row">
                 <label><input type="checkbox" checked={bank.active} onChange={(e) => setBank({ ...bank, active: e.target.checked })} style={{ width: "auto", marginRight: 6 }} />Active</label>
               </div>
@@ -1493,7 +1567,137 @@ function Settings({ onChanged }) {
           </div>
         </div>
       )}
+      {ledgerId && (
+        <BankLedger
+          id={ledgerId}
+          onClose={() => setLedgerId(null)}
+          onChanged={() => {
+            load();
+            onChanged();
+          }}
+          onOpen={(rid) => {
+            setLedgerId(null);
+            onOpen(rid);
+          }}
+        />
+      )}
     </>
+  );
+}
+
+// ---- Bank ledger -----------------------------------------------------------------
+//
+// One account from its balance forwarded: money in and out recorded here
+// (deposits, interest, bank charges, transfers between accounts) and the checks
+// and transfers paid from it in Payments, with the running balance.
+
+const ENTRY_EMPTY = { kind: "deposit", entry_date: "", amount: "", description: "", reference: "" };
+
+function BankLedger({ id, onClose, onChanged, onOpen }) {
+  const { money } = useAppSettings();
+  const [data, setData] = useState(null);
+  const [entry, setEntry] = useState({ ...ENTRY_EMPTY, entry_date: today() });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api.get(`/payments/bank-accounts/${id}/ledger`).then(setData).catch((ex) => setError(ex.message));
+  }, [id]);
+  const set = (k) => (e) => setEntry((x) => ({ ...x, [k]: e.target.value }));
+  const add = async (e) => {
+    e.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      setData(await api.post(`/payments/bank-accounts/${id}/entries`, entry));
+      setEntry({ ...ENTRY_EMPTY, entry_date: entry.entry_date });
+      onChanged();
+    } catch (ex) {
+      setError(ex.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const voidEntry = async (l) => {
+    const reason = window.prompt(`Void "${l.description}"? It stays in the ledger with no effect on the balance. Say why:`);
+    if (!reason) return;
+    setError("");
+    try {
+      setData(await api.put(`/payments/bank-entries/${l.id}/void`, { reason }));
+      onChanged();
+    } catch (ex) {
+      setError(ex.message);
+    }
+  };
+  const a = data?.account;
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal modal-wide" onClick={(e) => e.stopPropagation()}>
+        <h2 style={{ marginTop: 0 }}>{a ? `${a.bank_name} — ${a.account_name}` : "Bank ledger"}</h2>
+        {!data ? (
+          error ? <div className="error-banner">{error}</div> : <p>Loading…</p>
+        ) : (
+          <>
+            <p className="subtitle">{a.account_number ? `Account no. ${a.account_number} · ` : ""}balance forwarded {money(a.balance_forwarded)} at the start of {a.balance_as_of}</p>
+            <div className="grid grid-4 tiles pay-tiles">
+              <StatTile icon="banknote" tone={a.low ? "red" : "green"} value={money(a.balance)} label="Balance" hint={a.low ? (a.balance < 0 ? "Overdrawn" : "Below the low-balance alert") : a.low_balance_alert != null ? `Alert below ${money(a.low_balance_alert)}` : "No alert set"} />
+              <StatTile icon="coins" tone="blue" value={money(a.money_in)} label="Money in" hint="Deposits and other credits" />
+              <StatTile icon="wallet" tone="amber" value={money(a.paid_out + a.money_out)} label="Money out" hint={`Payments ${money(a.paid_out)} · other ${money(a.money_out)}`} />
+              <StatTile icon="clock" tone="blue" value={money(a.uncleared)} label="Checks not yet cleared" hint="Already taken off the balance" />
+            </div>
+            {data.can_edit && (
+              <form className="pay-box" onSubmit={add}>
+                <h3>Record money in or out</h3>
+                <p className="pay-hint">For what does not go through a payment request: deposits, interest, bank charges, transfers between the company's accounts.</p>
+                <div className="grid grid-2">
+                  <div className="form-row">
+                    <label>Type</label>
+                    <select value={entry.kind} onChange={set("kind")}>
+                      <option value="deposit">Money in — deposit, interest, transfer in</option>
+                      <option value="withdrawal">Money out — bank charge, debit memo, transfer out</option>
+                    </select>
+                  </div>
+                  <div className="form-row"><label>Date</label><input type="date" value={entry.entry_date} min={a.balance_as_of} onChange={set("entry_date")} required /></div>
+                  <div className="form-row"><label>Amount</label><DecimalInput value={entry.amount} onChange={set("amount")} required /></div>
+                  <div className="form-row"><label>Reference (deposit slip, memo no.)</label><input value={entry.reference} onChange={set("reference")} maxLength={80} /></div>
+                </div>
+                <div className="form-row"><label>What is it?</label><input value={entry.description} onChange={set("description")} maxLength={200} required placeholder="e.g. Deposit of collections, Bank service charge" /></div>
+                <button className="btn" disabled={busy}>{busy ? "Saving…" : "Add to ledger"}</button>
+              </form>
+            )}
+            {error && <div className="error-banner">{error}</div>}
+            <div className="table-wrap">
+              <table className="stack-on-phone">
+                <thead><tr><th>Date</th><th>Particulars</th><th className="num">In</th><th className="num">Out</th><th className="num">Balance</th><th aria-label="Actions" /></tr></thead>
+                <tbody>
+                  <tr>
+                    <td style={{ whiteSpace: "nowrap" }}>{a.balance_as_of}</td><td><strong>Balance forwarded</strong></td><td className="num" /><td className="num" />
+                    <td className="num">{money(a.balance_forwarded)}</td><td />
+                  </tr>
+                  {data.lines.map((l) => (
+                    <tr key={`${l.type}-${l.id}`} className={l.voided ? "pay-voided" : ""}>
+                      <td style={{ whiteSpace: "nowrap" }}>{l.date}</td>
+                      <td>
+                        {l.type === "payment" ? <button type="button" className="link-button" onClick={() => onOpen(l.request_id)}>{l.description}</button> : l.description}
+                        {l.voided && <div className="pay-sub">Voided{l.void_reason ? ` — ${l.void_reason}` : ""}</div>}
+                        {!l.voided && l.type === "payment" && l.status !== "cleared" && <div className="pay-sub">{l.status === "issued" ? "Issued, not yet released" : l.status === "released" ? "Not yet cleared" : ""}</div>}
+                        {l.reference && <div className="pay-sub">{l.reference}</div>}
+                        {l.type === "entry" && l.by_name && <div className="pay-sub">by {l.by_name}</div>}
+                      </td>
+                      <td className="num">{l.amount_in ? money(l.amount_in) : ""}</td>
+                      <td className="num">{l.amount_out ? money(l.amount_out) : ""}</td>
+                      <td className="num">{l.voided ? "—" : money(l.balance)}</td>
+                      <td>{data.can_edit && l.type === "entry" && !l.voided && <button className="btn btn-secondary btn-sm" onClick={() => voidEntry(l)}>Void</button>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {data.lines.length === 0 && <p className="pay-hint">Nothing recorded since the balance forwarded yet.</p>}
+          </>
+        )}
+        <div className="modal-actions"><button className="btn btn-secondary" onClick={onClose}>Close</button></div>
+      </div>
+    </div>
   );
 }
 
@@ -2216,6 +2420,22 @@ export default function Payments() {
         <button className="btn" onClick={() => setForm({})}>+ Request for payment</button>
       </div>
       {pageNotice && <p className="success-banner">{pageNotice}</p>}
+      {me.pays && options.counts.low_banks > 0 && active !== "settings" && (
+        <div className="warning-banner">
+          <strong>
+            {options.counts.low_banks} bank account{options.counts.low_banks === 1 ? " is" : "s are"} below the low-balance alert — fund {options.counts.low_banks === 1 ? "it" : "them"} before more checks or transfers go out
+          </strong>
+          <ul>
+            {options.bank_accounts.filter((b) => b.active && b.low).map((b) => (
+              <li key={b.id}>
+                {b.bank_name} — {b.account_name}: {money(b.balance)}
+                {b.balance < 0 ? " (overdrawn)" : b.low_balance_alert != null ? ` (alert below ${money(b.low_balance_alert)})` : ""}
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/payments/settings")}>See bank accounts</button>
+        </div>
+      )}
       <PageTabs tabs={tabs} active={active} label="Payments" onSelect={(k) => navigate(k === "requests" ? "/payments" : `/payments/${k}`)} />
 
       {active === "requests" && (
@@ -2285,7 +2505,7 @@ export default function Payments() {
           onOpenRequest={(rid) => setParams({ open: String(rid) })}
         />
       )}
-      {active === "settings" && <Settings onChanged={changed} />}
+      {active === "settings" && <Settings onChanged={changed} onOpen={open} />}
 
       {form && (
         <RequestForm

@@ -3170,6 +3170,8 @@ p[data-bad="1"] { color: var(--danger); }
 .pay-hint { color: var(--text-muted); font-size: calc(13px * var(--font-scale)); margin: 4px 0 8px; }
 .pay-req { color: var(--danger); }
 .pay-missing { color: var(--danger); }
+.pay-voided td { opacity: 0.55; }
+.pay-actions-cell { white-space: nowrap; }
 .pay-blocked { padding: 8px 12px; border-radius: 8px; background: var(--warning-banner-bg); color: var(--warning-banner-text); }
 .pay-filters { margin: 4px 0 14px; }
 .pay-tiles { margin: 6px 0 14px; }

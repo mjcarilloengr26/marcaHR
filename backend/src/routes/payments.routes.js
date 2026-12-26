@@ -22,7 +22,10 @@ const P = require("../services/payments");
 //   GET    /api/payments/settings                approval limit and bank accounts
 //   PUT    /api/payments/settings                change the limit (Admin)
 //   POST   /api/payments/bank-accounts           add a bank account (Finance, Admin)
-//   PUT    /api/payments/bank-accounts/:id       change one
+//   PUT    /api/payments/bank-accounts/:id       change one (balance forwarded, low-balance alert)
+//   GET    /api/payments/bank-accounts/:id/ledger   balance forwarded, entries and payments, running balance
+//   POST   /api/payments/bank-accounts/:id/entries  money in or out not paid through Payments
+//   PUT    /api/payments/bank-entries/:id/void      void an entry made in error
 //   POST   /api/payments                         file a request (with supporting documents)
 //   GET    /api/payments/:id                     one request: route, documents, payments
 //   PUT    /api/payments/:id                     fix a returned request and send it again
@@ -367,6 +370,9 @@ router.get(
       }
       bk.has_booklets = await P.accountHasBooklets(bk.id);
     }
+    const balances = ctx.pays ? await P.bankBalances() : [];
+    for (const bk of banks) Object.assign(bk, pickBalance(balances.find((x) => x.id === bk.id)));
+    const lowBanks = balances.filter((x) => x.active && x.low).length;
     const waiting = (await inboxRows(ctx)).length;
     const pdcAlerts = ctx.seesAll ? (await P.pdcMonitor()).counts.alerts : 0;
     const toPay = ctx.pays
@@ -390,7 +396,7 @@ router.get(
       methods: Object.entries(P.METHOD_LABEL).map(([key, label]) => ({ key, label })),
       bank_accounts: banks,
       pdc_remind_days: (await P.settings()).pdc_remind_days,
-      counts: { waiting, to_pay: toPay, pdc: pdcAlerts },
+      counts: { waiting, to_pay: toPay, pdc: pdcAlerts, low_banks: lowBanks },
     });
   })
 );
@@ -769,6 +775,8 @@ router.get(
     if (!ctx.seesAll) return res.status(403).json({ error: "Only Finance, Admin and HR see payment settings" });
     const s = await P.settings();
     const banks = await db.prepare("SELECT id, bank_name, account_name, account_number, next_check_no, active FROM bank_accounts ORDER BY active DESC, bank_name, account_name").all();
+    const balances = await P.bankBalances();
+    for (const bk of banks) Object.assign(bk, pickBalance(balances.find((x) => x.id === bk.id)));
     res.json({ ...s, bank_accounts: banks, can_edit_limit: ctx.admin, can_edit_banks: ctx.pays });
   })
 );
@@ -810,7 +818,34 @@ function checkBank(body) {
   if (account_name.length < 2) return { error: "Type the account name" };
   const next = clean(body.next_check_no, 20);
   if (next && !/^\d+$/.test(next)) return { error: "The next check number must be digits only" };
-  return { bank: { bank_name, account_name, account_number: clean(body.account_number, 40) || null, next_check_no: next || null, active: body.active !== false } };
+  // Balance forwarded and its date go together; the alert level is optional.
+  const blank = (v) => v === undefined || v === null || String(v).trim() === "";
+  let forwarded = null;
+  let asOf = null;
+  if (!blank(body.balance_forwarded) || !blank(body.balance_as_of)) {
+    forwarded = P.money(String(body.balance_forwarded ?? "").replace(/,/g, ""));
+    if (blank(body.balance_forwarded) || !Number.isFinite(forwarded) || Math.abs(forwarded) > 999999999999) return { error: "Type the balance forwarded (the amount in the account on that date)" };
+    asOf = String(body.balance_as_of || "").trim();
+    if (!DATE.test(asOf)) return { error: "Choose the date of the balance forwarded" };
+  }
+  let alert = null;
+  if (!blank(body.low_balance_alert)) {
+    alert = P.money(String(body.low_balance_alert).replace(/,/g, ""));
+    if (!(alert >= 0) || alert > 999999999999) return { error: "The low-balance alert must be zero or more" };
+  }
+  return {
+    bank: {
+      bank_name, account_name, account_number: clean(body.account_number, 40) || null, next_check_no: next || null, active: body.active !== false,
+      balance_forwarded: forwarded, balance_as_of: asOf, low_balance_alert: alert,
+    },
+  };
+}
+
+// The balance fields the bank account lists carry.
+function pickBalance(b) {
+  if (!b) return { tracked: false, balance: null, low: false };
+  const { balance_forwarded, balance_as_of, low_balance_alert, tracked, money_in, money_out, paid_out, uncleared, balance, low } = b;
+  return { balance_forwarded, balance_as_of, low_balance_alert, tracked, money_in, money_out, paid_out, uncleared, balance, low };
 }
 
 router.post(
@@ -822,9 +857,16 @@ router.post(
     const c = checkBank(req.body || {});
     if (c.error) return res.status(400).json({ error: c.error });
     const info = await db
-      .prepare("INSERT INTO bank_accounts (bank_name, account_name, account_number, next_check_no, active, created_by) VALUES (?, ?, ?, ?, ?, ?)")
-      .run(c.bank.bank_name, c.bank.account_name, c.bank.account_number, c.bank.next_check_no, c.bank.active, ctx.userId);
-    await logRequestEvent(req, "bank_account_add", { entityType: "bank_accounts", entityId: info.lastInsertRowid, details: { bank_name: c.bank.bank_name, account_name: c.bank.account_name } });
+      .prepare(
+        `INSERT INTO bank_accounts (bank_name, account_name, account_number, next_check_no, active, balance_forwarded, balance_as_of, low_balance_alert, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(c.bank.bank_name, c.bank.account_name, c.bank.account_number, c.bank.next_check_no, c.bank.active, c.bank.balance_forwarded, c.bank.balance_as_of, c.bank.low_balance_alert, ctx.userId);
+    await logRequestEvent(req, "bank_account_add", {
+      entityType: "bank_accounts",
+      entityId: info.lastInsertRowid,
+      details: { bank_name: c.bank.bank_name, account_name: c.bank.account_name, balance_forwarded: c.bank.balance_forwarded, balance_as_of: c.bank.balance_as_of, low_balance_alert: c.bank.low_balance_alert },
+    });
     res.status(201).json(await db.prepare("SELECT * FROM bank_accounts WHERE id = ?").get(info.lastInsertRowid));
   })
 );
@@ -839,11 +881,86 @@ router.put(
     if (!existing) return res.status(404).json({ error: "Bank account not found" });
     const c = checkBank({ ...existing, ...req.body });
     if (c.error) return res.status(400).json({ error: c.error });
+    const before = await P.bankBalance(existing.id);
     await db
-      .prepare("UPDATE bank_accounts SET bank_name = ?, account_name = ?, account_number = ?, next_check_no = ?, active = ? WHERE id = ?")
-      .run(c.bank.bank_name, c.bank.account_name, c.bank.account_number, c.bank.next_check_no, c.bank.active, existing.id);
+      .prepare(
+        `UPDATE bank_accounts SET bank_name = ?, account_name = ?, account_number = ?, next_check_no = ?, active = ?,
+           balance_forwarded = ?, balance_as_of = ?, low_balance_alert = ? WHERE id = ?`
+      )
+      .run(c.bank.bank_name, c.bank.account_name, c.bank.account_number, c.bank.next_check_no, c.bank.active, c.bank.balance_forwarded, c.bank.balance_as_of, c.bank.low_balance_alert, existing.id);
+    P.alertIfNowLow(existing.id, before).catch(() => {});
     await logRequestEvent(req, "bank_account_edit", { entityType: "bank_accounts", entityId: existing.id, details: { before: existing, after: c.bank } });
     res.json(await db.prepare("SELECT * FROM bank_accounts WHERE id = ?").get(existing.id));
+  })
+);
+
+// ---- Bank ledger ----------------------------------------------------------------
+//
+//   GET  /api/payments/bank-accounts/:id/ledger   the balance forwarded, every entry and
+//                                                 payment since, with the running balance
+//   POST /api/payments/bank-accounts/:id/entries  money in or out not paid through Payments
+//                                                 (deposit, interest, bank charge, transfer)
+//   PUT  /api/payments/bank-entries/:id/void      cancel an entry made in error (kept, with why)
+
+router.get(
+  "/bank-accounts/:id/ledger",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const ctx = await P.actorOf(req.user);
+    if (!ctx.seesAll) return res.status(403).json({ error: "Only Finance, Admin and HR see bank balances" });
+    const ledger = await P.bankLedger(req.params.id);
+    if (!ledger.account) return res.status(404).json({ error: "Bank account not found" });
+    res.json({ ...ledger, can_edit: ctx.pays });
+  })
+);
+
+router.post(
+  "/bank-accounts/:id/entries",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const ctx = await P.actorOf(req.user);
+    if (!ctx.pays) return res.status(403).json({ error: "Only Finance or an Admin records bank entries" });
+    const acct = await P.bankBalance(req.params.id);
+    if (!acct) return res.status(404).json({ error: "Bank account not found" });
+    if (!acct.tracked) return res.status(400).json({ error: "Set this account's balance forwarded first (Edit the account)" });
+    const b = req.body || {};
+    const kind = String(b.kind || "");
+    if (kind !== "deposit" && kind !== "withdrawal") return res.status(400).json({ error: "Choose money in or money out" });
+    const amount = P.money(String(b.amount ?? "").replace(/,/g, ""));
+    if (!(amount > 0) || amount > 999999999999) return res.status(400).json({ error: "Type the amount" });
+    const date = String(b.entry_date || "").trim();
+    if (!DATE.test(date)) return res.status(400).json({ error: "Choose the date" });
+    if (date < acct.balance_as_of) {
+      return res.status(400).json({ error: `That date is before the balance forwarded (${acct.balance_as_of}), so it is already in that balance` });
+    }
+    const description = clean(b.description, 200);
+    if (description.length < 3) return res.status(400).json({ error: "Say what it is (deposit of collections, bank charge, transfer from…)" });
+    const reference = clean(b.reference, 80) || null;
+    const info = await db
+      .prepare("INSERT INTO bank_entries (bank_account_id, entry_date, kind, amount, description, reference, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(acct.id, date, kind, amount, description, reference, ctx.userId);
+    await logRequestEvent(req, "bank_entry_add", { entityType: "bank_entries", entityId: info.lastInsertRowid, details: { bank_account_id: acct.id, kind, amount, entry_date: date, description, reference } });
+    if (kind === "withdrawal") P.alertIfNowLow(acct.id, acct).catch(() => {});
+    res.status(201).json({ ...(await P.bankLedger(acct.id)), can_edit: true });
+  })
+);
+
+router.put(
+  "/bank-entries/:id/void",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const ctx = await P.actorOf(req.user);
+    if (!ctx.pays) return res.status(403).json({ error: "Only Finance or an Admin voids bank entries" });
+    const e = await db.prepare("SELECT * FROM bank_entries WHERE id = ?").get(req.params.id);
+    if (!e) return res.status(404).json({ error: "Entry not found" });
+    if (e.status === "voided") return res.status(400).json({ error: "This entry is already voided" });
+    const reason = clean(req.body?.reason, NOTE_MAX);
+    if (reason.length < 3) return res.status(400).json({ error: "Say why the entry is voided" });
+    const before = await P.bankBalance(e.bank_account_id);
+    await db.prepare("UPDATE bank_entries SET status = 'voided', voided_by = ?, voided_at = ?, void_reason = ? WHERE id = ? AND status = 'active'").run(ctx.userId, P.nowUtc(), reason, e.id);
+    await logRequestEvent(req, "bank_entry_void", { entityType: "bank_entries", entityId: e.id, details: { bank_account_id: e.bank_account_id, kind: e.kind, amount: Number(e.amount), entry_date: e.entry_date, reason } });
+    if (e.kind === "deposit") P.alertIfNowLow(e.bank_account_id, before).catch(() => {});
+    res.json({ ...(await P.bankLedger(e.bank_account_id)), can_edit: true });
   })
 );
 
@@ -1530,6 +1647,7 @@ router.post(
     }
 
     const at = P.nowUtc();
+    const bankBefore = bankId ? await P.bankBalance(bankId) : null;
     let made;
     try {
       made = await db.transaction(async () => {
@@ -1566,6 +1684,7 @@ router.post(
       entityId: made.id,
       details: { reference: row.reference, voucher_no: made.voucher, method, amount: row.amount, bank_account_id: bankId, check_no: checkNo, check_date: checkDate, transfer_ref: reference, released_to: releasedTo, released_on: releasedOn, proof: proof.files.length },
     });
+    if (bankId) P.alertIfNowLow(bankId, bankBefore).catch(() => {});
     if (method !== "check") {
       emailPaid(row.id, { amount: row.amount, method, reference, released_to: releasedTo, released_on: releasedOn, voucher_no: made.voucher });
     } else {

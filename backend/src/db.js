@@ -2395,6 +2395,31 @@ async function ensurePayments() {
       UNIQUE (booklet_id, check_no)
     )`);
   await pool.query("ALTER TABLE disbursements ADD COLUMN IF NOT EXISTS booklet_id INTEGER REFERENCES check_booklets(id) ON DELETE SET NULL");
+  // Bank balances: an account's balance forwarded (the balance at the start of
+  // balance_as_of), plus money in and out recorded against it (bank_entries:
+  // deposits, interest, bank charges, transfers between accounts), minus the
+  // checks and transfers paid from it in Payments. low_balance_alert is the
+  // level below which Finance and the Admins are reminded to fund it.
+  await pool.query("ALTER TABLE bank_accounts ADD COLUMN IF NOT EXISTS balance_forwarded NUMERIC(14,2)");
+  await pool.query("ALTER TABLE bank_accounts ADD COLUMN IF NOT EXISTS balance_as_of TEXT");
+  await pool.query("ALTER TABLE bank_accounts ADD COLUMN IF NOT EXISTS low_balance_alert NUMERIC(14,2)");
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS bank_entries (
+      id SERIAL PRIMARY KEY,
+      bank_account_id INTEGER NOT NULL REFERENCES bank_accounts(id) ON DELETE RESTRICT,
+      entry_date TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('deposit','withdrawal')),
+      amount NUMERIC(14,2) NOT NULL CHECK (amount > 0),
+      description TEXT NOT NULL,
+      reference TEXT,
+      status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','voided')),
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),
+      voided_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      voided_at TEXT,
+      void_reason TEXT
+    )`);
+  await pool.query("CREATE INDEX IF NOT EXISTS idx_bank_entries_account ON bank_entries(bank_account_id, entry_date)");
   // The supplier's invoice behind a request: its date and amount, next to the
   // number already kept in invoice_ref. With them a request is checked against
   // the PO and the invoice (no paying past either, no paying an invoice twice).

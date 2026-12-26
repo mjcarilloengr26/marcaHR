@@ -1382,6 +1382,7 @@ router.get(
         { item: `Post-dated checks outstanding (as of ${pdc.today})`, count: pdc.counts.outstanding, amount: num(pdc.counts.outstanding_amount) },
         { item: `  due within ${pdc.remind_days} days`, count: pdc.counts.due_soon, amount: num(pdc.counts.due_soon_amount) },
         { item: "  dated, not yet cleared", count: pdc.counts.matured, amount: num(pdc.counts.matured_amount) },
+        { item: "Bank accounts below the low-balance alert (today)", count: (await P.bankBalances()).filter((b) => b.active && b.low).length },
       ]
     );
 
@@ -1576,6 +1577,38 @@ router.get(
         { header: "Requests", key: "requests", width: 40 },
       ],
       poRows.map((x) => ({ ...x, amount: num(x.amount), requested: num(x.requested), paid: num(x.paid), left: num(Number(x.amount) - Number(x.requested)) }))
+    );
+
+    // Balances as they stand today (not as of the period's end), the same
+    // figures as Payments → Settings → Bank accounts.
+    const balances = await P.bankBalances();
+    addSheet(
+      "Bank Balances",
+      [
+        { header: "Bank", key: "bank_name", width: 16 },
+        { header: "Account name", key: "account_name", width: 28 },
+        { header: "Account no.", key: "account_number", width: 18 },
+        { header: "Status", key: "state", width: 10 },
+        { header: "Balance forwarded", key: "balance_forwarded", width: 17, money: true },
+        { header: "As of", key: "balance_as_of", width: 12 },
+        { header: "Money in", key: "money_in", width: 15, money: true },
+        { header: "Paid out (checks, transfers)", key: "paid_out", width: 17, money: true },
+        { header: "Other money out", key: "money_out", width: 15, money: true },
+        { header: "Balance today", key: "balance", width: 16, money: true },
+        { header: "Checks not yet cleared", key: "uncleared", width: 17, money: true },
+        { header: "Low-balance alert", key: "low_balance_alert", width: 16, money: true },
+        { header: "Below alert", key: "low_text", width: 11 },
+      ],
+      balances.map((b) => ({
+        ...b,
+        state: b.active ? "Active" : "Closed",
+        balance_as_of: b.tracked ? b.balance_as_of : "not tracked",
+        money_in: b.tracked ? b.money_in : null,
+        paid_out: b.tracked ? b.paid_out : null,
+        money_out: b.tracked ? b.money_out : null,
+        uncleared: b.tracked ? b.uncleared : null,
+        low_text: !b.tracked ? "" : b.balance < 0 ? "Overdrawn" : b.low ? "Yes" : "No",
+      }))
     );
 
     await logRequestEvent(req, "export_excel", { entityType: "report", details: { report: "payments", period_type, period_year, period_index } });

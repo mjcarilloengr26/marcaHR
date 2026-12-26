@@ -747,7 +747,146 @@ async function emailPdcReminder(monitor) {
   return due.length + matured.length;
 }
 
+// ---- Bank balances ---------------------------------------------------------------
+//
+// An account is tracked once Finance sets its balance forwarded: the balance at
+// the start of balance_as_of. From that date on:
+//   balance = forwarded + money in − money out (bank_entries)
+//             − checks and transfers paid from it (disbursements, not voided)
+// A disbursement is dated as in the Payments register: released, else the
+// check's date, else the day it was issued. Checks count the moment they are
+// issued (the book balance), so post-dated checks already written are covered;
+// "uncleared" is the part of that the bank has not paid out yet.
+
+const PAY_DATE_SQL = "COALESCE(d.released_on, d.check_date, substr(d.issued_at, 1, 10))";
+
+async function bankBalances({ id = null } = {}) {
+  const rows = await db
+    .prepare(
+      `SELECT b.id, b.bank_name, b.account_name, b.account_number, b.active, b.balance_forwarded, b.balance_as_of, b.low_balance_alert,
+              COALESCE((SELECT SUM(e.amount) FROM bank_entries e WHERE e.bank_account_id = b.id AND e.status = 'active' AND e.kind = 'deposit' AND e.entry_date >= b.balance_as_of), 0) AS money_in,
+              COALESCE((SELECT SUM(e.amount) FROM bank_entries e WHERE e.bank_account_id = b.id AND e.status = 'active' AND e.kind = 'withdrawal' AND e.entry_date >= b.balance_as_of), 0) AS money_out,
+              COALESCE((SELECT SUM(d.amount) FROM disbursements d WHERE d.bank_account_id = b.id AND d.method IN ('check','bank_transfer') AND d.status <> 'voided' AND ${PAY_DATE_SQL} >= b.balance_as_of), 0) AS paid_out,
+              COALESCE((SELECT SUM(d.amount) FROM disbursements d WHERE d.bank_account_id = b.id AND d.method = 'check' AND d.status IN ('issued','released') AND ${PAY_DATE_SQL} >= b.balance_as_of), 0) AS uncleared
+         FROM bank_accounts b
+        WHERE (?::int IS NULL OR b.id = ?::int)
+        ORDER BY b.active DESC, b.bank_name, b.account_name`
+    )
+    .all(id, id);
+  return rows.map((b) => {
+    const tracked = b.balance_forwarded != null && !!b.balance_as_of;
+    const out = { ...b, tracked, balance_forwarded: b.balance_forwarded == null ? null : money(b.balance_forwarded), low_balance_alert: b.low_balance_alert == null ? null : money(b.low_balance_alert) };
+    if (!tracked) return { ...out, money_in: 0, money_out: 0, paid_out: 0, uncleared: 0, balance: null, low: false };
+    const balance = money(Number(b.balance_forwarded) + Number(b.money_in) - Number(b.money_out) - Number(b.paid_out));
+    const low = balance < 0 || (out.low_balance_alert != null && balance < out.low_balance_alert);
+    return { ...out, money_in: money(b.money_in), money_out: money(b.money_out), paid_out: money(b.paid_out), uncleared: money(b.uncleared), balance, low };
+  });
+}
+
+async function bankBalance(id) {
+  return (await bankBalances({ id: Number(id) }))[0] || null;
+}
+
+// The account's ledger since its balance forwarded, oldest first, each line
+// with the running balance after it. Voided entries and payments are listed
+// with no effect, so the trail stays complete.
+async function bankLedger(id) {
+  const acct = await bankBalance(id);
+  if (!acct || !acct.tracked) return { account: acct, lines: [] };
+  const entries = await db
+    .prepare(
+      `SELECT e.id, e.entry_date AS date, e.kind, e.amount, e.description, e.reference, e.status, e.void_reason, e.created_at,
+              ${NAME_SQL("ce", "cu")} AS by_name
+         FROM bank_entries e
+         LEFT JOIN users cu ON cu.id = e.created_by
+         LEFT JOIN employees ce ON ce.id = cu.employee_id
+        WHERE e.bank_account_id = ? AND e.entry_date >= ?`
+    )
+    .all(acct.id, acct.balance_as_of);
+  const pays = await db
+    .prepare(
+      `SELECT d.id, d.request_id, ${PAY_DATE_SQL} AS date, d.method, d.amount, d.voucher_no, d.check_no, d.check_date, d.reference, d.status, d.issued_at AS created_at,
+              r.reference AS request_reference, r.payee
+         FROM disbursements d JOIN payment_requests r ON r.id = d.request_id
+        WHERE d.bank_account_id = ? AND d.method IN ('check','bank_transfer') AND ${PAY_DATE_SQL} >= ?`
+    )
+    .all(acct.id, acct.balance_as_of);
+  const lines = [
+    ...entries.map((e) => ({
+      type: "entry", id: e.id, date: e.date, created_at: e.created_at, voided: e.status === "voided", void_reason: e.void_reason,
+      description: e.description, reference: e.reference, by_name: e.by_name, kind: e.kind,
+      amount_in: e.kind === "deposit" ? money(e.amount) : 0, amount_out: e.kind === "withdrawal" ? money(e.amount) : 0,
+    })),
+    ...pays.map((d) => ({
+      type: "payment", id: d.id, request_id: d.request_id, date: d.date, created_at: d.created_at, voided: d.status === "voided", status: d.status,
+      description: `${d.method === "check" ? `Check no. ${d.check_no}` : "Bank transfer"} — ${d.payee}`,
+      reference: [d.voucher_no, d.request_reference, d.reference].filter(Boolean).join(" · "),
+      amount_in: 0, amount_out: money(d.amount),
+    })),
+  ].sort((a, b) => (a.date === b.date ? String(a.created_at).localeCompare(String(b.created_at)) : a.date < b.date ? -1 : 1));
+  let running = acct.balance_forwarded;
+  for (const l of lines) {
+    if (!l.voided) running = money(running + l.amount_in - l.amount_out);
+    l.balance = running;
+  }
+  return { account: acct, lines };
+}
+
+async function financeAndAdminEmails() {
+  const people = [...(await stepPeople({ step_key: "finance" }, {})), ...(await stepPeople({ step_key: "admin" }, {}))];
+  return [...new Set(people.map((p) => p.email).filter(Boolean).map((e) => e.toLowerCase()))];
+}
+
+async function lowLine(b) {
+  return (
+    `  • ${b.bank_name} — ${b.account_name}${b.account_number ? ` (${b.account_number})` : ""}: ${await amountText(b.balance)}` +
+    (b.balance < 0 ? " — OVERDRAWN" : ` — alert below ${await amountText(b.low_balance_alert)}`) +
+    (b.uncleared ? ` (checks not yet cleared: ${await amountText(b.uncleared)})` : "")
+  );
+}
+
+// The daily reminder: every active account below its low-balance alert (or
+// overdrawn). Goes to Finance and the Admins. Returns how many it listed.
+async function emailLowBalanceReminder() {
+  const low = (await bankBalances()).filter((b) => b.active && b.tracked && b.low);
+  if (!low.length) return 0;
+  const to = await financeAndAdminEmails();
+  if (!to.length) return 0;
+  const company = await companyName();
+  const lines = [];
+  for (const b of low) lines.push(await lowLine(b));
+  guardedMail({
+    to,
+    subject: `Low bank balance: ${low.length} account${low.length === 1 ? "" : "s"} to fund`,
+    text: `These bank accounts are below their low-balance alert — fund them before more checks or transfers go out:\n\n${lines.join("\n")}\n\nThe balance counts every check already issued, post-dated ones included.\nSee Payments → Settings → Bank accounts in ${company}.\n\n${company}`,
+  });
+  return low.length;
+}
+
+// Right away, when a payment or entry takes an account from at or above its
+// alert to below it, so Finance does not wait for the next morning.
+async function alertIfNowLow(bankId, before) {
+  if (!bankId || !before || !before.tracked || before.low) return false;
+  const after = await bankBalance(bankId);
+  if (!after || !after.low) return false;
+  const to = await financeAndAdminEmails();
+  if (!to.length) return false;
+  const company = await companyName();
+  guardedMail({
+    to,
+    subject: `Low bank balance: ${after.bank_name} — ${after.account_name}`,
+    text: `This account has just gone below its low-balance alert:\n\n${await lowLine(after)}\n\nFund it before more checks or transfers go out.\nSee Payments → Settings → Bank accounts in ${company}.\n\n${company}`,
+  });
+  return true;
+}
+
 module.exports = {
+  bankBalances,
+  bankBalance,
+  bankLedger,
+  emailLowBalanceReminder,
+  alertIfNowLow,
+  PAY_DATE_SQL,
   linkProblem,
   issuedOnRecord,
   syncRecord,

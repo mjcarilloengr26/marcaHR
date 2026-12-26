@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-26T04:10:07.124Z",
-   "subject": "Payments: close audit gaps, Admin acts for Finance, bypass Finance approval\n\n- No self-release of cash advances (HR's own goes for approval) and no\n  approving your own expense report\n- Hand-filed reimbursements checked against the employee's expense reports\n- Automatic filings and payment-driven report status changes audit-logged\n- Excel vouchers dated the same way as the Payments register\n- Admins join the Finance pool for notices; UI says Admin can act for Finance\n- Admin-only 'Bypass Finance approval' setting; a request always keeps at\n  least one approver (Admin when Manager and Finance are both bypassed)\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-26T05:06:02.305Z",
+   "subject": "Payments: bank balance forwarded, ledger and low-balance reminders\n\n- Bank accounts take a balance forwarded (amount at the start of a date) and\n  an optional low-balance alert level\n- Balance = forwarded + money in - money out - checks and transfers paid from\n  the account (issued checks count at once; voided ones put money back)\n- Ledger per account with running balance; Finance and Admins record deposits,\n  interest, bank charges and transfers, and void entries with a reason\n- Low-balance e-mail to Finance and Admins when an account crosses below its\n  alert, plus a daily 8:00 reminder while it stays low\n- Banner on Payments, Low/Overdrawn badge, balance-after hint on the pay form\n- Bank Balances sheet and low-account count in the Payments Excel report\n- Everything audit-logged\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "34e4645",
+   "date": "2026-12-26T12:10:07+08:00",
+   "subject": "Payments: close audit gaps, Admin acts for Finance, bypass Finance approval"
   },
   {
    "commit": "cf9694d",
