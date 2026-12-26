@@ -1611,6 +1611,45 @@ router.get(
       }))
     );
 
+    // Statements reconciled in the period (by statement date).
+    const recs = await db
+      .prepare(
+        `SELECT b.bank_name, b.account_name, b.account_number, r.statement_date, r.statement_balance, r.deposits_in_transit, r.outstanding_out,
+                r.book_balance, r.opening_balance, r.cleared_in, r.cleared_out, r.completed_at, r.statement_name IS NOT NULL AS has_statement,
+                ${P.NAME_SQL("e", "u")} AS completed_by_name
+           FROM bank_reconciliations r JOIN bank_accounts b ON b.id = r.bank_account_id
+           LEFT JOIN users u ON u.id = r.completed_by LEFT JOIN employees e ON e.id = u.employee_id
+          WHERE r.status = 'completed' AND r.statement_date BETWEEN ? AND ?
+          ORDER BY b.bank_name, b.account_name, r.statement_date`
+      )
+      .all(start, end);
+    addSheet(
+      "Bank Reconciliations",
+      [
+        { header: "Bank", key: "bank_name", width: 16 },
+        { header: "Account name", key: "account_name", width: 28 },
+        { header: "Account no.", key: "account_number", width: 18 },
+        { header: "Statement date", key: "statement_date", width: 14 },
+        { header: "Statement balance", key: "statement_balance", width: 17, money: true },
+        { header: "Deposits in transit", key: "deposits_in_transit", width: 17, money: true },
+        { header: "Outstanding checks / transfers", key: "outstanding_out", width: 19, money: true },
+        { header: "Adjusted bank balance", key: "adjusted", width: 18, money: true },
+        { header: "Book balance", key: "book_balance", width: 16, money: true },
+        { header: "Difference", key: "difference", width: 12, money: true },
+        { header: "Statement attached", key: "attached", width: 11 },
+        { header: "Reconciled by", key: "completed_by_name", width: 22 },
+        { header: "Reconciled at (UTC)", key: "completed_at", width: 19 },
+      ],
+      recs.map((r) => {
+        const adjusted = num(Number(r.statement_balance) + Number(r.deposits_in_transit) - Number(r.outstanding_out));
+        return {
+          ...r,
+          statement_balance: num(r.statement_balance), deposits_in_transit: num(r.deposits_in_transit), outstanding_out: num(r.outstanding_out),
+          book_balance: num(r.book_balance), adjusted, difference: num(adjusted - Number(r.book_balance)), attached: r.has_statement ? "Yes" : "No",
+        };
+      })
+    );
+
     await logRequestEvent(req, "export_excel", { entityType: "report", details: { report: "payments", period_type, period_year, period_index } });
     const filename = `marca-group-payments-report-${period_year}-${period_type}-${period_index}.xlsx`;
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");

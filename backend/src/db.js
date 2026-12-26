@@ -2420,6 +2420,41 @@ async function ensurePayments() {
       void_reason TEXT
     )`);
   await pool.query("CREATE INDEX IF NOT EXISTS idx_bank_entries_account ON bank_entries(bank_account_id, entry_date)");
+  // Bank reconciliation: one row per bank statement. A draft keeps the items
+  // ticked so far (ticks, JSON); finishing it stamps recon_id on every ticked
+  // payment and entry, which then cannot be voided, and keeps the figures and
+  // the outstanding items of that day (outstanding, JSON) for the report.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS bank_reconciliations (
+      id SERIAL PRIMARY KEY,
+      bank_account_id INTEGER NOT NULL REFERENCES bank_accounts(id) ON DELETE RESTRICT,
+      statement_date TEXT NOT NULL,
+      statement_balance NUMERIC(14,2) NOT NULL,
+      opening_balance NUMERIC(14,2),
+      cleared_in NUMERIC(14,2),
+      cleared_out NUMERIC(14,2),
+      deposits_in_transit NUMERIC(14,2),
+      outstanding_out NUMERIC(14,2),
+      book_balance NUMERIC(14,2),
+      status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','completed')),
+      ticks TEXT NOT NULL DEFAULT '[]',
+      outstanding TEXT,
+      notes TEXT,
+      statement_name TEXT,
+      statement_mime TEXT,
+      statement_data TEXT,
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),
+      completed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      completed_at TEXT
+    )`);
+  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS uq_bank_recon_draft ON bank_reconciliations(bank_account_id) WHERE status = 'draft'");
+  // The bank's CSV export imported into a reconciliation: its lines as read
+  // (JSON), each with the ledger item it was matched to, if any.
+  await pool.query("ALTER TABLE bank_reconciliations ADD COLUMN IF NOT EXISTS import_name TEXT");
+  await pool.query("ALTER TABLE bank_reconciliations ADD COLUMN IF NOT EXISTS import_rows TEXT");
+  await pool.query("ALTER TABLE disbursements ADD COLUMN IF NOT EXISTS recon_id INTEGER REFERENCES bank_reconciliations(id) ON DELETE SET NULL");
+  await pool.query("ALTER TABLE bank_entries ADD COLUMN IF NOT EXISTS recon_id INTEGER REFERENCES bank_reconciliations(id) ON DELETE SET NULL");
   // The supplier's invoice behind a request: its date and amount, next to the
   // number already kept in invoice_ref. With them a request is checked against
   // the PO and the invoice (no paying past either, no paying an invoice twice).

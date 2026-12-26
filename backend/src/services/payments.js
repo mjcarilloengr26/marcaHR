@@ -767,7 +767,8 @@ async function bankBalances({ id = null } = {}) {
               COALESCE((SELECT SUM(e.amount) FROM bank_entries e WHERE e.bank_account_id = b.id AND e.status = 'active' AND e.kind = 'deposit' AND e.entry_date >= b.balance_as_of), 0) AS money_in,
               COALESCE((SELECT SUM(e.amount) FROM bank_entries e WHERE e.bank_account_id = b.id AND e.status = 'active' AND e.kind = 'withdrawal' AND e.entry_date >= b.balance_as_of), 0) AS money_out,
               COALESCE((SELECT SUM(d.amount) FROM disbursements d WHERE d.bank_account_id = b.id AND d.method IN ('check','bank_transfer') AND d.status <> 'voided' AND ${PAY_DATE_SQL} >= b.balance_as_of), 0) AS paid_out,
-              COALESCE((SELECT SUM(d.amount) FROM disbursements d WHERE d.bank_account_id = b.id AND d.method = 'check' AND d.status IN ('issued','released') AND ${PAY_DATE_SQL} >= b.balance_as_of), 0) AS uncleared
+              COALESCE((SELECT SUM(d.amount) FROM disbursements d WHERE d.bank_account_id = b.id AND d.method = 'check' AND d.status IN ('issued','released') AND ${PAY_DATE_SQL} >= b.balance_as_of), 0) AS uncleared,
+              (SELECT MAX(rc.statement_date) FROM bank_reconciliations rc WHERE rc.bank_account_id = b.id AND rc.status = 'completed') AS last_reconciled
          FROM bank_accounts b
         WHERE (?::int IS NULL OR b.id = ?::int)
         ORDER BY b.active DESC, b.bank_name, b.account_name`
@@ -795,7 +796,7 @@ async function bankLedger(id) {
   if (!acct || !acct.tracked) return { account: acct, lines: [] };
   const entries = await db
     .prepare(
-      `SELECT e.id, e.entry_date AS date, e.kind, e.amount, e.description, e.reference, e.status, e.void_reason, e.created_at,
+      `SELECT e.id, e.entry_date AS date, e.kind, e.amount, e.description, e.reference, e.status, e.void_reason, e.created_at, e.recon_id,
               ${NAME_SQL("ce", "cu")} AS by_name
          FROM bank_entries e
          LEFT JOIN users cu ON cu.id = e.created_by
@@ -805,7 +806,7 @@ async function bankLedger(id) {
     .all(acct.id, acct.balance_as_of);
   const pays = await db
     .prepare(
-      `SELECT d.id, d.request_id, ${PAY_DATE_SQL} AS date, d.method, d.amount, d.voucher_no, d.check_no, d.check_date, d.reference, d.status, d.issued_at AS created_at,
+      `SELECT d.id, d.request_id, ${PAY_DATE_SQL} AS date, d.method, d.amount, d.voucher_no, d.check_no, d.check_date, d.reference, d.status, d.issued_at AS created_at, d.recon_id,
               r.reference AS request_reference, r.payee
          FROM disbursements d JOIN payment_requests r ON r.id = d.request_id
         WHERE d.bank_account_id = ? AND d.method IN ('check','bank_transfer') AND ${PAY_DATE_SQL} >= ?`
@@ -814,11 +815,11 @@ async function bankLedger(id) {
   const lines = [
     ...entries.map((e) => ({
       type: "entry", id: e.id, date: e.date, created_at: e.created_at, voided: e.status === "voided", void_reason: e.void_reason,
-      description: e.description, reference: e.reference, by_name: e.by_name, kind: e.kind,
+      description: e.description, reference: e.reference, by_name: e.by_name, kind: e.kind, reconciled: !!e.recon_id,
       amount_in: e.kind === "deposit" ? money(e.amount) : 0, amount_out: e.kind === "withdrawal" ? money(e.amount) : 0,
     })),
     ...pays.map((d) => ({
-      type: "payment", id: d.id, request_id: d.request_id, date: d.date, created_at: d.created_at, voided: d.status === "voided", status: d.status,
+      type: "payment", id: d.id, request_id: d.request_id, date: d.date, created_at: d.created_at, voided: d.status === "voided", status: d.status, reconciled: !!d.recon_id,
       description: `${d.method === "check" ? `Check no. ${d.check_no}` : "Bank transfer"} — ${d.payee}`,
       reference: [d.voucher_no, d.request_reference, d.reference].filter(Boolean).join(" · "),
       amount_in: 0, amount_out: money(d.amount),

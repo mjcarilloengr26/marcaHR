@@ -4,7 +4,7 @@ import { api, downloadFile } from "../api/client";
 import { useAppSettings } from "../context/AppSettingsContext";
 import PageTabs from "../components/PageTabs";
 import CardHead from "../components/CardHead";
-import StatTile from "../components/StatTile";
+import StatTile, { ExactFigures } from "../components/StatTile";
 import DecimalInput from "../components/DecimalInput";
 import SuggestInput from "../components/SuggestInput";
 import { compressImageFile, readFileAsDataUrl } from "../utils/image";
@@ -1384,6 +1384,7 @@ function Settings({ onChanged, onOpen }) {
   const [remind, setRemind] = useState("3");
   const [bank, setBank] = useState(null);
   const [ledgerId, setLedgerId] = useState(null);
+  const [reconId, setReconId] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const load = () =>
@@ -1490,6 +1491,7 @@ function Settings({ onChanged, onOpen }) {
                           <span className={b.low ? "pay-missing" : ""}>{money(b.balance)}</span>
                           <div className="pay-sub">forwarded {money(b.balance_forwarded)} on {b.balance_as_of}</div>
                           {b.low_balance_alert != null && <div className="pay-sub">alert below {money(b.low_balance_alert)}</div>}
+                          <div className="pay-sub">{b.last_reconciled ? `reconciled to ${b.last_reconciled}` : "never reconciled"}</div>
                         </>
                       ) : (
                         <span className="pay-sub">Not tracked</span>
@@ -1501,6 +1503,7 @@ function Settings({ onChanged, onOpen }) {
                     </td>
                     <td className="pay-actions-cell">
                       {b.tracked && <button className="btn btn-secondary btn-sm" onClick={() => setLedgerId(b.id)}>Ledger</button>}{" "}
+                      {b.tracked && <button className="btn btn-secondary btn-sm" onClick={() => setReconId(b.id)}>Reconcile</button>}{" "}
                       {s.can_edit_banks && (
                         <button
                           className="btn btn-secondary btn-sm"
@@ -1566,6 +1569,20 @@ function Settings({ onChanged, onOpen }) {
             </form>
           </div>
         </div>
+      )}
+      {reconId && (
+        <BankRecon
+          accountId={reconId}
+          onClose={() => setReconId(null)}
+          onChanged={() => {
+            load();
+            onChanged();
+          }}
+          onOpen={(rid) => {
+            setReconId(null);
+            onOpen(rid);
+          }}
+        />
       )}
       {ledgerId && (
         <BankLedger
@@ -1681,12 +1698,13 @@ function BankLedger({ id, onClose, onChanged, onOpen }) {
                         {l.voided && <div className="pay-sub">Voided{l.void_reason ? ` — ${l.void_reason}` : ""}</div>}
                         {!l.voided && l.type === "payment" && l.status !== "cleared" && <div className="pay-sub">{l.status === "issued" ? "Issued, not yet released" : l.status === "released" ? "Not yet cleared" : ""}</div>}
                         {l.reference && <div className="pay-sub">{l.reference}</div>}
+                        {l.reconciled && <div className="pay-sub">✓ Reconciled with the bank statement</div>}
                         {l.type === "entry" && l.by_name && <div className="pay-sub">by {l.by_name}</div>}
                       </td>
                       <td className="num">{l.amount_in ? money(l.amount_in) : ""}</td>
                       <td className="num">{l.amount_out ? money(l.amount_out) : ""}</td>
                       <td className="num">{l.voided ? "—" : money(l.balance)}</td>
-                      <td>{data.can_edit && l.type === "entry" && !l.voided && <button className="btn btn-secondary btn-sm" onClick={() => voidEntry(l)}>Void</button>}</td>
+                      <td>{data.can_edit && l.type === "entry" && !l.voided && !l.reconciled && <button className="btn btn-secondary btn-sm" onClick={() => voidEntry(l)}>Void</button>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1696,6 +1714,479 @@ function BankLedger({ id, onClose, onChanged, onOpen }) {
           </>
         )}
         <div className="modal-actions"><button className="btn btn-secondary" onClick={onClose}>Close</button></div>
+      </div>
+    </div>
+  );
+}
+
+// ---- Bank reconciliation -------------------------------------------------------
+//
+// One bank statement at a time: tick every check, transfer, deposit and charge
+// the statement shows. When the ticked items bring the last statement's balance
+// to this statement's ending balance (difference zero), it can be finished:
+// the ticked items are locked and released checks are marked cleared.
+
+function ReconFigures({ f, money, statementDate }) {
+  const row = (label, value, opts = {}) => (
+    <tr className={opts.strong ? "pay-recon-total" : ""}>
+      <td>{label}</td>
+      <td className="num">{value}</td>
+    </tr>
+  );
+  return (
+    <div className="table-wrap">
+      <table className="pay-recon-table">
+        <tbody>
+          {row("Balance per bank statement", money(f.statement_balance))}
+          {row("Add: deposits in transit (in the book, not yet on the statement)", money(f.deposits_in_transit))}
+          {row("Less: outstanding checks and transfers", money(f.outstanding_out))}
+          {row("Adjusted bank balance", money(f.adjusted_bank), { strong: true })}
+          {row(`Balance per book on ${statementDate}`, money(f.book_balance), { strong: true })}
+          {row("Difference", money(f.difference), { strong: true })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ReconLines({ title, lines, money, ticks, onToggle, onAll, disabled, onOpen, side }) {
+  const amount = (l) => money(side === "in" ? l.amount_in : l.amount_out);
+  const tickable = lines.filter((l) => l.tickable);
+  return (
+    <div className="pay-recon-block">
+      <div className="pay-recon-head">
+        <h3>{title}</h3>
+        {!disabled && tickable.length > 0 && (
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onAll(tickable, !tickable.every((l) => ticks.has(l.key)))}>
+            {tickable.every((l) => ticks.has(l.key)) ? "Untick all" : "Tick all"}
+          </button>
+        )}
+      </div>
+      {lines.length === 0 ? (
+        <p className="pay-hint">None.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="stack-on-phone">
+            <thead><tr><th aria-label="On the statement" /><th>Date</th><th>Particulars</th><th className="num">Amount</th></tr></thead>
+            <tbody>
+              {lines.map((l) => (
+                <tr key={l.key} className={ticks.has(l.key) ? "pay-recon-ticked" : ""}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={`On the statement: ${l.description}`}
+                      checked={ticks.has(l.key)}
+                      disabled={disabled || !l.tickable}
+                      onChange={() => onToggle(l.key)}
+                      style={{ width: "auto" }}
+                    />
+                  </td>
+                  <td style={{ whiteSpace: "nowrap" }}>{l.date}</td>
+                  <td>
+                    {l.type === "payment" ? <button type="button" className="link-button" onClick={() => onOpen(l.request_id)}>{l.description}</button> : l.description}
+                    {l.reference && <div className="pay-sub">{l.reference}</div>}
+                    {l.note && <div className="pay-sub pay-missing">{l.note}</div>}
+                  </td>
+                  <td className="num">{amount(l)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BankRecon({ accountId, onClose, onChanged, onOpen }) {
+  const { money } = useAppSettings();
+  const [list, setList] = useState(null);
+  const [rec, setRec] = useState(null);
+  const [start, setStart] = useState({ statement_date: "", statement_balance: "", notes: "" });
+  const [startFiles, setStartFiles] = useState([]);
+  const [head, setHead] = useState({ statement_date: "", statement_balance: "" });
+  const [extra, setExtra] = useState(null);
+  const [csv, setCsv] = useState(null); // { name, text }
+  const [imp, setImp] = useState(null); // last import summary, or { error, header, mapping }
+  const [mapping, setMapping] = useState(null);
+  const [showMatched, setShowMatched] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const show = (v) => {
+    setRec(v);
+    setHead({ statement_date: v.statement_date, statement_balance: String(v.figures.statement_balance) });
+  };
+  const loadList = async (openDraft = true) => {
+    const l = await api.get(`/payments/bank-accounts/${accountId}/reconciliations`);
+    setList(l);
+    setStart((x) => ({ ...x, statement_date: x.statement_date || l.today }));
+    if (openDraft && l.draft_id) show(await api.get(`/payments/bank-reconciliations/${l.draft_id}`));
+    return l;
+  };
+  useEffect(() => {
+    loadList().catch((ex) => setError(ex.message));
+  }, [accountId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const run = async (fn) => {
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      await fn();
+    } catch (ex) {
+      setError(ex.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const begin = (e) => {
+    e.preventDefault();
+    run(async () => {
+      const v = await api.post(`/payments/bank-accounts/${accountId}/reconciliations`, { ...start, file: startFiles[0] || null });
+      show(v);
+      setStartFiles([]);
+      await loadList(false);
+    });
+  };
+  const ticks = new Set(rec?.lines ? rec.lines.filter((l) => l.ticked).map((l) => l.key) : []);
+  const saveTicks = (next) => run(async () => show(await api.put(`/payments/bank-reconciliations/${rec.id}`, { ticks: [...next] })));
+  const toggle = (key) => {
+    const next = new Set(ticks);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    saveTicks(next);
+  };
+  const all = (lines, on) => {
+    const next = new Set(ticks);
+    for (const l of lines) on ? next.add(l.key) : next.delete(l.key);
+    saveTicks(next);
+  };
+  const saveHead = (e) => {
+    e.preventDefault();
+    run(async () => show(await api.put(`/payments/bank-reconciliations/${rec.id}`, head)));
+  };
+  const addExtra = (e) => {
+    e.preventDefault();
+    run(async () => {
+      const { row, ...entry } = extra;
+      const made = await api.post(`/payments/bank-accounts/${accountId}/entries`, entry);
+      const key = `e:${made.entry_id}`;
+      const next = new Set(ticks);
+      next.add(key);
+      show(await api.put(`/payments/bank-reconciliations/${rec.id}`, row == null ? { ticks: [...next] } : { ticks: [...next], import_links: [{ row, key }] }));
+      setExtra(null);
+      onChanged();
+    });
+  };
+  const pickCsv = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setError("The CSV file is over 2 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const next = { name: file.name, text: String(reader.result || "") };
+      setCsv(next);
+      setMapping(null);
+      doImport(next, null);
+    };
+    reader.readAsText(file);
+  };
+  const doImport = (file, map) => {
+    setError("");
+    setNotice("");
+    setBusy(true);
+    api
+      .post(`/payments/bank-reconciliations/${rec.id}/import`, { csv: file.text, name: file.name, mapping: map?.cols || undefined, date_format: map?.date_format || undefined })
+      .then((v) => {
+        show(v);
+        setImp(v.import_summary);
+        setMapping({ cols: v.import_summary.mapping, date_format: v.import_summary.date_format });
+      })
+      .catch((ex) => {
+        setImp({ error: ex.message, header: ex.data?.header || null });
+        if (ex.data?.header) setMapping({ cols: ex.data.mapping || {}, date_format: map?.date_format || "mdy" });
+        setError(ex.message);
+      })
+      .finally(() => setBusy(false));
+  };
+  const useBalance = (bal) => run(async () => show(await api.put(`/payments/bank-reconciliations/${rec.id}`, { statement_balance: bal })));
+  const finish = () =>
+    run(async () => {
+      const v = await api.post(`/payments/bank-reconciliations/${rec.id}/complete`, {});
+      show(v);
+      setNotice(`Reconciled to ${v.statement_date}.${v.checks_cleared ? ` ${v.checks_cleared} check${v.checks_cleared === 1 ? "" : "s"} marked cleared.` : ""}`);
+      await loadList(false);
+      onChanged();
+    });
+  const discard = () => {
+    if (!window.confirm("Discard this unfinished reconciliation? The ticks are lost; nothing in the ledger changes.")) return;
+    run(async () => {
+      await api.del(`/payments/bank-reconciliations/${rec.id}`);
+      setRec(null);
+      await loadList(false);
+    });
+  };
+  const reopen = () => {
+    const reason = window.prompt("Reopen this reconciliation? Its items become unreconciled again (checks stay cleared). Say why:");
+    if (!reason) return;
+    run(async () => {
+      show(await api.post(`/payments/bank-reconciliations/${rec.id}/reopen`, { reason }));
+      await loadList(false);
+      onChanged();
+    });
+  };
+  const openPast = (id) => run(async () => show(await api.get(`/payments/bank-reconciliations/${id}`)));
+
+  const a = list?.account;
+  const f = rec?.figures;
+  const draft = rec?.status === "draft";
+  const canEdit = list?.can_edit;
+  const outLines = rec?.lines ? rec.lines.filter((l) => l.amount_out) : [];
+  const inLines = rec?.lines ? rec.lines.filter((l) => l.amount_in) : [];
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal modal-wide" onClick={(e) => e.stopPropagation()}>
+        <h2 style={{ marginTop: 0 }}>Bank reconciliation{a ? ` — ${a.bank_name} ${a.account_name}` : ""}</h2>
+        {!list ? (
+          error ? <div className="error-banner">{error}</div> : <p>Loading…</p>
+        ) : !rec ? (
+          <>
+            <p className="subtitle">
+              {list.last_statement_date ? `Reconciled to ${list.last_statement_date}.` : `Not reconciled yet — the first statement starts from the balance forwarded (${money(a.balance_forwarded)} on ${a.balance_as_of}).`}
+            </p>
+            {canEdit && (
+              <form className="pay-box" onSubmit={begin}>
+                <h3>Reconcile a statement</h3>
+                <div className="grid grid-2">
+                  <div className="form-row">
+                    <label>Statement date (last day it covers)</label>
+                    <input type="date" value={start.statement_date} max={list.today} onChange={(e) => setStart({ ...start, statement_date: e.target.value })} required />
+                  </div>
+                  <div className="form-row">
+                    <label>Ending balance on the statement</label>
+                    <DecimalInput value={start.statement_balance} allowNegative onChange={(e) => setStart({ ...start, statement_balance: e.target.value })} required />
+                  </div>
+                </div>
+                <FilePicker files={startFiles} setFiles={(fn) => setStartFiles((prev) => (typeof fn === "function" ? fn(prev) : fn).slice(-1))} label="The bank statement (photo or PDF)" hint="Optional, kept with the reconciliation." />
+                <div className="form-row"><label>Notes</label><input value={start.notes} onChange={(e) => setStart({ ...start, notes: e.target.value })} maxLength={500} /></div>
+                <button className="btn" disabled={busy}>{busy ? "Starting…" : "Start"}</button>
+              </form>
+            )}
+            {error && <div className="error-banner">{error}</div>}
+            <h3 className="pay-subhead">Statements</h3>
+            {list.history.length === 0 ? (
+              <p className="pay-hint">None reconciled yet.</p>
+            ) : (
+              <div className="table-wrap">
+                <table className="stack-on-phone">
+                  <thead><tr><th>Statement date</th><th className="num">Ending balance</th><th>Status</th><th>Reconciled by</th><th aria-label="Open" /></tr></thead>
+                  <tbody>
+                    {list.history.map((h) => (
+                      <tr key={h.id}>
+                        <td>{h.statement_date}</td>
+                        <td className="num">{money(h.statement_balance)}</td>
+                        <td><span className={`badge badge-${h.status === "completed" ? "active" : "pending"}`}>{h.status === "completed" ? "Reconciled" : "In progress"}</span></td>
+                        <td>{h.completed_by_name || "—"}{h.completed_at ? <div className="pay-sub">{h.completed_at} UTC</div> : null}</td>
+                        <td><button className="btn btn-secondary btn-sm" onClick={() => openPast(h.id)}>Open</button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="subtitle">
+              Statement of {rec.statement_date} ·{" "}
+              {draft ? (
+                <>starts from {rec.opening_from?.statement_date ? `the ${rec.opening_from.statement_date} statement` : `the balance forwarded on ${rec.opening_from?.balance_as_of}`}: {money(f.opening_balance)}</>
+              ) : (
+                <>reconciled by {rec.completed_by_name || "—"} on {rec.completed_at} UTC</>
+              )}
+              {rec.statement_file && (
+                <>
+                  {" · "}
+                  <button type="button" className="link-button" onClick={() => downloadFile(`/payments/bank-reconciliations/${rec.id}/statement`, rec.statement_file.name).catch((ex) => setError(ex.message))}>
+                    {rec.statement_file.name}
+                  </button>
+                </>
+              )}
+            </p>
+            {notice && <p className="success-banner">{notice}</p>}
+            <ExactFigures>
+            <div className="grid grid-4 tiles pay-tiles pay-recon-tiles">
+              <StatTile icon="banknote" tone="blue" value={money(f.statement_balance)} label="Statement balance" hint={`On ${rec.statement_date}`} />
+              <StatTile icon="checkCircle" tone="green" value={money(f.cleared_balance)} label="Ticked balance" hint={`In ${money(f.cleared_in)} · out ${money(f.cleared_out)}`} />
+              <StatTile icon="wallet" tone="amber" value={money(f.book_balance)} label="Book balance" hint={`On ${rec.statement_date}`} />
+              <StatTile icon={f.difference === 0 ? "checkCircle" : "alert"} tone={f.difference === 0 ? "green" : "red"} value={money(f.difference)} label="Difference" hint={f.difference === 0 ? "Balanced" : "Must be zero to finish"} />
+            </div>
+            </ExactFigures>
+            {draft && canEdit && (
+              <form className="form-inline" onSubmit={saveHead}>
+                <div className="form-row"><label>Statement date</label><input type="date" value={head.statement_date} max={list.today} onChange={(e) => setHead({ ...head, statement_date: e.target.value })} /></div>
+                <div className="form-row"><label>Ending balance</label><DecimalInput value={head.statement_balance} allowNegative onChange={(e) => setHead({ ...head, statement_balance: e.target.value })} /></div>
+                <button className="btn btn-secondary btn-sm" disabled={busy}>Update</button>
+              </form>
+            )}
+            {error && <div className="error-banner">{error}</div>}
+            {draft ? (
+              <>
+                <p className="pay-hint">Tick every item that appears on the bank statement. Items not ticked stay outstanding and come up again next statement.</p>
+                {canEdit && (
+                  <div className="pay-box">
+                    <h3>Import the bank's CSV statement</h3>
+                    <p className="pay-hint">Download the statement as CSV from online banking. Matching lines are ticked for you — by check number, by reference, or by the same amount within a few days.</p>
+                    <label className="btn btn-secondary btn-sm pay-file-btn">
+                      {busy ? "Reading…" : csv ? "Choose another CSV" : "Choose CSV file"}
+                      <input type="file" accept=".csv,text/csv,text/plain" onChange={pickCsv} hidden />
+                    </label>
+                    {csv && <span className="pay-sub" style={{ marginLeft: 8 }}>{csv.name}</span>}
+                    {imp && !imp.error && (
+                      <p className="pay-hint">
+                        {imp.lines} line{imp.lines === 1 ? "" : "s"} read · <strong>{rec.import?.matched ?? imp.matched} matched</strong> · {rec.import?.unmatched ?? imp.unmatched} not found in the book
+                        {imp.after_statement_date ? ` · ${imp.after_statement_date} after the statement date left out` : ""}
+                        {imp.skipped ? ` · ${imp.skipped} without a date or amount skipped` : ""}
+                      </p>
+                    )}
+                    {imp?.suggested_balance != null && imp.suggested_balance !== f.statement_balance && (
+                      <p className="pay-hint pay-missing">
+                        The CSV ends with a balance of {money(imp.suggested_balance)}, not {money(f.statement_balance)}.{" "}
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => useBalance(imp.suggested_balance)} disabled={busy}>Use {money(imp.suggested_balance)}</button>
+                      </p>
+                    )}
+                    {csv && mapping && (imp?.header || imp?.error) && (
+                      <details open={!!imp?.error}>
+                        <summary className="pay-sub">Columns read from the file</summary>
+                        <div className="grid grid-4">
+                          {[["date", "Date"], ["description", "Description"], ["debit", "Debit / out"], ["credit", "Credit / in"], ["amount", "Amount (signed)"], ["check_no", "Check no."], ["reference", "Reference"], ["balance", "Balance"]].map(([k, label]) => (
+                            <div className="form-row" key={k}>
+                              <label>{label}</label>
+                              <select value={mapping.cols?.[k] ?? ""} onChange={(e) => setMapping({ ...mapping, cols: { ...mapping.cols, [k]: e.target.value === "" ? undefined : Number(e.target.value) } })}>
+                                <option value="">—</option>
+                                {(imp?.header || []).map((h, i) => <option key={i} value={i}>{h || `Column ${i + 1}`}</option>)}
+                              </select>
+                            </div>
+                          ))}
+                          <div className="form-row">
+                            <label>Dates like 01/02/2026 are</label>
+                            <select value={mapping.date_format || "mdy"} onChange={(e) => setMapping({ ...mapping, date_format: e.target.value })}>
+                              <option value="mdy">Month/day/year</option>
+                              <option value="dmy">Day/month/year</option>
+                            </select>
+                          </div>
+                        </div>
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => doImport(csv, mapping)} disabled={busy}>Read again with these columns</button>
+                      </details>
+                    )}
+                    {rec.import && rec.import.rows.length > 0 && (
+                      <>
+                        <h3 className="pay-subhead">On the statement, not ticked in the book ({rec.import.unmatched})</h3>
+                        {rec.import.unmatched === 0 ? (
+                          <p className="pay-hint">Every statement line is matched.</p>
+                        ) : (
+                          <div className="table-wrap">
+                            <table className="stack-on-phone">
+                              <thead><tr><th>Date</th><th>On the statement</th><th className="num">In</th><th className="num">Out</th><th aria-label="Action" /></tr></thead>
+                              <tbody>
+                                {rec.import.rows.filter((r) => !r.matched).map((r) => (
+                                  <tr key={r.i}>
+                                    <td style={{ whiteSpace: "nowrap" }}>{r.date}</td>
+                                    <td>{r.description || "—"}{(r.reference || r.check_no) && <div className="pay-sub">{[r.check_no && `check ${r.check_no}`, r.reference].filter(Boolean).join(" · ")}</div>}</td>
+                                    <td className="num">{r.amount_in ? money(r.amount_in) : ""}</td>
+                                    <td className="num">{r.amount_out ? money(r.amount_out) : ""}</td>
+                                    <td>
+                                      <button
+                                        type="button"
+                                        className="btn btn-secondary btn-sm"
+                                        onClick={() => setExtra({ row: r.i, kind: r.amount_in ? "deposit" : "withdrawal", entry_date: r.date, amount: String(r.amount_in || r.amount_out), description: (r.description || "").slice(0, 200), reference: (r.reference || "").slice(0, 80) })}
+                                      >
+                                        Add to ledger
+                                      </button>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                        <p className="pay-hint">A check or transfer that is in the book but did not match: tick it by hand below. A bank charge or interest: Add to ledger.</p>
+                        {rec.import.matched > 0 && (
+                          <button type="button" className="link-button" onClick={() => setShowMatched((x) => !x)}>
+                            {showMatched ? "Hide" : "Show"} the {rec.import.matched} matched line{rec.import.matched === 1 ? "" : "s"}
+                          </button>
+                        )}
+                        {showMatched && (
+                          <ul className="pay-sub">
+                            {rec.import.rows.filter((r) => r.matched).map((r) => {
+                              const l = rec.lines.find((x) => x.key === r.matched_key);
+                              return <li key={r.i}>{r.date} {r.description} {money(r.amount_in || r.amount_out)} → {l ? l.description : r.matched_key} ({r.how})</li>;
+                            })}
+                          </ul>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+                <ReconLines title="Money out — checks, transfers, charges" side="out" lines={outLines} money={money} ticks={ticks} onToggle={toggle} onAll={all} disabled={!canEdit || busy} onOpen={onOpen} />
+                <ReconLines title="Money in — deposits, interest" side="in" lines={inLines} money={money} ticks={ticks} onToggle={toggle} onAll={all} disabled={!canEdit || busy} onOpen={onOpen} />
+                {canEdit && !extra && (
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setExtra({ kind: "withdrawal", entry_date: rec.statement_date, amount: "", description: "", reference: "" })}>
+                    + Item on the statement not in the book (bank charge, interest…)
+                  </button>
+                )}
+                {extra && (
+                  <form className="pay-box" onSubmit={addExtra}>
+                    <h3>Add to the ledger and tick it</h3>
+                    {extra.row != null && <p className="pay-hint">From the imported statement line — check the details, then add.</p>}
+                    <div className="grid grid-2">
+                      <div className="form-row">
+                        <label>Type</label>
+                        <select value={extra.kind} onChange={(e) => setExtra({ ...extra, kind: e.target.value })}>
+                          <option value="withdrawal">Money out — bank charge, debit memo</option>
+                          <option value="deposit">Money in — interest, credit memo</option>
+                        </select>
+                      </div>
+                      <div className="form-row"><label>Date</label><input type="date" value={extra.entry_date} max={rec.statement_date} onChange={(e) => setExtra({ ...extra, entry_date: e.target.value })} required /></div>
+                      <div className="form-row"><label>Amount</label><DecimalInput value={extra.amount} onChange={(e) => setExtra({ ...extra, amount: e.target.value })} required /></div>
+                      <div className="form-row"><label>Reference</label><input value={extra.reference} onChange={(e) => setExtra({ ...extra, reference: e.target.value })} maxLength={80} /></div>
+                    </div>
+                    <div className="form-row"><label>What is it?</label><input value={extra.description} onChange={(e) => setExtra({ ...extra, description: e.target.value })} maxLength={200} required placeholder="e.g. Bank service charge, Interest earned" /></div>
+                    <div className="modal-actions">
+                      <button type="button" className="btn btn-secondary" onClick={() => setExtra(null)}>Cancel</button>
+                      <button className="btn" disabled={busy}>Add and tick</button>
+                    </div>
+                  </form>
+                )}
+                <h3 className="pay-subhead">Reconciliation</h3>
+                <ReconFigures f={f} money={money} statementDate={rec.statement_date} />
+              </>
+            ) : (
+              <>
+                <h3 className="pay-subhead">Reconciliation</h3>
+                <ReconFigures f={f} money={money} statementDate={rec.statement_date} />
+                <ReconLines title="Outstanding at the statement date" side="out" lines={rec.outstanding.filter((l) => l.amount_out).map((l) => ({ ...l, tickable: false }))} money={money} ticks={new Set()} disabled onOpen={onOpen} />
+                <ReconLines title="Deposits in transit at the statement date" side="in" lines={rec.outstanding.filter((l) => l.amount_in).map((l) => ({ ...l, tickable: false }))} money={money} ticks={new Set()} disabled onOpen={onOpen} />
+                <ReconLines title="Cleared on this statement — money out" side="out" lines={rec.reconciled.filter((l) => l.amount_out)} money={money} ticks={new Set(rec.reconciled.map((l) => l.key))} disabled onOpen={onOpen} />
+                <ReconLines title="Cleared on this statement — money in" side="in" lines={rec.reconciled.filter((l) => l.amount_in)} money={money} ticks={new Set(rec.reconciled.map((l) => l.key))} disabled onOpen={onOpen} />
+              </>
+            )}
+          </>
+        )}
+        <div className="modal-actions">
+          {rec && <button type="button" className="btn btn-secondary" onClick={() => { setRec(null); setNotice(""); setError(""); }}>All statements</button>}
+          {draft && canEdit && <button type="button" className="btn btn-secondary" onClick={discard} disabled={busy}>Discard</button>}
+          {rec && !draft && rec.is_latest && canEdit && <button type="button" className="btn btn-secondary" onClick={reopen} disabled={busy}>Reopen</button>}
+          {draft && canEdit && <button type="button" className="btn" onClick={finish} disabled={busy || f.difference !== 0}>Finish reconciliation</button>}
+          <button type="button" className="btn btn-secondary" onClick={onClose}>Close</button>
+        </div>
       </div>
     </div>
   );

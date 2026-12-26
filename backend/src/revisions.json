@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-26T05:06:02.305Z",
-   "subject": "Payments: bank balance forwarded, ledger and low-balance reminders\n\n- Bank accounts take a balance forwarded (amount at the start of a date) and\n  an optional low-balance alert level\n- Balance = forwarded + money in - money out - checks and transfers paid from\n  the account (issued checks count at once; voided ones put money back)\n- Ledger per account with running balance; Finance and Admins record deposits,\n  interest, bank charges and transfers, and void entries with a reason\n- Low-balance e-mail to Finance and Admins when an account crosses below its\n  alert, plus a daily 8:00 reminder while it stays low\n- Banner on Payments, Low/Overdrawn badge, balance-after hint on the pay form\n- Bank Balances sheet and low-account count in the Payments Excel report\n- Everything audit-logged\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-26T06:59:15.366Z",
+   "subject": "Bank reconciliation against the statement, with bank CSV import\n\n- Reconcile each bank account to its statement: tick cleared items, see\n  deposits in transit and outstanding checks, finish only at zero difference\n- Finishing marks released checks cleared and locks reconciled items\n  (no void, no change to the balance forwarded); latest can be reopened\n- Import the bank's CSV: columns detected (or chosen), matches ticked by\n  check number, reference, or amount and date; unmatched bank lines can be\n  added to the ledger in one step; suggests the statement ending balance\n- Statement file attached; audit-logged; Excel sheet Bank Reconciliations\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "06b51fe",
+   "date": "2026-12-26T13:06:02+08:00",
+   "subject": "Payments: bank balance forwarded, ledger and low-balance reminders"
   },
   {
    "commit": "34e4645",

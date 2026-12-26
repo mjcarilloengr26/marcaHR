@@ -3172,6 +3172,14 @@ p[data-bad="1"] { color: var(--danger); }
 .pay-missing { color: var(--danger); }
 .pay-voided td { opacity: 0.55; }
 .pay-actions-cell { white-space: nowrap; }
+.pay-recon-block { margin: 14px 0; }
+.pay-recon-tiles .stat-tile-value { font-size: calc(18px * var(--font-scale)); white-space: nowrap; }
+@media (max-width: 1100px) { .pay-recon-tiles.grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pay-recon-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pay-recon-head h3 { margin: 0 0 6px; font-size: calc(15px * var(--font-scale)); }
+.pay-recon-ticked td { background: var(--success-bg, rgba(46, 160, 67, 0.08)); }
+.pay-recon-table td:first-child { width: 100%; }
+.pay-recon-total td { font-weight: 700; border-top: 1px solid var(--border); }
 .pay-blocked { padding: 8px 12px; border-radius: 8px; background: var(--warning-banner-bg); color: var(--warning-banner-text); }
 .pay-filters { margin: 4px 0 14px; }
 .pay-tiles { margin: 6px 0 14px; }

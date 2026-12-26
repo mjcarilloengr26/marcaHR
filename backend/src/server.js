@@ -118,6 +118,7 @@ app.use("/api/board", boardRoutes);
 app.use("/api/expenses", expensesRoutes);
 app.use("/api/cash-advances", require("./routes/cashadvances.routes"));
 app.use("/api/payments", require("./routes/payments.routes"));
+app.use("/api/payments", require("./routes/bankRecon.routes"));
 app.use("/api/cost-centers", require("./routes/costcenters.routes"));
 app.use("/api/snapshot", require("./routes/snapshot.routes"));
 app.use("/api/projects", require("./routes/projects.routes"));

@@ -844,8 +844,8 @@ function checkBank(body) {
 // The balance fields the bank account lists carry.
 function pickBalance(b) {
   if (!b) return { tracked: false, balance: null, low: false };
-  const { balance_forwarded, balance_as_of, low_balance_alert, tracked, money_in, money_out, paid_out, uncleared, balance, low } = b;
-  return { balance_forwarded, balance_as_of, low_balance_alert, tracked, money_in, money_out, paid_out, uncleared, balance, low };
+  const { balance_forwarded, balance_as_of, low_balance_alert, tracked, money_in, money_out, paid_out, uncleared, balance, low, last_reconciled } = b;
+  return { balance_forwarded, balance_as_of, low_balance_alert, tracked, money_in, money_out, paid_out, uncleared, balance, low, last_reconciled };
 }
 
 router.post(
@@ -882,6 +882,13 @@ router.put(
     const c = checkBank({ ...existing, ...req.body });
     if (c.error) return res.status(400).json({ error: c.error });
     const before = await P.bankBalance(existing.id);
+    // Once a statement is reconciled, the starting point is fixed.
+    const amt = (v) => (v == null ? null : P.money(v));
+    const moved = amt(c.bank.balance_forwarded) !== amt(before.balance_forwarded) || (c.bank.balance_as_of || null) !== (before.balance_as_of || null);
+    if (moved && before.tracked) {
+      const done = await db.prepare("SELECT statement_date FROM bank_reconciliations WHERE bank_account_id = ? AND status = 'completed' ORDER BY statement_date DESC LIMIT 1").get(existing.id);
+      if (done) return res.status(400).json({ error: `The balance forwarded cannot change: statements are reconciled up to ${done.statement_date}. Reopen them first.` });
+    }
     await db
       .prepare(
         `UPDATE bank_accounts SET bank_name = ?, account_name = ?, account_number = ?, next_check_no = ?, active = ?,
@@ -941,7 +948,7 @@ router.post(
       .run(acct.id, date, kind, amount, description, reference, ctx.userId);
     await logRequestEvent(req, "bank_entry_add", { entityType: "bank_entries", entityId: info.lastInsertRowid, details: { bank_account_id: acct.id, kind, amount, entry_date: date, description, reference } });
     if (kind === "withdrawal") P.alertIfNowLow(acct.id, acct).catch(() => {});
-    res.status(201).json({ ...(await P.bankLedger(acct.id)), can_edit: true });
+    res.status(201).json({ ...(await P.bankLedger(acct.id)), can_edit: true, entry_id: info.lastInsertRowid });
   })
 );
 
@@ -954,6 +961,7 @@ router.put(
     const e = await db.prepare("SELECT * FROM bank_entries WHERE id = ?").get(req.params.id);
     if (!e) return res.status(404).json({ error: "Entry not found" });
     if (e.status === "voided") return res.status(400).json({ error: "This entry is already voided" });
+    if (e.recon_id) return res.status(400).json({ error: "This entry is on a reconciled bank statement — reopen that reconciliation first" });
     const reason = clean(req.body?.reason, NOTE_MAX);
     if (reason.length < 3) return res.status(400).json({ error: "Say why the entry is voided" });
     const before = await P.bankBalance(e.bank_account_id);
@@ -1765,6 +1773,7 @@ router.put(
     if (found.error) return res.status(found.status).json({ error: found.error });
     const { d, row, ctx } = found;
     if (!["issued", "released"].includes(d.status)) return res.status(400).json({ error: d.status === "cleared" ? "A cleared check has left the bank and cannot be voided" : "Already voided" });
+    if (d.recon_id) return res.status(400).json({ error: "This payment is on a reconciled bank statement — reopen that reconciliation first" });
     const reason = clean(req.body?.reason, NOTE_MAX);
     if (reason.length < 3) return res.status(400).json({ error: "Say why it is voided (spoiled, lost, stale, wrong amount…)" });
     const ok = await db.transaction(async () => {
