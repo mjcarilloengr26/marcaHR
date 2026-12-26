@@ -33,6 +33,10 @@ const PAYMENT_STATUS = { pending: "awaiting approval", approved: "ready to pay",
 // Split into the figure and a note beneath it, the same shape as the Cash
 // advance cell alongside — the whole sentence on one line wrapped mid-reference
 // and made two columns that carry the same kind of information look unrelated.
+// SOP is charged to the job it was spent on, so a report with an SOP line
+// needs its project before it can be submitted or approved.
+const isSopCategory = (c) => String(c || "").trim().toLowerCase() === "sop";
+
 function balanceParts(report, money) {
   if (!report.advance_reference) {
     if (report.balance > 0) return { amount: money(report.balance), note: "due to company" };
@@ -123,6 +127,7 @@ export default function Expenses() {
   const [notice, setNotice] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [lines, setLines] = useState([blankLine()]);
+  const formHasSop = lines.some((l) => isSopCategory(l.category));
   const setLine = (key, patch) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const addLine = () => setLines((ls) => [...ls, blankLine()]);
   // Never removes the last one: a report with no lines is the empty draft this
@@ -477,6 +482,10 @@ export default function Expenses() {
   // dialog replaced.
   const handleCreate = async (e, submit) => {
     e.preventDefault();
+    if (submit && formHasSop && !form.project_id) {
+      setError("This report has SOP — pick the project it was for before submitting.");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -806,7 +815,16 @@ export default function Expenses() {
                   // Deliberately does not touch the cost centre: one advance can
                   // fund several projects, so carrying its cost centre across
                   // would quietly file work against the wrong one.
-                  onChange={(e) => setForm({ ...form, cash_advance_id: e.target.value, cash_advance_amount: "" })}
+                  onChange={(e) => {
+                    const adv = openAdvances.find((a) => String(a.id) === e.target.value);
+                    setForm({
+                      ...form,
+                      cash_advance_id: e.target.value,
+                      cash_advance_amount: "",
+                      // An advance that named its job (SOP always does) brings it along.
+                      project_id: form.project_id || (adv?.project_id ? String(adv.project_id) : ""),
+                    });
+                  }}
                 >
                   <option value="">None — reimbursement, paid out of pocket</option>
                   {openAdvances.map((a) => (
@@ -850,19 +868,21 @@ export default function Expenses() {
             </div>
             {projects.length > 0 && (
               <div className="form-row">
-                <label>Project (optional)</label>
+                <label>{formHasSop ? "Project (required — this report has SOP)" : "Project (optional)"}</label>
                 <select
                   value={form.project_id}
                   onChange={(e) => setForm({ ...form, project_id: e.target.value })}
+                  required={formHasSop}
                 >
-                  <option value="">Not project work</option>
+                  <option value="">{formHasSop ? "Pick the project the SOP was for…" : "Not project work"}</option>
                   {projects.map((pr) => (
                     <option key={pr.id} value={pr.id}>{pr.code} — {pr.name}</option>
                   ))}
                 </select>
                 <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", marginTop: 4 }}>
-                  Naming the job here is what lets the Projects screen say what it cost. Leave it blank
-                  for overheads that belong to no particular job.
+                  {formHasSop
+                    ? "SOP is charged to the job it was spent on, so it counts against that project's profit (and the sales commission on it)."
+                    : "Naming the job here is what lets the Projects screen say what it cost. Leave it blank for overheads that belong to no particular job."}
                 </div>
               </div>
             )}
@@ -1184,6 +1204,27 @@ function ReportDetail({ id, isHr, flaggedItems = [], options = { types: [], titl
   // "None" while its owner held an open advance otherwise stays wrong for good.
   const isAdmin = user?.role === "admin";
   const [linking, setLinking] = useState(false);
+  // The project the report is charged to. HR/Admin can change it at any stage
+  // (only the project moves, never an amount); the owner while it is a draft.
+  const [projectOptions, setProjectOptions] = useState([]);
+  const [pickingProject, setPickingProject] = useState(false);
+  const [projectDraft, setProjectDraft] = useState("");
+  useEffect(() => {
+    api.get("/projects/options").then(setProjectOptions).catch(() => {});
+  }, []);
+  const saveProject = async () => {
+    setError("");
+    try {
+      const value = projectDraft ? Number(projectDraft) : null;
+      if (isHr) await api.put(`/expenses/${id}/project`, { project_id: value });
+      else await api.put(`/expenses/${id}`, { project_id: value });
+      setPickingProject(false);
+      await load();
+      onChanged();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
   const [linkChoice, setLinkChoice] = useState("");
   const [linkAdvances, setLinkAdvances] = useState(null);
   const startLinking = () => {
@@ -1432,6 +1473,45 @@ function ReportDetail({ id, isHr, flaggedItems = [], options = { types: [], titl
               <div><strong>Total expenses</strong><div>{money(report.total_expenses)}</div></div>
               <div><strong>Expenses type</strong><div>{report.expense_type || "—"}</div></div>
               <div><strong>Cost center</strong><div>{report.cost_center || "—"}</div></div>
+              {(() => {
+                const pj = projectOptions.find((x) => x.id === report.project_id);
+                const hasSop = report.items.some((it) => isSopCategory(it.category));
+                const canSet = isHr || (report.status === "draft" && report.employee_id === user?.employee_id);
+                return (
+                  <div>
+                    <strong>Project</strong>
+                    <div>
+                      {report.project_id
+                        ? report.project_code ? `${report.project_code} — ${report.project_name}` : pj ? `${pj.code} — ${pj.name}` : `Project #${report.project_id}`
+                        : hasSop
+                          ? <span className="pay-missing">Needed — this report has SOP</span>
+                          : "Not project work"}
+                    </div>
+                    {canSet && !pickingProject && (
+                      <button
+                        type="button"
+                        className="link-button"
+                        style={{ fontSize: "calc(13px * var(--font-scale))" }}
+                        onClick={() => { setProjectDraft(report.project_id ? String(report.project_id) : ""); setPickingProject(true); }}
+                      >
+                        {report.project_id ? "Change project" : "Pick project"}
+                      </button>
+                    )}
+                    {pickingProject && (
+                      <div style={{ marginTop: 6 }}>
+                        <select value={projectDraft} onChange={(e) => setProjectDraft(e.target.value)}>
+                          <option value="">{hasSop ? "Pick the project the SOP was for…" : "Not project work"}</option>
+                          {projectOptions.map((x) => <option key={x.id} value={x.id}>{x.code} — {x.name}</option>)}
+                        </select>
+                        <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
+                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPickingProject(false)}>Cancel</button>
+                          <button type="button" className="btn btn-sm" disabled={hasSop && !projectDraft} onClick={saveProject}>Save</button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
               <div>
                 <strong>Balance</strong>
                 <div>

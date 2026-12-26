@@ -2205,7 +2205,8 @@ function runMigrations() {
       .then(() => ensureAppraisals())
       .then(() => ensureAwards())
       .then(() => backfillPaidInvoiceReceipts())
-      .then(() => ensurePayments());
+      .then(() => ensurePayments())
+      .then(() => ensureCommission());
 }
 
 // Payments: request for payment (RFP) -> approval route -> disbursement
@@ -2228,6 +2229,36 @@ function runMigrations() {
 //                      request; a voided check keeps its number, so the check
 //                      register has no gaps.
 // bank_accounts        the company accounts checks are drawn on.
+// Sales commission: a tier from the project's profit margin times what the
+// customer has paid. One row of settings, edited by an Admin. Tiers are stored
+// as from/to margin percentages (two decimals, both ends inclusive) so they read
+// exactly as the owner set them: 10–29.99% → 0.5%, 30–50% → 1%, 50.01% up → 2%.
+//
+// SOP spending belongs to a job, so a cash advance can now name its project:
+// the report that liquidates it starts on the same project, and an SOP line
+// cannot be submitted without one (expenses.routes.js).
+async function ensureCommission() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS commission_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      tiers JSONB NOT NULL,
+      exclude_vat BOOLEAN NOT NULL DEFAULT true,
+      count_withholding BOOLEAN NOT NULL DEFAULT true,
+      updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      updated_at TEXT
+    )
+  `);
+  await pool.query(
+    `INSERT INTO commission_settings (id, tiers) VALUES (1, $1::jsonb) ON CONFLICT (id) DO NOTHING`,
+    [JSON.stringify([
+      { from: 10, to: 29.99, rate: 0.5 },
+      { from: 30, to: 50, rate: 1 },
+      { from: 50.01, to: null, rate: 2 },
+    ])]
+  );
+  await pool.query("ALTER TABLE cash_advances ADD COLUMN IF NOT EXISTS project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL");
+}
+
 async function ensurePayments() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS payment_settings (

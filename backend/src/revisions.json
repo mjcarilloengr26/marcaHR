@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-26T07:51:38.250Z",
-   "subject": "Payments M2: supplier bills and AP aging, withholding tax with BIR 2307, budget check on payment requests\n\n- Supplier bills: record, edit, cancel, scan; aging by supplier; request payment from a bill (whole or in parts); daily due-bill e-mail\n- Withholding tax (EWT): tax codes (editable), tax on requests, payments go out net, quarterly summary and 2307 PDF per payee\n- Budget check (warn/block/off, Admin): cost-centre budget vs expenses plus payment requests\n- Excel: Supplier Bills, AP Aging and Withholding Tax sheets; net paid out on requests\n- Settings: note on untracked bank accounts\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-26T08:48:11.222Z",
+   "subject": "Sales commission by project margin and collections; SOP charged to projects\n\n- Commission = tier rate (from project profit margin) x amount the customer paid; defaults 10-29.99% 0.5%, 30-50% 1%, over 50% 2%\n- Admin: Commission page (summary by salesperson and payment, warnings, editable tiers, VAT and 2307 switches; audit-logged)\n- Salespeople: My Commission page with only their own earned commission\n- Project cost = POs + expense reports (SOP included) + stock issued, same as the Projects page\n- SOP: expense reports with an SOP line need a project to submit/approve; SOP cash advances name their project and the liquidation starts on it; HR/Admin can set a filed report's project\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "e87cbea",
+   "date": "2026-12-26T15:51:39+08:00",
+   "subject": "Payments M2: supplier bills and AP aging, withholding tax with BIR 2307, budget check on payment requests"
   },
   {
    "commit": "b8e5ac5",

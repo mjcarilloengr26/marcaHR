@@ -38,6 +38,8 @@ const Events = lazy(() => import("./pages/Events"));
 const Revisions = lazy(() => import("./pages/Revisions"));
 const Appraisals = lazy(() => import("./pages/Appraisals"));
 const Leaderboard = lazy(() => import("./pages/Leaderboard"));
+const Commission = lazy(() => import("./pages/Commission"));
+const MyCommission = lazy(() => import("./pages/MyCommission"));
 const Appraisal = lazy(() => import("./pages/Appraisal"));
 import UpdatePrompt from "./components/UpdatePrompt";
 const TermsSettings = lazy(() => import("./pages/TermsSettings"));
@@ -104,6 +106,8 @@ export default function App() {
         <Route path="/performance" element={<Navigate to="/appraisals" replace />} />
         <Route path="/appraisals" element={<Protected><Appraisals /></Protected>} />
         <Route path="/appraisals/forms" element={<Protected roles={["admin", "hr"]}><Appraisals /></Protected>} />
+        <Route path="/commission" element={<Protected roles={["admin"]}><Commission /></Protected>} />
+        <Route path="/my-commission" element={<Protected><MyCommission /></Protected>} />
         <Route path="/leaderboard" element={<Protected><Leaderboard /></Protected>} />
         <Route path="/leaderboard/:tab" element={<Protected><Leaderboard /></Protected>} />
         <Route path="/appraisals/:id" element={<Protected><Appraisal /></Protected>} />

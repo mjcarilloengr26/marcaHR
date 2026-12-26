@@ -670,7 +670,10 @@ router.get(
     const items = await db
       .prepare(`SELECT ${ITEM_COLUMNS} FROM expense_items WHERE report_id = ? ORDER BY expense_date, id`)
       .all(req.params.id);
-    res.json({ ...(await withTotals(req.expenseReport)), employee, items });
+    const project = req.expenseReport.project_id
+      ? await db.prepare("SELECT code, name FROM projects WHERE id = ?").get(req.expenseReport.project_id)
+      : null;
+    res.json({ ...(await withTotals(req.expenseReport)), employee, items, project_code: project?.code || null, project_name: project?.name || null });
   })
 );
 
@@ -845,8 +848,10 @@ router.post(
           advanceId,
           // Optional, and left null rather than guessed. Overheads genuinely
           // belong to no project, and inventing a link would put made-up cost
-          // into a project P&L that is meant to be the trustworthy one.
-          project_id || null
+          // into a project P&L that is meant to be the trustworthy one. An
+          // advance that named its project (SOP is always for a job) is not a
+          // guess, so the report starts on that project.
+          project_id || (advance && advance.project_id) || null
         );
       reportId = info.lastInsertRowid;
 
@@ -875,6 +880,19 @@ router.post(
       .json(await withTotals(await db.prepare("SELECT * FROM expense_reports WHERE id = ?").get(reportId)));
   })
 );
+
+// SOP is spent for a job, so it is charged to one. A report with an SOP line
+// cannot go forward without its project: unlinked, the SOP lowers no project's
+// margin, and the job — and the sales commission worked out from it — looks
+// more profitable than it was.
+async function sopNeedsProject(report) {
+  if (report.project_id) return null;
+  const row = await db
+    .prepare("SELECT COUNT(*)::int AS n FROM expense_items WHERE report_id = ? AND lower(btrim(COALESCE(category, ''))) = 'sop'")
+    .get(report.id);
+  if (!row || row.n === 0) return null;
+  return `This report has ${row.n} SOP line${row.n === 1 ? "" : "s"}. Pick the project the SOP was for — SOP is charged to the job it was spent on.`;
+}
 
 async function loadEditableReport(req, res, next) {
   const report = await db.prepare("SELECT * FROM expense_reports WHERE id = ?").get(req.params.id);
@@ -1233,6 +1251,8 @@ router.put(
 
     const itemCount = (await db.prepare("SELECT COUNT(*) AS c FROM expense_items WHERE report_id = ?").get(report.id)).c;
     if (itemCount === 0) return res.status(400).json({ error: "Add at least one expense item before submitting" });
+    const sop = await sopNeedsProject(report);
+    if (sop) return res.status(400).json({ error: sop, needs_project: true });
 
     await db
       .prepare("UPDATE expense_reports SET status = 'submitted', submitted_at = to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') WHERE id = ?")
@@ -1307,12 +1327,48 @@ router.put(
     if (report.employee_id && report.employee_id === req.user.employee_id) {
       return res.status(403).json({ error: "This is your own expense report — another HR person or an Admin has to decide it" });
     }
+    if (status === "approved") {
+      const sop = await sopNeedsProject(report);
+      if (sop) return res.status(400).json({ error: sop, needs_project: true });
+    }
     await db
       .prepare("UPDATE expense_reports SET status = ?, reviewed_by = ?, review_note = ? WHERE id = ?")
       .run(status, req.user.employee_id || null, review_note || null, req.params.id);
     if (status === "approved") await fromExpenseReport(report.id, req.user.id);
     notifyExpenseStatusChanged({ employee_id: report.employee_id, title: report.title, status });
     res.json(await withTotals(await db.prepare("SELECT * FROM expense_reports WHERE id = ?").get(req.params.id)));
+  })
+);
+
+// Charge a filed report to a project, or move it to another one, at any stage.
+// Only the project changes — no amount, no line — so it is allowed even after
+// the money is out: SOP filed before every SOP had to name its job is linked
+// here, and the project's margin (and the commission on it) corrects itself.
+router.put(
+  "/:id/project",
+  requireAuth,
+  requireRole("admin", "hr"),
+  asyncHandler(async (req, res) => {
+    const report = await db.prepare("SELECT * FROM expense_reports WHERE id = ?").get(req.params.id);
+    if (!report) return res.status(404).json({ error: "Expense report not found" });
+    const raw = (req.body || {}).project_id;
+    const projectId = raw === null || raw === "" || raw === undefined ? null : Number(raw);
+    let project = null;
+    if (projectId !== null) {
+      project = await db.prepare("SELECT id, code, name FROM projects WHERE id = ?").get(projectId);
+      if (!project) return res.status(400).json({ error: "That project does not exist" });
+    } else {
+      const sop = await sopNeedsProject({ ...report, project_id: null });
+      if (sop && report.status !== "draft") return res.status(400).json({ error: "This report has SOP, so it has to stay on a project" });
+    }
+    if ((report.project_id || null) === projectId) return res.json(await withTotals(report));
+    await db.prepare("UPDATE expense_reports SET project_id = ? WHERE id = ?").run(projectId, report.id);
+    await logRequestEvent(req, "expense_report_project", {
+      entityType: "expense_report",
+      entityId: report.id,
+      details: { title: report.title, status: report.status, was: report.project_id || null, now: projectId, project: project ? `${project.code} — ${project.name}` : null },
+    });
+    res.json(await withTotals(await db.prepare("SELECT * FROM expense_reports WHERE id = ?").get(report.id)));
   })
 );
 

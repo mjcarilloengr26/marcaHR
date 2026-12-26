@@ -53,8 +53,10 @@ const SELECT = `
          ), 0)::int AS report_count,
          (dv.first_name || ' ' || dv.last_name) AS decided_by_name,
          (sv.first_name || ' ' || sv.last_name) AS settled_by_name,
-         pr.id AS payment_request_id, pr.reference AS payment_reference, pr.status AS payment_status
+         pr.id AS payment_request_id, pr.reference AS payment_reference, pr.status AS payment_status,
+         (pj.code || ' — ' || pj.name) AS project_name
   FROM cash_advances a
+  LEFT JOIN projects pj ON pj.id = a.project_id
   LEFT JOIN LATERAL (
     SELECT id, reference, status FROM payment_requests
      WHERE cash_advance_id = a.id AND source = 'cash_advance' AND status <> 'cancelled'
@@ -170,7 +172,21 @@ function readBody(body) {
     purpose: text(b.purpose),
     cost_center: text(b.cost_center),
     notes: text(b.notes),
+    project_id: b.project_id === undefined ? undefined : b.project_id === "" || b.project_id === null ? null : Number(b.project_id),
   };
+}
+
+const isSop = (purpose) => String(purpose || "").trim().toLowerCase() === "sop";
+
+// SOP is always for a job, so an SOP advance names its project; the report
+// that liquidates it starts on the same project. Other advances may name one.
+async function checkProject(projectId, purpose) {
+  if (projectId === null || projectId === undefined) {
+    return isSop(purpose) ? { error: "SOP is charged to a job — pick the project this advance is for" } : { id: null };
+  }
+  if (!Number.isInteger(projectId)) return { error: "Pick a project from the list" };
+  const p = await db.prepare("SELECT id FROM projects WHERE id = ?").get(projectId);
+  return p ? { id: p.id } : { error: "That project does not exist" };
 }
 
 // Anyone can ask for an advance; nobody grants their own. An employee's
@@ -193,6 +209,8 @@ router.post(
     const cc = await resolveCostCenter(v.cost_center);
     if (cc.error) return res.status(400).json({ error: cc.error });
     v.cost_center = cc.name;
+    const proj = await checkProject(v.project_id, v.purpose);
+    if (proj.error) return res.status(400).json({ error: proj.error });
 
     // HR raising one is the handover actually happening, so it is open from
     // the start. An employee's goes to pending and waits for a decision — and
@@ -204,14 +222,15 @@ router.post(
     const info = await db
       .prepare(
         `INSERT INTO cash_advances (reference, employee_id, amount, date_released, purpose, cost_center, notes, created_by, status,
-                                    decided_by, decided_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                                    decided_by, decided_at, project_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         reference, v.employee_id, money(v.amount), v.date_released, v.purpose, v.cost_center, v.notes,
         req.user.employee_id || null, status,
         status === "open" ? req.user.employee_id || null : null,
-        status === "open" ? nowStamp() : null
+        status === "open" ? nowStamp() : null,
+        proj.id
       );
 
     await logRequestEvent(req, status === "open" ? "release_cash_advance" : "request_cash_advance", {
@@ -396,10 +415,18 @@ router.put(
     const settledAt = attributing ? nowStamp() : current.settled_at;
 
     const text = (v, fallback) => (v === undefined ? fallback : (String(v).trim() || null));
+    const nextPurpose = text(b.purpose, current.purpose);
+    const nextProject = b.project_id === undefined ? current.project_id : b.project_id === "" || b.project_id === null ? null : Number(b.project_id);
+    // An SOP advance filed before advances carried a project is left to be
+    // settled as it is; giving one a project, or turning one into SOP, follows
+    // the rule.
+    const legacySop = isSop(current.purpose) && !current.project_id && nextProject === null;
+    const proj = legacySop ? { id: null } : await checkProject(nextProject, nextPurpose);
+    if (proj.error) return res.status(400).json({ error: proj.error });
     await db
       .prepare(
         `UPDATE cash_advances SET amount = ?, returned_amount = ?, reimbursed_amount = ?, status = ?, purpose = ?, cost_center = ?,
-                notes = ?, date_released = ?, settled_by = ?, settled_at = ?
+                notes = ?, date_released = ?, settled_by = ?, settled_at = ?, project_id = ?
          WHERE id = ?`
       )
       .run(
@@ -407,12 +434,13 @@ router.put(
         money(returned),
         money(reimbursed),
         status,
-        text(b.purpose, current.purpose),
+        nextPurpose,
         costCenter,
         text(b.notes, current.notes),
         b.date_released === undefined ? current.date_released : b.date_released,
         settledBy,
         settledAt,
+        proj.id,
         req.params.id
       );
 

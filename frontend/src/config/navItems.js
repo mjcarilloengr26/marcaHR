@@ -41,6 +41,10 @@ export const NAV_ITEMS = [
   { to: "/customers", label: "Customers", icon: "🏢", roles: ["admin", "hr"], pageKey: "customers" },
   { to: "/billing", label: "Billing", icon: "💳", roles: ["admin", "hr"], pageKey: "billing" },
   { to: "/orders", label: "Orders", icon: "🛍️", roles: ["admin", "hr"], pageKey: "orders" },
+  // Sales commission: the Admin summary and rates, and each salesperson's own
+  // earned figure (no rates or other people's numbers).
+  { to: "/commission", label: "Commission", icon: "🪙", roles: ["admin"] },
+  { to: "/my-commission", label: "My Commission", icon: "🪙", roles: ["employee"], salesOnly: true },
 
   { section: "Projects", icon: "🏗️", roles: ["admin", "hr", "employee"] },
   { to: "/projects", label: "Projects", icon: "📁", roles: ["admin", "hr"], pageKey: "projects" },

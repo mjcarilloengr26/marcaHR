@@ -14,7 +14,9 @@ const PAYMENT_STATUS = { pending: "payment awaiting approval", approved: "ready 
 
 const STATUS_BADGE = { pending: "pending", open: "active", rejected: "rejected", settled: "approved", cancelled: "cancelled" };
 
-const EMPTY = { employee_id: "", amount: "", date_released: "", purpose: "", cost_center: "", notes: "" };
+const EMPTY = { employee_id: "", amount: "", date_released: "", purpose: "", cost_center: "", notes: "", project_id: "" };
+// SOP is always for a job, so an SOP advance names its project.
+const isSop = (purpose) => String(purpose || "").trim().toLowerCase() === "sop";
 
 export default function CashAdvances() {
   const { user } = useAuth();
@@ -26,6 +28,7 @@ export default function CashAdvances() {
   const [advances, setAdvances] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [costCenters, setCostCenters] = useState([]);
+  const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -53,6 +56,7 @@ export default function CashAdvances() {
     // Everyone needs these: an employee requesting an advance picks a cost
     // centre from the same list HR does when releasing one.
     api.get("/cost-centers/options").then(setCostCenters).catch(() => {});
+    api.get("/projects/options").then(setProjects).catch(() => {});
   }, [isHr]);
 
   const openNew = () => {
@@ -70,6 +74,7 @@ export default function CashAdvances() {
       purpose: a.purpose || "",
       cost_center: a.cost_center || "",
       notes: a.notes || "",
+      project_id: a.project_id ? String(a.project_id) : "",
     });
     setEditingId(a.id);
     setError("");
@@ -337,6 +342,9 @@ ${a.employee_name} will see this.`)
                     {a.purpose || "—"}
                     {a.cost_center && (
                       <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>{a.cost_center}</div>
+                    )}
+                    {a.project_name && (
+                      <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", margin: 0 }}>📁 {a.project_name}</div>
                     )}
                   </td>
                   <td className="col-nowrap">{money(a.amount)}</td>
@@ -636,6 +644,24 @@ ${a.employee_name} will see this.`)
                   onChange={(e) => setForm({ ...form, purpose: e.target.value })}
                   placeholder="What the money is for"
                 />
+              </div>
+              <div className="form-row">
+                <label>{isSop(form.purpose) ? "Project (required for SOP)" : "Project (optional)"}</label>
+                <select
+                  value={form.project_id}
+                  onChange={(e) => setForm({ ...form, project_id: e.target.value })}
+                  required={isSop(form.purpose)}
+                >
+                  <option value="">{isSop(form.purpose) ? "Pick the project the SOP is for…" : "Not for a particular project"}</option>
+                  {projects.map((pr) => (
+                    <option key={pr.id} value={pr.id}>{pr.code} — {pr.name}</option>
+                  ))}
+                </select>
+                <div className="subtitle" style={{ fontSize: "calc(12px * var(--font-scale))", marginTop: 4 }}>
+                  {isSop(form.purpose)
+                    ? "SOP is charged to the job: it counts against that project's profit. The report that liquidates this advance starts on the same project."
+                    : "The report that liquidates this advance starts on the project named here."}
+                </div>
               </div>
               <div className="form-row">
                 <label>Notes</label>
