@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-26T10:30:32.085Z",
-   "subject": "Waiting for me: one approvals list across the app, on the Overview\n\n- Overview button with a counter for Admin, HR, Finance and managers; opens Approvals, everything this person can approve now by their own role\n- Lists payment requests, DTRs, leave, cash advances, expense reports, purchase orders and asset requests, oldest first, with how long each has waited\n- Approval delegation rules (manager step of payment requests and DTRs, recorded as signed on the manager's behalf); its screen comes next\n- Overdue-approval reminder written but not scheduled yet\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-26T13:34:58.804Z",
+   "subject": "M4: approval delegation and overdue-approval reminders\n\n- Approvals page: Away card to set who approves for you (dates, note; HR/Admin can set it for anyone), end early, stand-in e-mailed\n- HR/Admin see every current stand-in; Admin sets the reminder (on/off, remind after N days, tell Admins after M days)\n- Stand-in signs the manager step of payment requests and DTRs; stamps read 'Hana Ramos for Mara Cruz'\n- A pending manager step names who can approve while the manager is away\n- Daily 8:00 overdue reminder to each approver, escalation list to Admins; once a day, audit-logged\n- Approvals in the menu\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "1913a6d",
+   "date": "2026-12-26T18:30:32+08:00",
+   "subject": "Waiting for me: one approvals list across the app, on the Overview"
   },
   {
    "commit": "a428f38",

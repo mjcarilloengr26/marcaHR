@@ -46,6 +46,8 @@ const DISB_STATUS = {
 };
 const METHOD = { check: "Check", bank_transfer: "Bank transfer", cash: "Cash" };
 const STEP = { manager: "Manager", finance: "Finance", admin: "Admin" };
+// "Hana Ramos for Mara Cruz" when a stand-in signed the manager step.
+const signedBy = (st) => (st.decided_by_name ? `${st.decided_by_name}${st.on_behalf_of_name ? ` for ${st.on_behalf_of_name}` : ""}` : null);
 
 const today = () => new Date().toLocaleDateString("en-CA");
 
@@ -236,7 +238,7 @@ function PaymentRoute({ r }) {
       when: st.status === "approved" || st.status === "rejected" ? st.decided_at : null,
       sub:
         st.status === "approved" || st.status === "rejected"
-          ? st.decided_by_name
+          ? signedBy(st)
           : st.step_key === "manager"
             ? r.manager_name
             : st.status === "pending"
@@ -315,7 +317,7 @@ function PaymentRoute({ r }) {
               <span className="dtr-stamp-icon" aria-hidden="true">{st.status === "rejected" ? "✕" : "✓"}</span>
               <span>
                 {st.status === "rejected" ? `Returned by ${STEP[st.step_key]}` : st.step_no === steps.length ? `Approved by ${STEP[st.step_key]}` : `Verified by ${STEP[st.step_key]}`}{" "}
-                <strong>{st.decided_by_name || "—"}</strong> · {formatDateTime(st.decided_at)}
+                <strong>{signedBy(st) || "—"}</strong> · {formatDateTime(st.decided_at)}
               </span>
             </p>
           ))}
@@ -324,6 +326,7 @@ function PaymentRoute({ r }) {
             <span className="dtr-stamp-icon" aria-hidden="true">…</span>
             <span>
               Waiting for <strong>{pendingStep.step_key === "manager" && r.manager_name ? `Manager — ${r.manager_name}` : STEP[pendingStep.step_key]}</strong>
+              {pendingStep.step_key === "manager" && r.manager_cover?.length > 0 && <> (away — {r.manager_cover.map((c) => `${c.name} until ${c.ends_on}`).join(", ")} can approve)</>}
             </span>
           </p>
         )}

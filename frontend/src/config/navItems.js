@@ -33,6 +33,7 @@ export const NAV_ITEMS = [
   // Payments: request for payment -> approval route -> check issuance, the
   // payment register and the check booklets. Everyone can file a request;
   // what else shows depends on Finance / Admin / HR (see pages/Payments.jsx).
+  { to: "/approvals", label: "Approvals", icon: "✅", roles: ["admin", "hr", "employee"] },
   { to: "/payments", label: "Payments", icon: "💳", roles: ["admin", "hr", "employee"] },
 
   { section: "Sales", icon: "💹", roles: ["admin", "hr", "employee"], salesOnly: true },

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import { useAppSettings } from "../context/AppSettingsContext";
 import CardHead from "../components/CardHead";
+import ApprovalDelegation from "../components/ApprovalDelegation";
 
 // Approvals → Waiting for me: everything across the app this person can
 // approve right now, by their own role (Admin, HR, Finance, manager, or
@@ -13,8 +14,9 @@ export default function Approvals() {
   const [data, setData] = useState(null);
   const [type, setType] = useState("");
   const [error, setError] = useState("");
+  const load = () => api.get("/approvals").then(setData).catch((ex) => setError(ex.message));
   useEffect(() => {
-    api.get("/approvals").then(setData).catch((ex) => setError(ex.message));
+    load();
   }, []);
   if (error) return <div className="card"><div className="error-banner">{error}</div></div>;
   if (!data) return <div className="card">Loading…</div>;
@@ -26,7 +28,7 @@ export default function Approvals() {
       <div className="page-header">
         <div>
           <h1>Approvals</h1>
-          <p className="subtitle">Everything waiting for your approval, oldest first. Open an item to approve or return it.</p>
+          <p className="subtitle">Everything waiting for your approval, oldest first. Open an item to approve or return it. Below: who approves for you while you are away.</p>
         </div>
       </div>
       {data.covering?.some((d) => d.state === "active") && (
@@ -79,6 +81,7 @@ export default function Approvals() {
           </div>
         )}
       </div>
+      <ApprovalDelegation data={data} onChanged={load} />
     </div>
   );
 }

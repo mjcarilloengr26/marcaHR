@@ -1392,6 +1392,10 @@ router.get(
       budget: await budgetOf(row),
       bill: row.supplier_bill_id ? await AP.one(row.supplier_bill_id) : null,
       petty_cash: row.source === "petty_cash" ? await PC.forRequest(row.id) : null,
+      // The manager is away: who can sign for them today.
+      manager_cover: row.status === "pending" && row.steps.find((st) => st.step_no === row.current_step)?.step_key === "manager"
+        ? (await D.delegatesOf(row.route_manager_id)).map((c) => ({ name: c.name, ends_on: c.ends_on }))
+        : [],
       can_set_withholding: ctx.pays && ["pending", "approved"].includes(row.status) && E.EWT_CATEGORIES.has(row.category),
       can_refile: ctx.pays && !["manual", "petty_cash"].includes(row.source) && ["pending", "approved", "rejected", "cancelled"].includes(row.status),
       can_sign: verdict.ok,

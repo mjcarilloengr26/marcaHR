@@ -26,6 +26,9 @@ import { compressDocumentImage } from "../utils/image";
 // 4 MB camera picture goes up as a fraction of that and the writing stays
 // readable.
 
+
+// "Hana Ramos for Mara Cruz" when a stand-in signed the manager step.
+const signedBy = (st) => (st.decided_by_name ? `${st.decided_by_name}${st.on_behalf_of_name ? ` for ${st.on_behalf_of_name}` : ""}` : null);
 function sizeLabel(bytes) {
   if (!bytes) return "0 KB";
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -124,7 +127,7 @@ export function DtrRoute({ dtr, preview }) {
           : st.status === "pending"
             ? (dtr.waiting_on || []).flatMap((w) => w.names).slice(0, 3).join(", ") || null
             : st.status === "approved" || st.status === "rejected"
-              ? st.decided_by_name
+              ? signedBy(st)
               : null,
       step: st,
     })),
@@ -180,7 +183,7 @@ export function DtrRoute({ dtr, preview }) {
           key: st.step_no || i,
           tone: st.status === "rejected" ? "no" : "ok",
           label: st.status === "rejected" ? `Rejected by ${office}` : isLast ? `Approved by ${office}` : `Verified by ${office}`,
-          who: st.decided_by_name,
+          who: signedBy(st),
           at: st.decided_at,
         };
       }),
@@ -250,7 +253,7 @@ export function DtrProgress({ dtr, dots = true }) {
       state: stateOf(st),
       title:
         st.status === "approved" || st.status === "rejected"
-          ? `${st.label}: ${st.status} by ${st.decided_by_name || "—"}, ${formatDateTime(st.decided_at)}${st.note ? ` — “${st.note}”` : ""}`
+          ? `${st.label}: ${st.status} by ${signedBy(st) || "—"}, ${formatDateTime(st.decided_at)}${st.note ? ` — “${st.note}”` : ""}`
           : `${st.label}: ${st.status === "pending" ? "waiting for approval" : "next"}`,
     })),
     {

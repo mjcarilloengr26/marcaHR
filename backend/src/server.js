@@ -207,8 +207,7 @@ async function start() {
   scheduleDtrCleanup();
   scheduleBirthdayEmails();
   schedulePdcReminder();
-  // Overdue-approval reminder: switched on with the rest of milestone 4.
-  // scheduleApprovalReminder();
+  scheduleApprovalReminder();
 }
 
 // Render's free plan stops the instance after ~15 minutes with no inbound
