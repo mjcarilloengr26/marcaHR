@@ -2,8 +2,13 @@
  "entries": [
   {
    "commit": null,
-   "date": "2026-12-26T03:41:46.431Z",
-   "subject": "Payments: request for payment, approval route, check issuance and tracking\n\n- RFP with supporting documents; Manager -> Finance -> Admin (above limit) route,\n  bypass-manager setting, approver timestamps\n- Check, transfer and cash disbursements with vouchers and proof of payment\n- Check booklets with custody tracker, voucher gap tracker, post-dated check\n  monitor and daily reminder\n- Link to PO (balance) and supplier invoice (no double payment); supplier\n  records with dropdown, auto-create, import, and links both ways\n- Cash advances and expense reports file requests automatically and stay in\n  step when changed; refile action\n- Payments & Disbursements Excel report; tablet card layout for payment tables\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+   "date": "2026-12-26T04:10:07.124Z",
+   "subject": "Payments: close audit gaps, Admin acts for Finance, bypass Finance approval\n\n- No self-release of cash advances (HR's own goes for approval) and no\n  approving your own expense report\n- Hand-filed reimbursements checked against the employee's expense reports\n- Automatic filings and payment-driven report status changes audit-logged\n- Excel vouchers dated the same way as the Payments register\n- Admins join the Finance pool for notices; UI says Admin can act for Finance\n- Admin-only 'Bypass Finance approval' setting; a request always keeps at\n  least one approver (Admin when Manager and Finance are both bypassed)\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  },
+  {
+   "commit": "cf9694d",
+   "date": "2026-12-26T11:41:47+08:00",
+   "subject": "Payments: request for payment, approval route, check issuance and tracking"
   },
   {
    "commit": "b042a21",

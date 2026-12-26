@@ -195,8 +195,11 @@ router.post(
     v.cost_center = cc.name;
 
     // HR raising one is the handover actually happening, so it is open from
-    // the start. An employee's goes to pending and waits for a decision.
-    const status = isHr(req) ? "open" : "pending";
+    // the start. An employee's goes to pending and waits for a decision — and
+    // so does one HR raises for themselves: nobody releases money to
+    // themselves, so another HR person or an Admin has to approve it.
+    const forSelf = Number(v.employee_id) === Number(req.user.employee_id);
+    const status = isHr(req) && !forSelf ? "open" : "pending";
     const reference = await nextReference(v.date_released);
     const info = await db
       .prepare(

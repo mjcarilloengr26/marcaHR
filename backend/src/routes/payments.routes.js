@@ -300,6 +300,34 @@ async function checkFields(body, ctx, exceptId = 0) {
     const e = await db.prepare("SELECT id FROM employees WHERE id = ?").get(payeeEmployeeId);
     if (!e) payeeEmployeeId = null;
   }
+  // A reimbursement typed by hand, to someone on staff: linked to them (so they
+  // cannot sign or pay their own), and checked against their expense reports —
+  // spending already claimed on a report is paid through that report's own
+  // request, and paying it here as well would pay it twice.
+  if (category === "reimbursement") {
+    if (!payeeEmployeeId) {
+      const named = await db
+        .prepare("SELECT id FROM employees WHERE lower(btrim(first_name || ' ' || last_name)) = lower(btrim(?)) LIMIT 2")
+        .all(payee);
+      if (named.length === 1) payeeEmployeeId = named[0].id;
+    }
+    if (payeeEmployeeId) {
+      const claimed = await db
+        .prepare(
+          `SELECT r.id, r.title, r.status,
+                  (SELECT COALESCE(SUM(i.amount), 0) FROM expense_items i WHERE i.report_id = r.id) - COALESCE(r.cash_advance_amount, 0) AS owed
+             FROM expense_reports r
+            WHERE r.employee_id = ? AND r.cash_advance_id IS NULL AND r.status IN ('submitted','approved','reimbursed')
+              AND COALESCE(r.submitted_at, r.created_at) >= to_char(now() - interval '180 days', 'YYYY-MM-DD')`
+        )
+        .all(payeeEmployeeId);
+      const same = claimed.find((r) => Math.abs(Number(r.owed) - amount) < 0.005);
+      if (same) {
+        const how = same.status === "submitted" ? "is waiting for approval and will be paid through its own request once approved" : same.status === "approved" ? "is approved and already has its own payment request" : "has already been reimbursed";
+        return { error: `${payee}'s expense report "${same.title}" comes to ${await P.amountText(same.owed)} and ${how} — this would pay the same spending twice` };
+      }
+    }
+  }
   return {
     fields: {
       category,
@@ -326,7 +354,7 @@ router.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const ctx = await P.actorOf(req.user);
-    const { admin_threshold, skip_manager } = await P.settings();
+    const { admin_threshold, skip_manager, skip_finance } = await P.settings();
     const banks = ctx.pays
       ? await db.prepare("SELECT id, bank_name, account_name, account_number, next_check_no, active FROM bank_accounts ORDER BY active DESC, bank_name, account_name").all()
       : [];
@@ -355,6 +383,7 @@ router.get(
       manager: manager || null,
       admin_threshold,
       skip_manager,
+      skip_finance,
       categories: Object.entries(P.CATEGORY_LABEL)
         .filter(([k]) => k !== "cash_advance")
         .map(([key, label]) => ({ key, label })),
@@ -754,17 +783,19 @@ router.put(
     const limit = req.body?.admin_threshold === undefined ? before.admin_threshold : P.money(req.body.admin_threshold);
     if (!(limit >= 0) || limit > 999999999999) return res.status(400).json({ error: "Type the amount from which Admin must also approve" });
     const skip = req.body?.skip_manager === undefined ? before.skip_manager : Boolean(req.body.skip_manager);
+    const skipFin = req.body?.skip_finance === undefined ? before.skip_finance : Boolean(req.body.skip_finance);
     const remind = req.body?.pdc_remind_days === undefined || req.body.pdc_remind_days === "" ? before.pdc_remind_days : Number(req.body.pdc_remind_days);
     if (!Number.isInteger(remind) || remind < 0 || remind > 60) return res.status(400).json({ error: "Reminder days must be a whole number from 0 to 60" });
     await db
-      .prepare("UPDATE payment_settings SET admin_threshold = ?, skip_manager = ?, pdc_remind_days = ?, updated_by = ?, updated_at = ? WHERE id = 1")
-      .run(limit, skip, remind, ctx.userId, P.nowUtc());
+      .prepare("UPDATE payment_settings SET admin_threshold = ?, skip_manager = ?, skip_finance = ?, pdc_remind_days = ?, updated_by = ?, updated_at = ? WHERE id = 1")
+      .run(limit, skip, skipFin, remind, ctx.userId, P.nowUtc());
     await logRequestEvent(req, "payment_settings", {
       entityType: "payment_settings",
       entityId: 1,
       details: {
         admin_threshold: { from: before.admin_threshold, to: limit },
         skip_manager: { from: before.skip_manager, to: skip },
+        skip_finance: { from: before.skip_finance, to: skipFin },
         pdc_remind_days: { from: before.pdc_remind_days, to: remind },
       },
     });
@@ -1068,12 +1099,12 @@ router.post(
     const f = checkFiles(body.files, { required: true, label: "supporting document (invoice, billing or quotation)" });
     if (f.error) return res.status(400).json({ error: f.error });
 
-    const { admin_threshold, skip_manager } = await P.settings();
+    const { admin_threshold, skip_manager, skip_finance } = await P.settings();
     let manager = null;
     if (ctx.employeeId && !skip_manager) {
       manager = await db.prepare("SELECT m.id FROM employees e JOIN employees m ON m.id = e.manager_id WHERE e.id = ?").get(ctx.employeeId);
     }
-    const route = P.buildRoute({ hasManager: Boolean(manager), amount: c.fields.amount, threshold: admin_threshold });
+    const route = P.buildRoute({ hasManager: Boolean(manager), amount: c.fields.amount, threshold: admin_threshold, skipFinance: skip_finance });
     const newSupplier = await ensureSupplier(c.fields, req, ctx.userId);
     const made = await db.transaction(async () => {
       const m = await P.insertRequest(
@@ -1162,12 +1193,12 @@ router.put(
     if (haveSupport === 0) return res.status(400).json({ error: "Attach the supporting document (invoice, billing or quotation)" });
     await ensureSupplier(c.fields, req, ctx.userId);
 
-    const { admin_threshold, skip_manager } = await P.settings();
+    const { admin_threshold, skip_manager, skip_finance } = await P.settings();
     let manager = null;
     if (ctx.employeeId && !skip_manager) {
       manager = await db.prepare("SELECT m.id FROM employees e JOIN employees m ON m.id = e.manager_id WHERE e.id = ?").get(ctx.employeeId);
     }
-    const route = P.buildRoute({ hasManager: Boolean(manager), amount: c.fields.amount, threshold: admin_threshold });
+    const route = P.buildRoute({ hasManager: Boolean(manager), amount: c.fields.amount, threshold: admin_threshold, skipFinance: skip_finance });
     await db.transaction(async () => {
       const x = c.fields;
       await db
@@ -1406,11 +1437,15 @@ function bumpCheckNo(no) {
   return next.padStart(String(no).length, "0");
 }
 
-async function markPaid(requestId, at) {
+async function markPaid(requestId, at, req) {
   await db.prepare("UPDATE payment_requests SET status = 'paid', paid_at = ? WHERE id = ?").run(at, requestId);
-  const r = await db.prepare("SELECT expense_report_id, source FROM payment_requests WHERE id = ?").get(requestId);
+  const r = await db.prepare("SELECT reference, expense_report_id, source FROM payment_requests WHERE id = ?").get(requestId);
   if (r?.expense_report_id && r.source === "expense_report") {
-    await db.prepare("UPDATE expense_reports SET status = 'reimbursed' WHERE id = ? AND status = 'approved'").run(r.expense_report_id);
+    const done = await db.prepare("UPDATE expense_reports SET status = 'reimbursed' WHERE id = ? AND status = 'approved'").run(r.expense_report_id);
+    // The report changed because of the payment: say so on the report's trail.
+    if (done.changes && req) {
+      await logRequestEvent(req, "expense_report_reimbursed", { entityType: "expense_report", entityId: r.expense_report_id, details: { by_payment: r.reference } });
+    }
   }
 }
 
@@ -1511,7 +1546,7 @@ router.post(
           );
         const moved = await db.prepare("UPDATE payment_requests SET status = ? WHERE id = ? AND status = 'approved'").run(method === "check" ? "issued" : "paid", row.id);
         if (moved.changes === 0) throw Object.assign(new Error("changed"), { conflict: true });
-        if (method !== "check") await markPaid(row.id, at);
+        if (method !== "check") await markPaid(row.id, at, req);
         if (method === "check") {
           const bank = await db.prepare("SELECT next_check_no FROM bank_accounts WHERE id = ?").get(bankId);
           if (!bank.next_check_no || bank.next_check_no === checkNo || (/^\d+$/.test(bank.next_check_no) && BigInt(checkNo) >= BigInt(bank.next_check_no))) {
@@ -1575,7 +1610,7 @@ router.put(
         .prepare("UPDATE disbursements SET status = 'released', released_to = ?, released_on = ?, released_by = ?, released_at = ? WHERE id = ? AND status = 'issued'")
         .run(releasedTo, releasedOn, ctx.userId, at, d.id);
       if (r.changes === 0) return false;
-      await markPaid(row.id, at);
+      await markPaid(row.id, at, req);
       await saveFiles(row.id, proof.files, "proof", ctx.userId, d.id);
       return true;
     })();
@@ -1619,7 +1654,10 @@ router.put(
       // Back to approved, ready to be paid again.
       await db.prepare("UPDATE payment_requests SET status = 'approved', paid_at = NULL WHERE id = ? AND status IN ('issued','paid')").run(row.id);
       if (row.expense_report_id && row.source === "expense_report") {
-        await db.prepare("UPDATE expense_reports SET status = 'approved' WHERE id = ? AND status = 'reimbursed'").run(row.expense_report_id);
+        const back = await db.prepare("UPDATE expense_reports SET status = 'approved' WHERE id = ? AND status = 'reimbursed'").run(row.expense_report_id);
+        if (back.changes) {
+          await logRequestEvent(req, "expense_report_unreimbursed", { entityType: "expense_report", entityId: row.expense_report_id, details: { by_void_of: d.voucher_no, reference: row.reference } });
+        }
       }
       return true;
     })();

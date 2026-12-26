@@ -1303,6 +1303,10 @@ router.put(
     if ((status === "approved" || status === "rejected") && report.status !== "submitted") {
       return res.status(400).json({ error: "Only submitted reports can be approved or rejected" });
     }
+    // Nobody decides their own claim, or marks their own money as paid.
+    if (report.employee_id && report.employee_id === req.user.employee_id) {
+      return res.status(403).json({ error: "This is your own expense report — another HR person or an Admin has to decide it" });
+    }
     await db
       .prepare("UPDATE expense_reports SET status = ?, reviewed_by = ?, review_note = ? WHERE id = ?")
       .run(status, req.user.employee_id || null, review_note || null, req.params.id);

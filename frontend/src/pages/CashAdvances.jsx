@@ -549,7 +549,9 @@ ${a.employee_name} will see this.`)
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h2>{editingId ? "Edit cash advance" : isHr ? "Release a cash advance" : "Request a cash advance"}</h2>
             <p className="subtitle" style={{ margin: "0 0 12px" }}>
-              {isHr
+              {isHr && String(form.employee_id) === String(user?.employee_id)
+                ? "This one is for you, so it goes to another HR person or an Admin for approval before anything is released."
+                : isHr
                 ? "Released straight away. Expense reports then draw against it until it is settled."
                 : "Goes to admin/HR for approval. Nothing is released, and no expenses can be claimed against it, until it is approved."}
             </p>

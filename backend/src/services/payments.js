@@ -2,6 +2,7 @@ const db = require("../db");
 const { companyName } = require("./branding");
 const { sendMail } = require("../mailer");
 const { appTimezone } = require("./timezone");
+const { logEvent } = require("./auditLog");
 
 // Payments: request for payment (RFP) -> approval route -> disbursement.
 //
@@ -57,10 +58,11 @@ const money = (n) => Math.round((Number(n) || 0) * 100) / 100;
 // report keep their pre-signed manager step either way — it waits on nobody
 // and records who approved the record behind it.
 async function settings() {
-  const row = await db.prepare("SELECT admin_threshold, skip_manager, pdc_remind_days FROM payment_settings WHERE id = 1").get();
+  const row = await db.prepare("SELECT admin_threshold, skip_manager, skip_finance, pdc_remind_days FROM payment_settings WHERE id = 1").get();
   return {
     admin_threshold: row ? Number(row.admin_threshold) : 50000,
     skip_manager: Boolean(row?.skip_manager),
+    skip_finance: Boolean(row?.skip_finance),
     pdc_remind_days: row?.pdc_remind_days == null ? 3 : Number(row.pdc_remind_days),
   };
 }
@@ -108,10 +110,14 @@ async function stepPeople(step, row) {
       .prepare(`SELECT u.id, ${name} AS name, COALESCE(u.email, e.email) AS email FROM employees e LEFT JOIN users u ON u.employee_id = e.id WHERE e.id = ?`)
       .all(row.route_manager_id || 0);
   } else if (step.step_key === "finance") {
+    // Finance staff and every Admin: an Admin can do all Finance does in
+    // payments and disbursements, so they are told when Finance is needed —
+    // and a company with nobody in Finance still has someone notified.
     people = await db
       .prepare(
-        `SELECT DISTINCT u.id, ${name} AS name, u.email FROM users u JOIN employees e ON e.id = u.employee_id
-           LEFT JOIN departments d ON d.id = e.department_id WHERE ${FINANCE_SQL("e", "d")} ORDER BY name`
+        `SELECT DISTINCT u.id, ${name} AS name, u.email FROM users u LEFT JOIN employees e ON e.id = u.employee_id
+           LEFT JOIN departments d ON d.id = e.department_id
+          WHERE u.role = 'admin' OR (e.id IS NOT NULL AND ${FINANCE_SQL("e", "d")}) ORDER BY name`
       )
       .all();
   } else {
@@ -170,11 +176,17 @@ async function canSign(ctx, row, steps) {
 
 // The steps for a new request. preApproved: { by, at, note } signs the
 // manager step (requests made from an approved cash advance / expense report).
-function buildRoute({ hasManager, amount, threshold, preApproved }) {
+// skipFinance (the Admin's "bypass Finance approval" setting) leaves the
+// Finance signature out; Finance still pays it. A request is never left with
+// nobody to sign: with no manager and no Finance step, an Admin approves it
+// whatever the amount.
+function buildRoute({ hasManager, amount, threshold, preApproved, skipFinance = false }) {
   const keys = [];
   if (hasManager || preApproved) keys.push("manager");
-  keys.push("finance");
+  if (!skipFinance) keys.push("finance");
   if (money(amount) >= money(threshold)) keys.push("admin");
+  const toSign = keys.filter((k) => !(k === "manager" && preApproved));
+  if (toSign.length === 0) keys.push("admin");
   return keys.map((k, i) => ({ step_no: i + 1, step_key: k }));
 }
 
@@ -240,6 +252,21 @@ async function writeSteps(requestId, route, preApproved) {
 // for Finance, with the manager step already signed by whoever approved the
 // record. Failures are logged, never thrown: the approval itself must stand.
 
+// Requests the app files by itself (from a cash advance or expense report) go
+// in the audit log like any other, under the person whose approval caused it.
+async function logAutoFile(requestId, approverUserId, details) {
+  const u = approverUserId ? await db.prepare("SELECT email FROM users WHERE id = ?").get(approverUserId) : null;
+  const r = await db.prepare("SELECT reference, amount FROM payment_requests WHERE id = ?").get(requestId);
+  await logEvent({
+    userId: approverUserId || null,
+    userEmail: u?.email || "system",
+    action: "payment_request_auto_file",
+    entityType: "payment_requests",
+    entityId: requestId,
+    details: { reference: r?.reference, amount: r ? Number(r.amount) : null, ...details },
+  });
+}
+
 async function approverIsPayee(userId, employeeId) {
   if (!userId) return false;
   const u = await db.prepare("SELECT employee_id FROM users WHERE id = ?").get(userId);
@@ -292,9 +319,12 @@ async function linkProblem(row) {
 async function refileRequest(row, userId, reason) {
   if (["issued", "paid"].includes(row.status)) return { error: "A payment has been issued on it — void it first" };
   if (row.status !== "cancelled") {
-    await db
+    const done = await db
       .prepare("UPDATE payment_requests SET status = 'cancelled', cancelled_by = ?, cancelled_at = ?, cancel_reason = ? WHERE id = ? AND status = ?")
       .run(userId, nowUtc(), reason, row.id, row.status);
+    if (done.changes) {
+      await logEvent({ userId, userEmail: userId ? null : "system", action: "payment_request_cancel", entityType: "payment_requests", entityId: row.id, details: { reference: row.reference, was: row.status, reason, by: "app" } });
+    }
   }
   // The fresh request carries the original approval of the advance or report
   // (whoever signed its manager step), not the person refreshing it — or, if
@@ -381,6 +411,7 @@ async function fromCashAdvance(advanceId, approverUserId) {
         self ? null : { by: approverUserId, at, note: `Approved on cash advance ${a.reference}` }
       )
     )();
+    await logAutoFile(made.id, approverUserId, { source: "cash_advance", cash_advance: a.reference, manager_signed: !self });
     emailStepPeople(made.id).catch(() => {});
     return made.id;
   } catch (err) {
@@ -436,6 +467,7 @@ async function fromExpenseReport(reportId, approverUserId) {
         self ? null : { by: approverUserId, at: nowUtc(), note: `Approved on expense report "${r.title}"` }
       )
     )();
+    await logAutoFile(made.id, approverUserId, { source: "expense_report", expense_report_id: r.id, expense_report: r.title, manager_signed: !self });
     emailStepPeople(made.id).catch(() => {});
     return made.id;
   } catch (err) {

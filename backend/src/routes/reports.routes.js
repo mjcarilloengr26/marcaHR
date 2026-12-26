@@ -1274,9 +1274,13 @@ router.get(
       vouchersOf.set(d.request_id, [...(vouchersOf.get(d.request_id) || []), `${d.voucher_no}${d.status === "voided" ? " (voided)" : ""}`]);
     }
 
+    // The payment's date the way the Payments register reads it: when it was
+    // released, else the date on the check, else the day it was issued. Same
+    // rule both places, so a month's register and this sheet add up the same.
+    const PAY_DATE = "COALESCE(d.released_on, d.check_date, substr(d.issued_at, 1, 10))";
     const vouchers = await db
       .prepare(
-        `SELECT d.*, r.reference, r.payee, r.purpose, r.invoice_ref, po.po_number, b.bank_name, b.account_number, cbk.booklet_ref,
+        `SELECT d.*, ${PAY_DATE} AS pay_date, r.reference, r.payee, r.purpose, r.invoice_ref, po.po_number, b.bank_name, b.account_number, cbk.booklet_ref,
                 ${NAME("ie", "iu")} AS issued_by_name,
                 (SELECT COUNT(*)::int FROM payment_files f WHERE f.disbursement_id = d.id AND f.kind = 'proof') AS proof_count
            FROM disbursements d JOIN payment_requests r ON r.id = d.request_id
@@ -1284,7 +1288,7 @@ router.get(
            LEFT JOIN bank_accounts b ON b.id = d.bank_account_id
            LEFT JOIN check_booklets cbk ON cbk.id = d.booklet_id
            LEFT JOIN users iu ON iu.id = d.issued_by LEFT JOIN employees ie ON ie.id = iu.employee_id
-          WHERE substr(d.issued_at, 1, 10) BETWEEN ? AND ?
+          WHERE ${PAY_DATE} BETWEEN ? AND ?
           ORDER BY split_part(d.voucher_no, '-', 2), split_part(d.voucher_no, '-', 3)::int`
       )
       .all(start, end);
@@ -1368,7 +1372,7 @@ router.get(
         { item: "  ready to pay / check issued", count: requests.filter((r) => ["approved", "issued"].includes(r.status)).length, amount: sum(requests.filter((r) => ["approved", "issued"].includes(r.status))) },
         { item: "  paid", count: requests.filter((r) => r.status === "paid").length, amount: sum(requests.filter((r) => r.status === "paid")) },
         { item: "  returned / cancelled", count: requests.filter((r) => ["rejected", "cancelled"].includes(r.status)).length, amount: sum(requests.filter((r) => ["rejected", "cancelled"].includes(r.status))) },
-        { item: "Vouchers issued in the period (not voided)", count: live.length, amount: sum(live) },
+        { item: "Vouchers dated in the period, as in the Payments register (not voided)", count: live.length, amount: sum(live) },
         { item: "  paid out (released or cleared)", count: paidOut.length, amount: sum(paidOut) },
         ...["check", "bank_transfer", "cash"].map((m) => ({ item: `    by ${P.METHOD_LABEL[m].toLowerCase()}`, count: paidOut.filter((d) => d.method === m).length, amount: sum(paidOut.filter((d) => d.method === m)) })),
         { item: "  checks issued, not yet released", count: live.filter((d) => d.status === "issued").length, amount: sum(live.filter((d) => d.status === "issued")) },
@@ -1436,6 +1440,7 @@ router.get(
       "Vouchers",
       [
         { header: "Voucher", key: "voucher_no", width: 15 },
+        { header: "Payment date", key: "pay_date", width: 12 },
         { header: "Issued (UTC)", key: "issued_at", width: 19 },
         { header: "Issued by", key: "issued_by_name", width: 22 },
         { header: "RFP", key: "reference", width: 15 },

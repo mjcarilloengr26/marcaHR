@@ -1701,7 +1701,10 @@ function ReportDetail({ id, isHr, flaggedItems = [], options = { types: [], titl
                     {reopening ? "Reopening…" : "Edit & resubmit"}
                   </button>
                 )}
-                {isHr && report.status === "submitted" && (
+                {isHr && report.status === "submitted" && report.employee_id === user?.employee_id && (
+                  <span className="subtitle">Your own report — another HR person or an Admin decides it.</span>
+                )}
+                {isHr && report.status === "submitted" && report.employee_id !== user?.employee_id && (
                   <>
                     <button className="btn btn-danger" onClick={() => setStatus("rejected")}>
                       Reject
@@ -1716,7 +1719,7 @@ function ReportDetail({ id, isHr, flaggedItems = [], options = { types: [], titl
                     Payment {report.payment_request.reference} · {PAYMENT_STATUS[report.payment_request.status] || report.payment_request.status}
                   </Link>
                 ) : (
-                  isHr && report.status === "approved" && (
+                  isHr && report.status === "approved" && report.employee_id !== user?.employee_id && (
                     <button className="btn" onClick={() => setStatus("reimbursed")}>
                       Mark reimbursed
                     </button>

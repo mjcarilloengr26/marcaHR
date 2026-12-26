@@ -2239,6 +2239,7 @@ async function ensurePayments() {
   await pool.query("INSERT INTO payment_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING");
   // Admin switch: leave the manager step out of new requests (Finance first).
   await pool.query("ALTER TABLE payment_settings ADD COLUMN IF NOT EXISTS skip_manager BOOLEAN NOT NULL DEFAULT false");
+  await pool.query("ALTER TABLE payment_settings ADD COLUMN IF NOT EXISTS skip_finance BOOLEAN NOT NULL DEFAULT false");
   // Post-dated checks: Finance is e-mailed this many days before a check's date.
   await pool.query("ALTER TABLE payment_settings ADD COLUMN IF NOT EXISTS pdc_remind_days INTEGER NOT NULL DEFAULT 3");
   await pool.query(`

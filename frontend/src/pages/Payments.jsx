@@ -274,7 +274,7 @@ function PaymentRoute({ r }) {
       {r.status === "approved" && (
         <div className="dtr-waiting-for" role="status">
           <span className="dtr-waiting-pill">Approved — waiting for payment</span>
-          <span className="dtr-waiting-who"><span className="dtr-waiting-group"><strong>Finance</strong> · issue the check or record the payment</span></span>
+          <span className="dtr-waiting-who"><span className="dtr-waiting-group"><strong>Finance or an Admin</strong> · issue the check or record the payment</span></span>
         </div>
       )}
       <ol className="dtr-steps" aria-label="Approval progress">
@@ -439,6 +439,13 @@ const EMPTY = {
   purchase_order_id: "",
 };
 
+// The approval route as words, for the settings card.
+function routeText(skipManager, skipFinance, overLimit) {
+  const steps = [...(skipManager ? [] : ["Manager"]), ...(skipFinance ? [] : ["Finance"]), ...(overLimit ? ["Admin"] : [])];
+  if (skipManager && skipFinance && !overLimit) steps.push("Admin");
+  return steps.join(" → ");
+}
+
 function RequestForm({ options, editing, onClose, onSaved }) {
   const { money } = useAppSettings();
   const [form, setForm] = useState(() =>
@@ -483,8 +490,8 @@ function RequestForm({ options, editing, onClose, onSaved }) {
   const needsAdmin = amount > 0 && amount >= Number(options.admin_threshold);
   const route = [
     ...(options.manager ? [`Manager — ${options.manager.name}`] : []),
-    "Finance",
-    ...(needsAdmin ? ["Admin"] : []),
+    ...(options.skip_finance ? [] : ["Finance"]),
+    ...(needsAdmin || (!options.manager && options.skip_finance) ? ["Admin"] : []),
   ];
 
   // The match, shown as the form is filled: this request against what is left
@@ -553,7 +560,9 @@ function RequestForm({ options, editing, onClose, onSaved }) {
           <span className="pay-route-chip pay-route-end">→ Finance pays</span>
           <small className="pay-hint" style={{ width: "100%" }}>
             Admin also approves from {money(options.admin_threshold)}.
-            {!options.manager && (options.skip_manager ? " Manager approval is switched off, so it goes straight to Finance." : " You have no manager set, so it goes straight to Finance.")}
+            {!options.manager && !options.skip_finance && (options.skip_manager ? " Manager approval is switched off, so it goes straight to Finance." : " You have no manager set, so it goes straight to Finance.")}
+            {options.skip_finance && " Finance approval is switched off; Finance still pays it."}
+            {!options.manager && options.skip_finance && " With no manager step, an Admin approves it."}
           </small>
         </div>
         <form onSubmit={save}>
@@ -1353,6 +1362,7 @@ function Settings({ onChanged }) {
   const [s, setS] = useState(null);
   const [limit, setLimit] = useState("");
   const [skip, setSkip] = useState(false);
+  const [skipFin, setSkipFin] = useState(false);
   const [remind, setRemind] = useState("3");
   const [bank, setBank] = useState(null);
   const [error, setError] = useState("");
@@ -1362,6 +1372,7 @@ function Settings({ onChanged }) {
       setS(x);
       setLimit(String(x.admin_threshold));
       setSkip(Boolean(x.skip_manager));
+      setSkipFin(Boolean(x.skip_finance));
       setRemind(String(x.pdc_remind_days ?? 3));
     }).catch((ex) => setError(ex.message));
   useEffect(() => {
@@ -1371,7 +1382,7 @@ function Settings({ onChanged }) {
     e.preventDefault();
     setError("");
     try {
-      await api.put("/payments/settings", { admin_threshold: limit, skip_manager: skip, pdc_remind_days: remind });
+      await api.put("/payments/settings", { admin_threshold: limit, skip_manager: skip, skip_finance: skipFin, pdc_remind_days: remind });
       setNotice("Approval settings saved.");
       load();
       onChanged();
@@ -1405,6 +1416,18 @@ function Settings({ onChanged }) {
               <small>New requests skip the requester's manager and go straight to Finance. Requests made from an approved cash advance or expense report are not affected.</small>
             </span>
           </label>
+          {s.can_edit_limit && (
+            <label className="pay-switch">
+              <input type="checkbox" checked={skipFin} onChange={(e) => setSkipFin(e.target.checked)} />
+              <span>
+                <strong>Bypass Finance approval</strong>
+                <small>
+                  New requests skip the Finance signature; Finance still issues the payment. If manager approval is also bypassed (or the requester has no manager), an Admin approves every request, whatever the amount.
+                  Requests made from an approved cash advance or expense report are not affected. Only Admins see this switch.
+                </small>
+              </span>
+            </label>
+          )}
           <div className="form-inline">
             <div className="form-row">
               <label>Admin also approves from</label>
@@ -1418,8 +1441,9 @@ function Settings({ onChanged }) {
           </div>
         </form>
         <p className="pay-hint">
-          Now: {s.skip_manager ? "Finance" : "Manager → Finance"} for requests under {money(s.admin_threshold)};{" "}
-          {s.skip_manager ? "Finance → Admin" : "Manager → Finance → Admin"} from {money(s.admin_threshold)}.
+          Now: {routeText(s.skip_manager, s.skip_finance, false)} for requests under {money(s.admin_threshold)};{" "}
+          {routeText(s.skip_manager, s.skip_finance, true)} from {money(s.admin_threshold)}.
+          {" "}An Admin can act for Finance at every step: approving, issuing checks, recording transfers and cash, release, clear and void.
           {!s.can_edit_limit && " Only an Admin can change this."}
         </p>
         {notice && <p className="success-banner">{notice}</p>}
